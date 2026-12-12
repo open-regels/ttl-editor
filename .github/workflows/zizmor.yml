@@ -90,10 +90,10 @@ jobs:
           # action's `version` input to the Docker image
           # ghcr.io/zizmorcore/zizmor (lib/modules/manager/github-actions/
           # known-actions.ts), so a zizmor release arrives as its own pull
-          # request. That bump only runs once the action pinned above lists the
-          # new version in its digest table -- 1.30.1 is in v0.6.4's, not
-          # v0.6.3's -- so merge the zizmor-action update first. See
-          # SECURITY-PIPELINE.md, "Pinned".
+          # request. That bump only runs once the action pinned above ships a
+          # pip lock file for the new version (support/locks/zizmor-<version>.txt)
+          # -- 1.32.0 needs v0.8.1 -- so merge the zizmor-action update first.
+          # See SECURITY-PIPELINE.md, "Pinned".
           version: '1.29.0'
           # advanced-security uploads SARIF, which needs security-events:
           # write. This job is contents: read only, so it must be false.

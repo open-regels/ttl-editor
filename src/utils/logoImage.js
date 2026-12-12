@@ -29,7 +29,8 @@ export function fitWithin(width, height, maxSide) {
 
 /**
  * Read an image file and return it as a PNG data URL that fits within
- * `maxSide`. Rejects when the file cannot be read or decoded as an image.
+ * `maxSide`. Rejects when the file cannot be read or decoded as an image, or
+ * decodes without a size.
  * @param {File} file
  * @param {number} [maxSide]
  * @returns {Promise<string>}
@@ -42,6 +43,16 @@ export function readScaledImage(file, maxSide = VENDOR_LOGO_MAX_SIDE) {
       const img = new Image();
       img.onerror = () => reject(new Error('The file is not an image this browser can read'));
       img.onload = () => {
+        // An SVG with only a viewBox can decode as 0 x 0. Drawn anyway, that
+        // is an empty canvas whose PNG is "data:,", stored as the logo (#282).
+        if (!img.width || !img.height) {
+          reject(
+            new Error(
+              'The image has no size. For an SVG, add width and height attributes to its <svg> element'
+            )
+          );
+          return;
+        }
         const { width, height } = fitWithin(img.width, img.height, maxSide);
         const canvas = document.createElement('canvas');
         canvas.width = width;
