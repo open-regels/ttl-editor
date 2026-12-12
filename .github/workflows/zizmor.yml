@@ -81,7 +81,7 @@ jobs:
           # For the `npm ci` the formatting check needs, further down.
           cache: 'npm'
       - name: Run zizmor
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           # The action's `version` input defaults to "latest". Pinning it is
           # the whole point of this exercise — and it keeps CI's findings
@@ -90,10 +90,10 @@ jobs:
           # action's `version` input to the Docker image
           # ghcr.io/zizmorcore/zizmor (lib/modules/manager/github-actions/
           # known-actions.ts), so a zizmor release arrives as its own pull
-          # request. That bump only runs once the action pinned above lists the
-          # new version in its digest table -- 1.30.1 is in v0.6.4's, not
-          # v0.6.3's -- so merge the zizmor-action update first. See
-          # SECURITY-PIPELINE.md, "Pinned".
+          # request. That bump only runs once the action pinned above ships a
+          # pip lock file for the new version (support/locks/zizmor-<version>.txt)
+          # -- 1.32.0 needs v0.8.1 -- so merge the zizmor-action update first.
+          # See SECURITY-PIPELINE.md, "Pinned".
           version: '1.29.0'
           # advanced-security uploads SARIF, which needs security-events:
           # write. This job is contents: read only, so it must be false.

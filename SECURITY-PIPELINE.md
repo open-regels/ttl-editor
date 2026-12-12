@@ -28,7 +28,7 @@ mechanisms above to actually run:
 | `actions/checkout`             | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                           |
 | `actions/setup-node`           | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                           |
 | `actions/upload-artifact`      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                           |
-| `zizmorcore/zizmor-action`     | `45d7276c9ca790aabd705e31ca99c6185c3e76dd`          | v0.8.1            | Renovate                                                           |
+| `zizmorcore/zizmor-action`     | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                           |
 | `Azure/static-web-apps-deploy` | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
 | zizmor (the audit tool itself) | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
 | semgrep (the scanner itself)   | `semgrep==1.176.1` in `semgrep.yml`                 | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
@@ -387,16 +387,24 @@ Lock-file maintenance hands the refresh to npm, which is where the transitive
 tree moves, and Renovate documents that its own cooldown cannot apply there.
 Since [linked-data-explorer#119](https://github.com/sgort/linked-data-explorer/issues/119),
 the root `.npmrc` sets `min-release-age=14`, so npm itself will not resolve a
-version younger than 14 days. For its own update pull requests Renovate uses
-whichever cutoff is stricter, and if npm answers `ETARGET` on a security fix it
-retries without the cutoff. ICTU recommendation 6.
+version younger than 14 days. With this key present Renovate passes npm no
+`--before` of its own and leaves the cutoff to npm, on its update pull requests
+and on lock-file maintenance (`lib/modules/manager/npm/post-update/npm.ts`,
+since renovatebot/renovate#43187). Until sgort/linked-data-explorer#373 this said Renovate takes the
+stricter of two cutoffs and retries without one on `ETARGET`: the first applies
+only to a `before=` key, and the retry only drops a `--before` Renovate passed
+itself. **So a security fix younger than 14 days stops at npm.** Renovate raises
+the pull request without waiting, npm refuses the version, and Renovate does not
+retry; update the lockfile on that branch by hand with
+`npm install <package>@<version> --min-release-age=0`, and say why in the pull
+request. ICTU recommendation 6.
 
 Two places it does not reach, both measured on 19 September 2026:
 
 - **`npm ci`** ignores it on purpose (npm/cli#9281). CI only runs `npm ci`, so
   it cannot fail on it, and is not protected by it.
-- **npm older than 11.10** ignores it without a warning. Node 24.22.1, which
-  `.nvmrc` names, bundles npm 11.19, so this repository's own toolchain is
+- **npm older than 11.10** ignores it without a warning. The Node 24 that
+  `.nvmrc` names bundles npm 11.19, so this repository's own toolchain is
   covered; `scripts/check-deps.sh` warns at every dev-server start and push when
   a machine runs something older.
 
