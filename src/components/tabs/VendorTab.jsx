@@ -499,7 +499,9 @@ const VendorTab = ({
                           {vendorService.contact.logo ? 'Change Logo' : 'Upload Logo'}
                         </span>
                       </label>
-                      <p className="text-xs text-gray-500 mt-1">PNG, JPG, SVG (max 2MB)</p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        PNG, JPG or SVG; stored as a PNG of at most 512 px
+                      </p>
                     </div>
 
                     {/* Remove Logo Button */}

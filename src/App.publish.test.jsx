@@ -133,7 +133,11 @@ describe('publishing', () => {
     expect(screen.getAllByText(/Published with warning/)).not.toHaveLength(0);
   });
 
-  test('an unreadable answer is published with a warning, not reported as a failure (#336 in LDE)', async () => {
+  test('an unreadable answer is unconfirmed: neither a failure (#336 in LDE) nor a success (#282)', async () => {
+    // A proxy can answer a publish that worked with an empty 200, so this is
+    // not an error. But so can a host that is not the backend at all, such as
+    // a misconfigured VITE_BACKEND_URL answering with an HTML page, so it is
+    // not a success either: nothing shows the graph went up.
     publishToTriplyDB.mockResolvedValue({
       graph: 'https://regels.overheid.nl/graphs/service',
       serviceUpdated: true,
@@ -144,9 +148,11 @@ describe('publishing', () => {
     render(<App />);
     await openPublishAndSubmit();
 
-    expect(await screen.findAllByText(/answer could not be read/)).not.toHaveLength(0);
-    expect(screen.getAllByText(/Published with warning/)).not.toHaveLength(0);
-    expect(saveTriplyDBConfig).toHaveBeenCalledWith({ dataset: 'DMN-discovery' });
+    expect(await screen.findAllByText(/Publish not confirmed/)).not.toHaveLength(0);
+    expect(screen.getAllByText(/answer could not be read/)).not.toHaveLength(0);
+    expect(screen.queryByText(/Published successfully/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Publish failed/)).not.toBeInTheDocument();
+    expect(saveTriplyDBConfig).not.toHaveBeenCalled();
   });
 
   test('a failed service sync and a failed logo are reported together', async () => {
