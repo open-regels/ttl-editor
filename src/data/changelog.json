@@ -2,6 +2,163 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.0",
+      "status": "Released",
+      "date": "12 dec 2026",
+      "commits": [
+        {
+          "sha": "bbe78c0",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "postcss 8.5.34",
+          "details": ["Patch update from 8.5.33, with source-map-js 1.2.4. Lockfile only."]
+        },
+        {
+          "sha": "eee5ec9",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lint-staged 17.6.3",
+          "details": ["Patch update from 17.6.2, with tinyexec 1.4.0. Lockfile only."]
+        },
+        {
+          "sha": "e2ecf89",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "An unreadable publish answer is reported as unconfirmed, not published",
+          "details": [
+            "A 200 without readable JSON showed \"Published successfully!\" with a warning and saved the dataset choice. A proxy can answer a publish that worked that way (#336 in linked-data-explorer), so it is not a failure. But a host that is not the backend, such as a misconfigured VITE_BACKEND_URL serving an HTML page, answers the same, so it is not a success either.",
+            "It is now reported as \"Publish not confirmed\", asks to check the dataset in TriplyDB before publishing again, and keeps no dataset choice (#282)."
+          ]
+        },
+        {
+          "sha": "6cea44c",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "A vendor logo without a size is rejected, and the upload hint says what is kept",
+          "details": [
+            "An SVG with only a viewBox can decode as 0 x 0. It was drawn anyway, and the empty canvas's \"data:,\" was stored and published as the logo. It is now rejected, with the advice to add width and height to the <svg> element.",
+            "The upload hint said \"PNG, JPG, SVG (max 2MB)\", but no size is checked and every logo is stored as a PNG of at most 512 px. It now says that. The v2026.11.3 entry below now cites #276 for the dependency gate (#282)."
+          ]
+        },
+        {
+          "sha": "a871d73",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "zizmor.yml describes zizmor-action's lock files",
+          "details": [
+            "Since v0.8.0 the action has no digest table: it installs zizmor from the lock file it ships per version (support/locks/zizmor-<version>.txt). The comment above the version input still described the table (#270)."
+          ]
+        },
+        {
+          "sha": "2786217",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The strict SBOM check compares content, not the npm that generated it",
+          "details": [
+            "The check on the release pull request ignored serialNumber and metadata.timestamp but still compared metadata.tools, so a release SBOM written with another npm than CI's failed with identical components (ronl-business-api#369). The comparison now drops metadata.tools too, as in linked-data-explorer#299. The file keeps all three fields, and a different component list or dependency graph still fails (#269)."
+          ]
+        },
+        {
+          "sha": "6e9f6c3",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "eslint-config-prettier 10.1.9",
+          "details": ["Patch update from 10.1.8. Lockfile only."]
+        },
+        {
+          "sha": "0eaf626",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "autoprefixer 10.7.1",
+          "details": ["Patch update from 10.7.0, with caniuse-lite 1.0.30001829. Lockfile only."]
+        },
+        {
+          "sha": "cda6b7a",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "zizmor-action v0.9.2 recorded in the pin register",
+          "details": [
+            "The Pinned table in SECURITY-PIPELINE.md records zizmorcore/zizmor-action at 1b4550e9 (v0.9.2), the digest the workflow now pins, so the register check in the audit passes. v0.9.2 still ships the lock file for zizmor 1.29.0, the version zizmor.yml pins."
+          ]
+        },
+        {
+          "sha": "f9baeb0",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lucide-react 1.83.0",
+          "details": ["Icon library, from 1.73.0. Lockfile only."]
+        },
+        {
+          "sha": "9f3773c",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Vitest 5.1.2",
+          "details": [
+            "vitest, @vitest/coverage-v8, @vitest/mocker and @vitest/spy from 5.1.1, and the istanbul coverage libraries to 2.1.1. Lockfile only."
+          ]
+        },
+        {
+          "sha": "4a1fb60",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "eslint-plugin-testing-library 7.16.3",
+          "details": ["Patch update from 7.16.2. Lockfile only."]
+        },
+        {
+          "sha": "2cfaf16",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "How Renovate treats min-release-age, corrected",
+          "details": [
+            "With min-release-age in .npmrc, Renovate passes npm no --before of its own and leaves the cutoff to npm. .npmrc and SECURITY-PIPELINE.md said Renovate takes the stricter of two cutoffs and retries without one on ETARGET; neither applies here.",
+            "So a security fix younger than 14 days stops at npm: Renovate raises the pull request, npm refuses the version, and Renovate does not retry. Both files now give the manual override, npm install <package>@<version> --min-release-age=0, and name the Node that .nvmrc names instead of an outdated version (linked-data-explorer#373)."
+          ]
+        },
+        {
+          "sha": "97094dc",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "zizmor-action v0.9.2",
+          "details": [
+            "The GitHub Action that runs the workflow audit, from v0.8.1, pinned by digest. It still runs zizmor 1.29.0."
+          ]
+        },
+        {
+          "sha": "68122f4",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lint-staged 17.6.2",
+          "details": ["Patch update from 17.6.0, with string-argv 0.4.0. Lockfile only."]
+        },
+        {
+          "sha": "4aa8ec1",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "autoprefixer 10.7.0",
+          "details": [
+            "Minor update from 10.6.2, with browserslist 4.29.6, electron-to-chromium and update-browserslist-db 1.4.0. Lockfile only."
+          ]
+        },
+        {
+          "sha": "68ae239",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Vitest 5.1.1",
+          "details": ["vitest and its @vitest packages from 5.1.0. Lockfile only."]
+        },
+        {
+          "sha": "0138c40",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "@babel/parser 8.1.3",
+          "details": [
+            "Patch update from 8.1.2, with @babel/types and @babel/helper-string-parser. Lockfile only."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.11.3",
       "status": "Released",
       "date": "28 nov 2026",
