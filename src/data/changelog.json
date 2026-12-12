@@ -67,7 +67,7 @@
           "type": "feat",
           "subject": "New direct dependencies need a recorded assessment before they merge",
           "details": [
-            "Ports the dependency register gate from linked-data-explorer (#368). The required lockfile-review check now blocks a new direct dependency until `dependency-register.json` holds an entry that agrees with what the npm registry and GitHub say. Deprecated or archived, last release, maintainers, licence and install scripts are gathered by the gate, not typed by a person, and judgement needs a written reason. Every package version the lockfile adds or changes must also be at least 14 days old (ICTU recommendations 1 and 6).",
+            "Ports the dependency register gate from linked-data-explorer (linked-data-explorer#368), in #276. The required lockfile-review check now blocks a new direct dependency until `dependency-register.json` holds an entry that agrees with what the npm registry and GitHub say. Deprecated or archived, last release, maintainers, licence and install scripts are gathered by the gate, not typed by a person, and judgement needs a written reason. Every package version the lockfile adds or changes must also be at least 14 days old (ICTU recommendations 1 and 6).",
             "Two ways through, both logged: a committed override with an open issue, or a Renovate security pull request whose `security` label renovate[bot] applied. `keycloak-js`, added in #239 without the old checklist, is the register's first entry: kept, with the move to the current major tied to the Keycloak 26 server migration (#275)."
           ]
         },
