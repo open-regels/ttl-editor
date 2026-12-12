@@ -597,6 +597,36 @@ function App() {
         logos,
       });
 
+      // A 200 without readable JSON is unconfirmed (#282). It is not a failure:
+      // a proxy can answer a publish that worked that way (#336 in
+      // linked-data-explorer). Nor is it a success: a host that is not the
+      // backend, such as a misconfigured VITE_BACKEND_URL serving an HTML page,
+      // answers the same, and nothing shows the graph went up. So say neither,
+      // and keep no dataset choice that may not have been used.
+      if (publishResult.answerUnreadable) {
+        const unconfirmed =
+          "The backend's answer could not be read, so it is unknown whether the graph reached TriplyDB. Check the dataset in TriplyDB before publishing again";
+        setPublishingState({
+          isPublishing: false,
+          currentStep: 'Publish not confirmed',
+          progress: 100,
+          stepStatus: 'warning',
+          error: unconfirmed,
+        });
+        setMessage(`Publish not confirmed: ${unconfirmed}.`);
+        setMessageType('warning');
+
+        setTimeout(() => {
+          setShowPublishDialog(false);
+          setPublishingState(null);
+        }, 5000);
+        setTimeout(() => {
+          setMessage('');
+          setMessageType('');
+        }, 15000);
+        return;
+      }
+
       // The publish worked, so the dataset choice is worth keeping.
       const keptConfig = { dataset: config.dataset };
       saveTriplyDBConfig(keptConfig);
@@ -612,11 +642,6 @@ function App() {
           ? []
           : [`Service update failed: ${publishResult.serviceError}`]),
         ...failedLogos.map((logo) => `Logo not uploaded: ${logo.fileName}`),
-        ...(publishResult.answerUnreadable
-          ? [
-              "The backend's answer could not be read, so the service sync and logos are unconfirmed; check the dataset in TriplyDB",
-            ]
-          : []),
       ];
 
       if (warnings.length === 0) {
