@@ -1,6 +1,6 @@
+import { getConfig } from '../config';
+
 // Backend API configuration (matches triplydbHelper.js pattern)
-const BACKEND_URL =
-  import.meta.env.VITE_BACKEND_URL || 'https://acc.backend.linkeddata.open-regels.nl';
 const API_VERSION = 'v1';
 
 /**
@@ -28,7 +28,7 @@ ORDER BY ?prefLabel
 
   try {
     // Use backend proxy to avoid CORS issues
-    const response = await fetch(`${BACKEND_URL}/${API_VERSION}/triplydb/query`, {
+    const response = await fetch(`${getConfig().backendUrl}/${API_VERSION}/triplydb/query`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
