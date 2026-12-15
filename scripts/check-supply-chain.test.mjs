@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { repoOf, verifyOnBranch } from './check-supply-chain.mjs';
+import { checkBranchPin, repoOf, verifyOnBranch } from './check-supply-chain.mjs';
 
 let passed = 0;
 const failures = [];
@@ -64,6 +64,34 @@ check(
   await verifyOnBranch('o/r', 'acc', SHA, fakeApi({})),
   false
 );
+
+// The exception names its branch: a pin commented with any other branch is
+// refused before the API is asked, however that branch's history looks.
+const EXC = { resolveAs: 'ancestor-of-branch', branch: 'acc', reason: 'r' };
+const pin = (comment) => ({ action: 'o/r', uses: 'o/r/path', ref: SHA, comment });
+const noApi = async (path) => {
+  throw new Error(`the API was asked for ${path}`);
+};
+let res = await checkBranchPin(pin('some-branch'), EXC, noApi);
+check(
+  'a pin commented with another branch is refused, naming acc',
+  Boolean(res.problem && /acc/.test(res.problem) && /some-branch/.test(res.problem)),
+  true
+);
+res = await checkBranchPin(pin('acc'), EXC, fakeApi({ status: 'ahead' }));
+check(
+  "a pin in acc's history is noted, not refused",
+  [Boolean(res.note), res.problem],
+  [true, undefined]
+);
+res = await checkBranchPin(pin('acc'), EXC, fakeApi({ status: 'diverged' }));
+check(
+  "a pin off acc's history is refused",
+  Boolean(res.problem && /history/.test(res.problem)),
+  true
+);
+res = await checkBranchPin(pin('acc'), EXC, fakeApi({ branch: false }));
+check('a missing acc is refused', Boolean(res.problem && /does not exist/.test(res.problem)), true);
 
 // Importing must not run the check: the import above printed nothing, and a
 // child that only imports it exits 0 without the report.

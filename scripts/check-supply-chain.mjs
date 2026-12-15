@@ -66,6 +66,9 @@ const EXCEPTIONS = {
   // history -- not that it equals the head, which moves on with every merge.
   'open-regels/linked-data-explorer': {
     resolveAs: 'ancestor-of-branch',
+    // The only branch the comment may name: a pin from any other branch of
+    // LDE, a feature branch say, is refused whatever its history.
+    branch: 'acc',
     reason:
       'LDE creates no git tags, so the stack action is pinned by a commit on ' +
       'acc and bumped by hand. Goes when LDE tags its releases (the GHCR images ' +
@@ -252,6 +255,35 @@ export async function verifyOnBranch(repo, branch, sha, api) {
   return cmp?.status === 'identical' || cmp?.status === 'ahead';
 }
 
+/**
+ * Pin truth for an 'ancestor-of-branch' exception: the comment must name the
+ * exception's branch, and the pinned commit must be in that branch's history.
+ * Returns { problem } or { note }.
+ */
+export async function checkBranchPin(p, exc, api) {
+  if (p.comment !== exc.branch) {
+    return {
+      problem:
+        `${p.action}: the comment names "${p.comment}", but its recorded exception ` +
+        `allows only a commit on ${exc.branch}`,
+    };
+  }
+  const onBranch = await verifyOnBranch(p.action, exc.branch, p.ref, api);
+  if (onBranch === null) {
+    return { problem: `${p.action}: branch "${exc.branch}" does not exist on GitHub` };
+  }
+  if (!onBranch) {
+    return {
+      problem:
+        `${p.action}: ${p.ref.slice(0, 12)}… is not in ${exc.branch}'s history` +
+        `\n      (exception in force: ${exc.reason})`,
+    };
+  }
+  return {
+    note: `${p.uses}@${p.ref.slice(0, 12)}… verified in ${exc.branch}'s history, per its recorded exception`,
+  };
+}
+
 // ---------------------------------------------------------------- checks
 
 function checkFormat(pins) {
@@ -390,26 +422,15 @@ async function checkPinTruth(pins, via) {
 
     const exc0 = EXCEPTIONS[p.action];
     if (exc0?.resolveAs === 'ancestor-of-branch') {
-      let onBranch;
+      let res;
       try {
-        onBranch = await verifyOnBranch(p.action, p.comment, p.ref, (path) => api(path, via));
+        res = await checkBranchPin(p, exc0, (path) => api(path, via));
       } catch (err) {
         fail('pin-truth', `${p.action}@${p.comment}: API error — ${err.message}`);
         continue;
       }
-      if (onBranch === null) {
-        fail('pin-truth', `${p.action}: branch "${p.comment}" does not exist on GitHub`);
-      } else if (!onBranch) {
-        fail(
-          'pin-truth',
-          `${p.action}: ${p.ref.slice(0, 12)}… is not in ${p.comment}'s history` +
-            `\n      (exception in force: ${exc0.reason})`
-        );
-      } else {
-        notes.push(
-          `${p.uses}@${p.ref.slice(0, 12)}… verified in ${p.comment}'s history, per its recorded exception`
-        );
-      }
+      if (res.problem) fail('pin-truth', res.problem);
+      else notes.push(res.note);
       continue;
     }
 

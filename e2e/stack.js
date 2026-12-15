@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 import { test as base } from '@playwright/test';
 
-import { ciProblems } from './localGuard.mjs';
+import { appSetting, ciProblems } from './localGuard.mjs';
 
 /**
  * Preflight for the journeys that drive a live stack.
@@ -95,7 +95,19 @@ const requireStack = async () => {
   const keycloakRealm = `${keycloakUrl()}/realms/ronl`;
 
   // In CI, only the job's own stack (#305): refused before anything is probed.
-  const offRunner = ciProblems(process.env, { backend, operaton, keycloak: keycloakUrl() });
+  const readEnvFile = (file) => {
+    const path = resolve(process.cwd(), file);
+    return existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+  };
+  const offRunner = ciProblems(process.env, {
+    backend,
+    operaton,
+    keycloak: keycloakUrl(),
+    // The source's own fallbacks when unset, as backendUrl() and keycloakUrl().
+    appBackend: appSetting('VITE_BACKEND_URL', process.env, readEnvFile) ?? 'http://localhost:3001',
+    appKeycloak:
+      appSetting('VITE_KEYCLOAK_URL', process.env, readEnvFile) ?? 'http://localhost:8080',
+  });
   if (offRunner.length) {
     throw new Error(
       `\nCI runs the stack journeys only against the job's own stack:\n\n` +

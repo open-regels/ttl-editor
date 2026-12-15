@@ -451,7 +451,8 @@ cannot be the app under test here.
 
 - **The pin.** LDE creates no git tags, so the action is pinned by a commit
   on LDE's `acc`, with `# acc` as its comment. `check-supply-chain` treats
-  it as a recorded exception: it verifies the commit is in `acc`'s history
+  it as a recorded exception: the comment must name `acc`, and the commit
+  must be in `acc`'s history
   (GitHub's compare API), not that it equals the head, which moves on.
   Renovate is disabled for it (it would look for a tag `acc`); it is bumped
   by hand, by moving the SHA and this row together. When LDE tags its
@@ -464,14 +465,21 @@ cannot be the app under test here.
   job's own containers.
 - **Never a shared stack.** In CI, `e2e/localGuard.mjs` refuses a backend,
   Operaton or Keycloak that is not on the runner, and any `E2E_BASE_URL`,
-  before a journey runs. ACC and PROD share `operaton.open-regels.nl` with
+  before a journey runs: both the preflight's URLs and the ones the dev
+  server is served with (`VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL`, from the
+  environment or the `.env` files, in Vite's order). ACC and PROD share `operaton.open-regels.nl` with
   production, so a CI deploy must never reach it. By hand the documented runs
   against acceptance stay possible.
 
 On `acc` this rides on the required `Build and deploy ACC` check, so no
 ruleset change was needed. **Accepted risk:** the action is code from another
-repository of ours, run with this job's `pull-requests: write` token in reach
-of its steps; it is pinned by commit and reviewed in LDE's own pull requests.
+repository of ours, and the backend it builds runs it, in a job that holds
+the `pull-requests: write` token and, in `Deploy`, the Static Web Apps
+deploy token, which the deploy action hands to a container on the same
+runner. It is pinned by commit and reviewed in LDE's own pull requests, and
+the step `Stop the LDE stack` ends the backend and removes the containers
+before `Deploy`, whatever happened above; if anything survives, that step
+fails and `Deploy` does not run.
 
 ### `iou-architectuur` — known gap, deliberately deferred
 

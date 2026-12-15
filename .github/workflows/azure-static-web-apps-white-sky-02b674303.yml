@@ -187,6 +187,25 @@ jobs:
             docker logs --tail 200 "$c" 2>&1 || true
             echo "::endgroup::"
           done
+      # Nothing from the LDE stack outlives the journeys: its backend runs
+      # another repository's code, and the deploy below hands the Static Web
+      # Apps token to a container on this same runner. Whatever happened above;
+      # if anything survives, this fails and Deploy does not run.
+      - name: Stop the LDE stack
+        if: ${{ always() }}
+        run: |
+          pkill -f 'packages/backend/dist/index.js' || true
+          docker rm -f lde-keycloak lde-operaton lde-postgres > /dev/null 2>&1 || true
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -f 'packages/backend/dist/index.js' > /dev/null || break
+            sleep 1
+          done
+          if pgrep -f 'packages/backend/dist/index.js' > /dev/null; then
+            echo "::error::the LDE backend is still running"; exit 1
+          fi
+          if [ -n "$(docker ps -aq --filter name=lde-)" ]; then
+            echo "::error::an LDE container is still there"; exit 1
+          fi
       - name: Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@4d27395796ac319302594769cfe812bd207490b1 # v1

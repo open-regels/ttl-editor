@@ -10,13 +10,41 @@
  */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-const LABELS = { backend: 'LDE backend', operaton: 'Operaton', keycloak: 'Keycloak' };
+const LABELS = {
+  backend: 'LDE backend',
+  operaton: 'Operaton',
+  keycloak: 'Keycloak',
+  // What the dev server is served with, which the preflight's E2E_* settings
+  // do not decide: the app could otherwise call a shared backend while the
+  // preflight checks the runner's.
+  appBackend: "app's backend (VITE_BACKEND_URL)",
+  appKeycloak: "app's Keycloak (VITE_KEYCLOAK_URL)",
+};
+
+/** The .env files Vite's development mode loads, highest priority first. */
+const DEV_ENV_FILES = ['.env.development.local', '.env.local', '.env.development'];
+
+/**
+ * A setting as Vite's development mode resolves it: the process environment
+ * first, then the .env files in Vite's order. `read(name)` returns a file's
+ * text, or undefined when it does not exist.
+ * @returns {string | undefined}
+ */
+export function appSetting(name, env, read) {
+  if (env[name]) return env[name];
+  for (const file of DEV_ENV_FILES) {
+    const text = read(file);
+    const match = text?.match(new RegExp(`^\\s*${name}\\s*=\\s*(.+?)\\s*$`, 'm'));
+    if (match) return match[1];
+  }
+  return undefined;
+}
 
 /**
  * The problems with these URLs for a CI run, each naming the service and the
  * URL; empty outside CI or when all is well.
  * @param {Record<string, string | undefined>} env
- * @param {{ backend: string, operaton: string, keycloak: string }} urls
+ * @param {{ backend: string, operaton: string, keycloak: string, appBackend?: string, appKeycloak?: string }} urls
  * @returns {string[]}
  */
 export function ciProblems(env, urls) {
@@ -29,6 +57,7 @@ export function ciProblems(env, urls) {
     );
   }
   for (const [key, label] of Object.entries(LABELS)) {
+    if (!(key in urls)) continue;
     let host;
     try {
       host = new URL(urls[key]).hostname;
