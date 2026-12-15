@@ -258,7 +258,11 @@ jobs:
         env:
           # contents: read suffices -- this only resolves public refs.
           GITHUB_TOKEN: ${{ github.token }}
-        run: npm run check-supply-chain
+        # Its own tests first (#305), tested where it runs: path-qualified
+        # actions and the branch-history exception, against a fake API.
+        run: |
+          node scripts/check-supply-chain.test.mjs
+          npm run check-supply-chain
 
   # What a dependency pull request's lockfile change contains (#248, ICTU R9).
   # A reviewer is shown `prettier ^3.9.7 -> ^3.9.8`; what moves is

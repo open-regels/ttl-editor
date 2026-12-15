@@ -41,9 +41,12 @@ const isCI = Boolean(process.env.CI);
 /**
  * P7 of the testing roadmap: an end-to-end authoring journey.
  *
- * Most of this suite is not in CI. It drives the real application against two
- * live services — the Linked Data Explorer backend on :3001 and an Operaton
- * engine on :8081 — and neither exists on a GitHub runner yet (#305).
+ * Most of this suite drives the real application against live services — the
+ * Linked Data Explorer backend on :3001, an Operaton engine on :8081 and
+ * Keycloak on :8080. Since #305 CI runs it too, in both deploy jobs before the
+ * deploy, against an LDE stack the job starts itself with linked-data-
+ * explorer's stack action; in CI e2e/localGuard.mjs refuses any service that
+ * is not on the runner. See SECURITY-PIPELINE.md, "The stack journeys".
  *
  * The journeys that need neither service are tagged @stack-free in their titles,
  * and CI runs them in both deploy jobs, after the build and before the deploy,

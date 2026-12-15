@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 
 import { test as base } from '@playwright/test';
 
+import { ciProblems } from './localGuard.mjs';
+
 /**
  * Preflight for the journeys that drive a live stack.
  *
@@ -91,6 +93,16 @@ const requireStack = async () => {
   const backend = backendUrl();
   const operaton = operatonUrl();
   const keycloakRealm = `${keycloakUrl()}/realms/ronl`;
+
+  // In CI, only the job's own stack (#305): refused before anything is probed.
+  const offRunner = ciProblems(process.env, { backend, operaton, keycloak: keycloakUrl() });
+  if (offRunner.length) {
+    throw new Error(
+      `\nCI runs the stack journeys only against the job's own stack:\n\n` +
+        offRunner.join('\n') +
+        `\n\nNone of its steps were run.\n`
+    );
+  }
 
   const [backendResult, operatonResult, keycloakResult] = await Promise.all([
     probe(backend),
