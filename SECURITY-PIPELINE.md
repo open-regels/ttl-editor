@@ -23,16 +23,17 @@ mechanisms above to actually run:
 
 ## Pinned
 
-| Dependency                     | Pin                                                 | Version           | Maintained by                                                      |
-| ------------------------------ | --------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `actions/checkout`             | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                           |
-| `actions/setup-node`           | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                           |
-| `actions/upload-artifact`      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                           |
-| `zizmorcore/zizmor-action`     | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                           |
-| `Azure/static-web-apps-deploy` | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
-| zizmor (the audit tool itself) | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
-| semgrep (the scanner itself)   | `semgrep==1.176.1` in `semgrep.yml`                 | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
-| npm dependencies (test/lint)   | `package-lock.json`, `sha512` integrity per package | lockfileVersion 3 | Renovate                                                           |
+| Dependency                         | Pin                                                 | Version           | Maintained by                                                      |
+| ---------------------------------- | --------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| `actions/checkout`                 | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                           |
+| `actions/setup-node`               | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                           |
+| `actions/upload-artifact`          | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                           |
+| `zizmorcore/zizmor-action`         | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                           |
+| `Azure/static-web-apps-deploy`     | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
+| `open-regels/linked-data-explorer` | `4aea884c8a8ba41823e6d803d7b9d701471ccfcb`          | acc               | manual — Renovate disabled for it, see "The stack journeys" below  |
+| zizmor (the audit tool itself)     | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
+| semgrep (the scanner itself)       | `semgrep==1.176.1` in `semgrep.yml`                 | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
+| npm dependencies (test/lint)       | `package-lock.json`, `sha512` integrity per package | lockfileVersion 3 | Renovate                                                           |
 
 The npm layer feeding `npm ci` was already hash-pinned before this
 work: `npm ci` verifies every package against its lockfile integrity
@@ -436,6 +437,49 @@ production backend; no journey depends on the answer.
 
 **Reachable from our side:** the browser version, yes, through the lockfile; the
 apt packages, no. **Accepted risk**, reviewed when this document is next revised.
+
+### The stack journeys — an LDE stack from another repository's action, pinned by a commit on a branch
+
+Since #305 both deploy jobs also run the journeys that validate, deploy and
+evaluate a DMN, after the stack-free ones and before `Deploy`. They run
+against an LDE stack the job starts itself with linked-data-explorer's
+composite action `.github/actions/lde-stack`: its backend, built from the
+pinned commit, Keycloak with LDE's CI realm, and Operaton. The browser drives
+the dev server on :3000, whose `.env.development` names those ports; the
+`dist/` about to ship calls the ACC or PROD backend it was built for, so it
+cannot be the app under test here.
+
+- **The pin.** LDE creates no git tags, so the action is pinned by a commit
+  on LDE's `acc`, with `# acc` as its comment. `check-supply-chain` treats
+  it as a recorded exception: the comment must name `acc`, and the commit
+  must be in `acc`'s history
+  (GitHub's compare API), not that it equals the head, which moves on.
+  Renovate is disabled for it (it would look for a tag `acc`); it is bumped
+  by hand, by moving the SHA and this row together. When LDE tags its
+  releases, the pin moves to a release tag and the exception goes.
+- **The images it starts** (Operaton, Keycloak) are pinned by digest in LDE's
+  action and listed in LDE's `SECURITY-PIPELINE.md`; this repository takes
+  them as they are at the pinned commit.
+- **No secrets.** The sign-in uses the CI realm's throwaway `lde-e2e` user,
+  whose values come from the action's outputs; they open nothing outside the
+  job's own containers.
+- **Never a shared stack.** In CI, `e2e/localGuard.mjs` refuses a backend,
+  Operaton or Keycloak that is not on the runner, and any `E2E_BASE_URL`,
+  before a journey runs: both the preflight's URLs and the ones the dev
+  server is served with (`VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL`, from the
+  environment or the `.env` files, in Vite's order). ACC and PROD share `operaton.open-regels.nl` with
+  production, so a CI deploy must never reach it. By hand the documented runs
+  against acceptance stay possible.
+
+On `acc` this rides on the required `Build and deploy ACC` check, so no
+ruleset change was needed. **Accepted risk:** the action is code from another
+repository of ours, and the backend it builds runs it, in a job that holds
+the `pull-requests: write` token and, in `Deploy`, the Static Web Apps
+deploy token, which the deploy action hands to a container on the same
+runner. It is pinned by commit and reviewed in LDE's own pull requests, and
+the step `Stop the LDE stack` ends the backend and removes the containers
+before `Deploy`, whatever happened above; if anything survives, that step
+fails and `Deploy` does not run.
 
 ### `iou-architectuur` — known gap, deliberately deferred
 

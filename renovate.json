@@ -50,6 +50,15 @@
       "enabled": false
     },
     {
+      "description": "#305: linked-data-explorer's stack action is pinned by a commit on its acc branch, because LDE creates no git tags. Renovate would look for a tag named acc and find none. Bumped by hand with its SECURITY-PIPELINE.md row; check-supply-chain verifies the commit is in acc's history. Remove this rule when LDE tags its releases and the pin names a tag.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": [
+        "open-regels/linked-data-explorer",
+        "open-regels/linked-data-explorer/.github/actions/lde-stack"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Major updates wait in the Dependency Dashboard (#35) as checkboxes and hold no slot in prConcurrentLimit until someone ticks one; nobody merges a major on autopilot anyway. It was meant to keep a slot for lock-file maintenance too, and cannot: the concurrent count includes every open Renovate pull request, security ones included. Lock-file maintenance is exempted from the limits by its own rule below instead. vulnerabilityAlerts sets dependencyDashboardApproval false explicitly, so a security fix that happens to be a major never waits on a click. The two major-version holds above still apply.",
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
