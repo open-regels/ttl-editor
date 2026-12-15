@@ -240,6 +240,135 @@ check('and the file reads back', R.readConfigFile(out, { globalName: '__TTL_CONF
   keycloakClientId: 'ttl-editor',
 });
 
+// ── the Vite plugin ─────────────────────────────────────────────────────────
+const viteEnv = {
+  VITE_BACKEND_URL: 'https://b.example/',
+  VITE_KEYCLOAK_URL: 'https://k.example',
+  VITE_OPERATON_URL: 'https://o.example',
+};
+const makePlugin = () =>
+  R.runtimeConfigPlugin({ globalName: '__TTL_CONFIG__', clientId: 'my-client' });
+const ttlExpected = { ...expected, keycloakClientId: 'my-client' };
+
+function build(env) {
+  const plugin = makePlugin();
+  plugin.configResolved({ env });
+  const emitted = [];
+  const ctx = {
+    emitFile: (f) => emitted.push(f),
+    error: (m) => {
+      throw new Error(m);
+    },
+  };
+  plugin.generateBundle.call(ctx);
+  return emitted;
+}
+
+check('the plugin is named runtime-config', makePlugin().name, 'runtime-config');
+
+const emitted = build(viteEnv);
+check(
+  'the build emits one asset named config.js',
+  [emitted.length, emitted[0]?.type, emitted[0]?.fileName],
+  [1, 'asset', 'config.js']
+);
+const emittedFile = join(tmp, 'emitted-config.js');
+writeFileSync(emittedFile, emitted[0]?.source ?? '');
+check(
+  'the emitted source reads back to the expected settings',
+  R.readConfigFile(emittedFile, { globalName: '__TTL_CONFIG__' }),
+  ttlExpected
+);
+
+let buildError = '';
+try {
+  build({});
+} catch (e) {
+  buildError = e.message;
+}
+check(
+  'a build without settings fails naming VITE_BACKEND_URL',
+  buildError.includes('VITE_BACKEND_URL'),
+  true
+);
+
+// A configResolved with no settings must not throw: Vitest's test mode has none.
+check(
+  'configResolved does not throw without settings',
+  (() => {
+    makePlugin().configResolved({ env: {} });
+    return true;
+  })(),
+  true
+);
+
+const htmlHook = makePlugin().transformIndexHtml;
+check(
+  'the html hook runs last and injects one config.js script first in head',
+  [htmlHook.order, htmlHook.handler()],
+  ['post', [{ tag: 'script', attrs: { src: '/config.js' }, injectTo: 'head-prepend' }]]
+);
+
+function devHandler(plugin) {
+  const routes = {};
+  plugin.configureServer({ middlewares: { use: (path, fn) => (routes[path] = fn) } });
+  return routes['/config.js'];
+}
+function request(handler) {
+  const res = {
+    headers: {},
+    setHeader(k, v) {
+      this.headers[k.toLowerCase()] = v;
+    },
+    end(body) {
+      this.body = body;
+    },
+  };
+  handler({}, res);
+  return res;
+}
+
+const devPlugin = makePlugin();
+devPlugin.configResolved({ env: viteEnv });
+const handler = devHandler(devPlugin);
+check('the dev server registers a /config.js handler', typeof handler, 'function');
+const okRes = request(handler);
+check(
+  'dev: 200, text/javascript, no-store',
+  [
+    okRes.statusCode ?? 200,
+    okRes.headers['content-type']?.startsWith('text/javascript'),
+    okRes.headers['cache-control'],
+  ],
+  [200, true, 'no-store']
+);
+const devFile = join(tmp, 'dev-config.js');
+writeFileSync(devFile, okRes.body ?? '');
+check(
+  'dev: the body reads back to the expected settings',
+  R.readConfigFile(devFile, { globalName: '__TTL_CONFIG__' }),
+  ttlExpected
+);
+
+// Review Focus 3: the body follows the resolved env, nothing is cached.
+devPlugin.configResolved({ env: { ...viteEnv, VITE_BACKEND_URL: 'https://local.example' } });
+const overridden = request(handler);
+writeFileSync(devFile, overridden.body ?? '');
+check(
+  'dev: a second configResolved changes the served backendUrl',
+  R.readConfigFile(devFile, { globalName: '__TTL_CONFIG__' })?.backendUrl,
+  'https://local.example'
+);
+
+const noSettings = makePlugin();
+noSettings.configResolved({ env: {} });
+const errRes = request(devHandler(noSettings));
+check(
+  'dev without settings: 500 and the body names VITE_BACKEND_URL',
+  [errRes.statusCode, errRes.body?.includes('VITE_BACKEND_URL'), errRes.headers['cache-control']],
+  [500, true, 'no-store']
+);
+
 rmSync(tmp, { recursive: true, force: true });
 
 // ── summary ─────────────────────────────────────────────────────────────────

@@ -137,6 +137,60 @@ export function checkDist(distDir, { globalName, backendUrl, keycloakUrl, forbid
   return problems;
 }
 
+// ── Vite plugin ─────────────────────────────────────────────────────────────
+/**
+ * Serves `/config.js` in dev and emits it into the build. It reads Vite's
+ * resolved `config.env` (never the .env files itself), so Vite's precedence
+ * holds: `.env.[mode].local` and `process.env` win as they do for the app.
+ * Nothing is computed in `configResolved`: Vitest's `test` mode has no
+ * settings, and the plugin must not throw there.
+ */
+export function runtimeConfigPlugin({ globalName, clientId }) {
+  let env = {};
+  const render = () =>
+    renderConfig(configFromEnv(env, { prefix: 'VITE_', clientId }), { globalName });
+  return {
+    name: 'runtime-config',
+    configResolved(resolved) {
+      env = resolved.env ?? {};
+    },
+    // Injected here, not written in index.html: Vite warns about a classic
+    // script it cannot bundle. Head-prepend puts it before the module script.
+    transformIndexHtml: {
+      order: 'post',
+      handler() {
+        return [{ tag: 'script', attrs: { src: '/config.js' }, injectTo: 'head-prepend' }];
+      },
+    },
+    configureServer(server) {
+      server.middlewares.use('/config.js', (_req, res) => {
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          res.statusCode = 200;
+          res.end(render());
+        } catch (e) {
+          if (!(e instanceof RuntimeConfigError)) throw e;
+          // The global stays unset, so the page shows its not-configured
+          // message; the console says why.
+          res.statusCode = 500;
+          res.end(`console.error(${JSON.stringify(e.message).replace(/</g, '\\u003c')});\n`);
+        }
+      });
+    },
+    generateBundle() {
+      let source;
+      try {
+        source = render();
+      } catch (e) {
+        if (e instanceof RuntimeConfigError) this.error(e.message);
+        throw e;
+      }
+      this.emitFile({ type: 'asset', fileName: 'config.js', source });
+    },
+  };
+}
+
 // ── command line ────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const args = {};
