@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { runtimeConfigPlugin } from './scripts/runtime-config.mjs';
+import { fileURLToPath } from 'node:url';
+import { loadDescriptor, runtimeConfigPlugin } from './scripts/runtime-config.mjs';
 
 // Build and test configuration. One config, deliberately: Vitest reads the same
 // file, so the suite and the bundle cannot drift apart in how they resolve and
@@ -13,10 +14,14 @@ import { runtimeConfigPlugin } from './scripts/runtime-config.mjs';
 export default defineConfig({
   // runtimeConfigPlugin serves /config.js in dev and emits it into dist/, from
   // the VITE_ settings, so the app reads them at start-up instead of having
-  // Vite inline them. See the runtime-configuration spec in docs/superpowers.
+  // Vite inline them. Which settings there are, their defaults and the global's
+  // name come from runtime-config.json, which src/config.js reads too. See the
+  // runtime-configuration specs in docs/superpowers.
   plugins: [
     react(),
-    runtimeConfigPlugin({ globalName: '__TTL_CONFIG__', clientId: 'ttl-editor', realm: 'ronl' }),
+    runtimeConfigPlugin({
+      descriptor: loadDescriptor(fileURLToPath(new URL('./runtime-config.json', import.meta.url))),
+    }),
   ],
   // Vite's defaults are 5173 for the dev server and 4173 for preview.
   // react-scripts served on 3000, and the LDE backend allowlists origins for

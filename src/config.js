@@ -5,9 +5,16 @@
  * index.html, sets it before the app's module script runs; under Vitest,
  * setupTests.js sets it. The global is read on every call, never cached, so a
  * test that replaces it sees the replacement.
+ *
+ * The global's name and the settings, in order, come from runtime-config.json,
+ * the descriptor the generator in scripts/runtime-config.mjs reads too, so the
+ * app and the generator cannot disagree about which settings exist. Vite
+ * inlines the JSON; it holds names and defaults only, never a hostname.
  */
+import descriptor from '../runtime-config.json';
 
-const SETTINGS = ['backendUrl', 'keycloakUrl', 'keycloakRealm', 'keycloakClientId', 'operatonUrl'];
+const GLOBAL = descriptor.global;
+const SETTINGS = descriptor.settings.map((setting) => setting.key);
 
 export class ConfigMissingError extends Error {
   /**
@@ -23,13 +30,13 @@ export class ConfigMissingError extends Error {
 }
 
 /**
- * @returns {{ backendUrl: string, keycloakUrl: string, keycloakRealm: string,
- *   keycloakClientId: string, operatonUrl: string }}
+ * @returns {Record<string, string>} the frozen settings: one non-empty string
+ *   per setting listed in runtime-config.json, under its `key`
  * @throws {ConfigMissingError} when the global is absent or a setting is not a
  *   non-empty string
  */
 export function getConfig() {
-  const config = window.__TTL_CONFIG__;
+  const config = window[GLOBAL];
   const missing = SETTINGS.filter(
     (key) => !config || typeof config[key] !== 'string' || config[key] === ''
   );
