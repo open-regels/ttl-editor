@@ -105,11 +105,11 @@ page nobody reads until something is already stuck.
 `acc supply-chain gate` (ruleset `21728745`, enforcement `active`, scoped to
 `refs/heads/acc`) requires three status checks:
 
-| Check                  | Workflow                                           | Covers                                                           |
-| ---------------------- | -------------------------------------------------- | ---------------------------------------------------------------- |
-| `audit`                | `zizmor.yml`                                       | workflow static analysis, renovate config, formatting, pin truth |
-| `scan`                 | `semgrep.yml`                                      | Semgrep Code and Supply Chain — the npm dependency tree          |
-| `Build and deploy ACC` | `azure-static-web-apps-orange-beach-0574c2a03.yml` | lint, the test suite and the production build                    |
+| Check                  | Workflow                                           | Covers                                                                       |
+| ---------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `audit`                | `zizmor.yml`                                       | workflow static analysis, renovate config, formatting, pin truth             |
+| `scan`                 | `semgrep.yml`                                      | Semgrep Code and Supply Chain — the npm dependency tree                      |
+| `Build and deploy ACC` | `azure-static-web-apps-orange-beach-0574c2a03.yml` | lint, the test suite, the production build and the stack-free journeys on it |
 
 `Build and deploy ACC` was added for
 [linked-data-explorer#119](https://github.com/sgort/linked-data-explorer/issues/119),
@@ -407,6 +407,33 @@ Two places it does not reach, both measured on 19 September 2026:
   `.nvmrc` names bundles npm 11.19, so this repository's own toolchain is
   covered; `scripts/check-deps.sh` warns at every dev-server start and push when
   a machine runs something older.
+
+### The stack-free journeys — Chromium and its system packages are fetched unpinned
+
+Since #303, both deploy jobs run the Playwright journeys tagged `@stack-free`
+between the build and the deploy, against the `dist/` about to ship, served by
+`vite preview` on :4174 (`npm run test:e2e:stack-free`). A failing journey
+stops the job before `Deploy`, and the report and traces are uploaded with the
+pinned `actions/upload-artifact`, kept 7 days. On `acc` this rides on the
+required `Build and deploy ACC` check, so no ruleset change was needed.
+
+Two downloads sit outside the pins:
+
+- **The Chromium build** comes from Playwright's CDN. Its version is fixed by
+  the locked `@playwright/test`, so it moves only when the lockfile does, and
+  Playwright checks the download against the build it expects. Installed by a
+  package script (`npm run e2e:install-browser`), never `npx`, which could
+  fetch an unpinned Playwright.
+- **Its system libraries** come from the runner's apt sources (`--with-deps`),
+  unpinned, like the image they install into (see the runner image above).
+
+The journeys call no Operaton and no Keycloak. The built app does read the RONL
+concepts from the backend it was built for when it loads, so the ACC job's run
+makes that read-only request to the ACC backend and the production job's to the
+production backend; no journey depends on the answer.
+
+**Reachable from our side:** the browser version, yes, through the lockfile; the
+apt packages, no. **Accepted risk**, reviewed when this document is next revised.
 
 ### `iou-architectuur` — known gap, deliberately deferred
 
