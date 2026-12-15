@@ -37,8 +37,11 @@ lets the suite drop the workaround.
   finds no backend.
 - **What is tested:** the `dist/` the job has just built (owner's choice, A).
   For a fresh visitor, the built app makes no Keycloak call (`auth.js`: the
-  silent check runs only after an earlier sign-in), and these journeys call no
-  backend.
+  silent check runs only after an earlier sign-in). Correction found while
+  building #304 (14 December 2026): the built app does fetch the RONL concepts
+  from the backend it was built for when it loads, so CI makes that read-only
+  request to the ACC or the production backend. No journey depends on the
+  answer, and a failed fetch is caught. Accepted over a second, hermetic build.
 - **Where:** a step in `build_and_deploy_job` of both deploy workflows (ACC and
   PROD), after the build and before the deploy, with its own
   `timeout-minutes`. Not a separate job, because the deploy job runs on

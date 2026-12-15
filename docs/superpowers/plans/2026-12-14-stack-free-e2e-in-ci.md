@@ -55,15 +55,17 @@
 
 - Modify: `playwright.config.js`, `e2e/amsterdam-reimport-journey.spec.js` (the tag in its title, the comment at lines 31-33), `package.json` (the `e2e:install-browser` script)
 
-- [ ] **Step 1:** Tag the Amsterdam journey's title with `@stack-free`.
-- [ ] **Step 2:** Add the `stack-free` project and its `webServer` per Global Constraints; make `webServer` an array (dev server for local runs, preview for `stack-free`), keeping the `E2E_BASE_URL` behaviour (no servers when it is set). Set the CI reporter and `reuseExistingServer`. Rewrite the header comment: what CI runs, how to run the same locally (`npm run build && npx playwright test --project=stack-free`).
-- [ ] **Step 3: Verify the selection.** `npm run build && npx playwright test --project=stack-free --list`. Expected: exactly the `@stack-free` tests (Amsterdam + the three #304 tests).
-- [ ] **Step 4: Run** `npx playwright test --project=stack-free` with `CI=true`. Expected: all pass, the report not opened, the run ends by itself.
+- [x] **Step 1:** Tag the Amsterdam journey's title with `@stack-free`.
+- [x] **Step 2:** Add the `stack-free` project and its `webServer` per Global Constraints; make `webServer` an array (dev server for local runs, preview for `stack-free`), keeping the `E2E_BASE_URL` behaviour (no servers when it is set). Set the CI reporter and `reuseExistingServer`. Rewrite the header comment: what CI runs, how to run the same locally (`npm run build && npx playwright test --project=stack-free`).
+- [x] **Step 3: Verify the selection.** `npm run build && npx playwright test --project=stack-free --list`. Expected: exactly the `@stack-free` tests (Amsterdam + the three #304 tests).
+- [x] **Step 4: Run** `npx playwright test --project=stack-free` with `CI=true`. Expected: all pass, the report not opened, the run ends by itself.
+
+**Deviation (15 December 2026, recorded while building):** not a `webServer` array. Playwright starts every `webServer` entry whatever project runs, so an array would start the dev server in CI too. The config detects the stack-free run instead, by the `test:e2e:stack-free` script or by `--project stack-free` in either form, and then has only the `stack-free` project and only the preview server. A plain run is as before: every journey, the dev server. In CI, `reuseExistingServer` is false for both servers.
 
 ### Task 3 (#303): proof the gate holds
 
-- [ ] **Step 1: A mis-tagged stack journey fails.** Temporarily add `@stack-free` to `round-trip-journey.spec.js`'s title, run the `stack-free` project with `CI=true`. Expected: FAIL from the stack preflight (no backend), not skipped. Revert.
-- [ ] **Step 2: No dev server.** Confirm from the run output that only `vite preview` on 4174 started, and that a missing `dist/` fails the run (rename `dist/` temporarily; expected: webServer error). Restore.
+- [x] **Step 1: A mis-tagged stack journey fails.** Temporarily add `@stack-free` to `round-trip-journey.spec.js`'s title, run the `stack-free` project with `CI=true`. Expected: FAIL from the stack preflight (no backend), not skipped. Revert.
+- [x] **Step 2: No dev server.** Confirm from the run output that only `vite preview` on 4174 started, and that a missing `dist/` fails the run (rename `dist/` temporarily; expected: webServer error). Restore.
 
 ### Task 4 (#303): the step in both deploy jobs, and the records
 
@@ -71,7 +73,9 @@
 
 - Modify: both deploy workflows, `SECURITY-PIPELINE.md`, `dependency-register.json` (only if an entry's text names `npx playwright`), this plan (ticks)
 
-- [ ] **Step 1:** Add, after `Build` and before `Deploy` in both workflows: `Install Chromium` (`npm run e2e:install-browser`), `Stack-free journeys` (`npx playwright test --project=stack-free` via a package script `test:e2e:stack-free`, `CI: 'true'`, `timeout-minutes: 10`), and `Upload the journey report` on `failure()`.
-- [ ] **Step 2:** `SECURITY-PIPELINE.md`: the Chromium and apt downloads as a named exception, and the workflow description. Run zizmor as `zizmor.yml` does, offline, and `npm run check-supply-chain`. Expected: 0 findings, OK.
-- [ ] **Step 3:** `npm run lint`, `npm run test:ci`, `npm run check-format`. Expected: pass.
+- [x] **Step 1:** Add, after `Build` and before `Deploy` in both workflows: `Install Chromium` (`npm run e2e:install-browser`), `Stack-free journeys` (`npx playwright test --project=stack-free` via a package script `test:e2e:stack-free`, `CI: 'true'`, `timeout-minutes: 10`), and `Upload the journey report` on `failure()`.
+- [x] **Step 2:** `SECURITY-PIPELINE.md`: the Chromium and apt downloads as a named exception, and the workflow description. Run zizmor as `zizmor.yml` does, offline, and `npm run check-supply-chain`. Expected: 0 findings, OK.
+- [x] **Step 3:** `npm run lint`, `npm run test:ci`, `npm run check-format`. Expected: pass.
 - [ ] **Step 4:** Commit (ask first): `ci: run the stack-free journeys before every deploy (#303)`; after the go-ahead, push, open the pull request (`Closes #303`), see the step pass in `Build and deploy ACC`; then, with the owner's yes, one commit that breaks the export expectation, see the job fail with no deploy and the report attached, and its revert.
+
+**Final review (15 December 2026):** no path deploys after a failing or skipped journey. Fixed, each reproduced first: (1) `--project=stack-free` without the npm script failed every test, because the worker processes read the config without that flag; the run is now handed on to them through `E2E_STACK_FREE`. (2) A committed `test.only` narrowed the CI run and still passed; `forbidOnly` is on in CI. (3) `SECURITY-PIPELINE.md` claimed Playwright verifies the Chromium download; it checks only its size. Deferred minors: the PROD workflow comment cites `!cancelled()`, which only the ACC job has; `E2E_BASE_URL` is ignored by a stack-free run; a stale local `vite preview` on :4174 is reused.

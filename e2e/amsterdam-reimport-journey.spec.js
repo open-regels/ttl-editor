@@ -28,9 +28,10 @@ import { expect, test } from '@playwright/test';
  * application — the file chooser, the tabs, the Download TTL button — which is
  * where the defect was actually noticed.
  *
- * Unlike the other journeys this one needs no Operaton and no backend: it
- * imports a file, downloads a file, and imports that. If the e2e suite is ever
- * wired into CI, this is the spec that can go first.
+ * Unlike the stack journeys this one needs no Operaton and no backend: it
+ * imports a file, downloads a file, and imports that. So it is tagged
+ * @stack-free, and CI runs it in both deploy jobs against the dist/ about to
+ * ship (`npm run test:e2e:stack-free`, #303).
  */
 
 // A pinned copy, not the examples/ original — see e2e-fixtures/manifest.json.
@@ -78,7 +79,7 @@ function expectNoFabricatedRules(ttl) {
   expect(ttl).not.toMatch(/<https:\/\/cprmv\.open-regels\.nl\/rules\/[^>]*https:\/\//);
 }
 
-test.describe('published-export re-import journey', () => {
+test.describe('published-export re-import journey @stack-free', () => {
   test.beforeEach(async ({ page }) => {
     // See authoring-journey.spec.js: showSaveFilePicker is a native dialog
     // Playwright cannot drive, so removing it forces downloadTTL's Blob +
