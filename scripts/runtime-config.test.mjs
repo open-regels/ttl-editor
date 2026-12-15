@@ -1,6 +1,7 @@
 // Tests for runtime-config.mjs. Self-contained, like the other scripts/*.test.mjs:
 // no test runner, prints a PASS count, exits 1 on any failure.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -688,6 +689,34 @@ check(
   'dev without settings: the Vite logger gets one prefixed line per problem',
   [logged.length, logged[0]?.startsWith('[runtime-config] VITE_BACKEND_URL')],
   [3, true]
+);
+
+// ── the shared file is guarded by a fingerprint ─────────────────────────────
+// This repository owns runtime-config.mjs; the Linked Data Explorer holds a byte
+// copy and checks it against the same runtime-config.fingerprint.json. A change
+// to the module therefore needs both repositories and both fingerprints. The
+// sha256 is of the LF-normalised bytes, so a CRLF checkout on Windows still matches.
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+const normalise = (text) => text.replace(/\r\n/g, '\n');
+const fingerprint = JSON.parse(
+  readFileSync(new URL('./runtime-config.fingerprint.json', import.meta.url), 'utf8')
+);
+function fingerprintProblem(text) {
+  return sha256(normalise(text)) === fingerprint.sha256
+    ? null
+    : `${fingerprint.file} differs from runtime-config.fingerprint.json: change it in both repositories and update both fingerprints`;
+}
+const copy = readFileSync(SCRIPT, 'utf8');
+check('the module matches its fingerprint', fingerprintProblem(copy), null);
+check(
+  'a CRLF checkout of the module still matches',
+  fingerprintProblem(normalise(copy).replace(/\n/g, '\r\n')),
+  null
+);
+check(
+  'a tampered module is refused, naming the file',
+  fingerprintProblem(`${copy}\n// x`)?.startsWith('runtime-config.mjs differs'),
+  true
 );
 
 rmSync(tmp, { recursive: true, force: true });
