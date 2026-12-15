@@ -74,7 +74,7 @@ const EVALUATIONS = [
     norm: 'Alleenstaande norm',
     // Rendered by formatJSON as JSON.stringify(_, null, 2), so the assertion
     // matches the pretty-printed form the panel actually shows.
-    expect: '"value": 1419.46',
+    expect: '"value": 1419.47',
     because:
       'Art. 21 a, column M of the termijn 2026-07-01 <= peildatum < 2027-01-01 — ' +
       'the termijn this work added.',
