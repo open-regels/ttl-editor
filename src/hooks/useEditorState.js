@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { getConfig } from '../config';
 import { iknowMappings } from '../config/iknow-mappings';
 import {
   createDefaultService,
@@ -54,7 +55,7 @@ export const useEditorState = () => {
     deployed: false,
     deploymentId: null,
     deployedAt: null,
-    apiEndpoint: 'https://operaton.open-regels.nl/engine-rest',
+    apiEndpoint: `${getConfig().operatonUrl}/engine-rest`,
     lastTestResult: null,
     lastTestTimestamp: null,
     testBody: null,
@@ -185,7 +186,7 @@ export const useEditorState = () => {
     setDmnData({
       ...EMPTY_DMN_DATA,
       // Clear All returns the tab to its first-run default rather than blank.
-      apiEndpoint: 'https://operaton.open-regels.nl/engine-rest',
+      apiEndpoint: `${getConfig().operatonUrl}/engine-rest`,
     });
     setVendorService({
       selectedVendor: '',

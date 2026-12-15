@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { getConfig } from '../config';
 import { extractPrimaryDecisionKey } from '../utils/dmnHelpers';
-
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 // Query params that make up the LDE → CPSV Editor deep-link contract.
 const DSO_IMPORT_PARAMS = [
@@ -68,7 +67,7 @@ export function useDsoImport({ setDmnData, setService, setOrganization, setActiv
 
       try {
         const url =
-          `${BACKEND_URL}/v1/dso/toepasbare-regels/${encodeURIComponent(dmnId)}/dmn` +
+          `${getConfig().backendUrl}/v1/dso/toepasbare-regels/${encodeURIComponent(dmnId)}/dmn` +
           (env === 'prod' ? '?env=prod' : '');
 
         const response = await fetch(url, { headers: { Accept: 'application/xml' } });

@@ -5,7 +5,9 @@
  * Operaton" on it, and the "View only" note words itself by it (#240).
  */
 
-const BACKEND_URL = () => import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+import { getConfig } from '../config';
+
+const BACKEND_URL = () => getConfig().backendUrl;
 
 /**
  * @returns {Promise<{enabled: true, tenantId: string, ttlHours: number}|null>}

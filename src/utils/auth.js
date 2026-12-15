@@ -1,6 +1,8 @@
 /**
- * Sign-in with Keycloak realm `ronl`, the same login as the Linked Data
- * Explorer and ronl-business-api (#163 in linked-data-explorer).
+ * Sign-in with Keycloak, the same login as the Linked Data Explorer and
+ * ronl-business-api (#163 in linked-data-explorer). The realm and the client
+ * are settings (KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID), defaulting to `ronl` and
+ * `ttl-editor`.
  *
  * Signing in is optional: the editor works signed out. Deploying to Operaton
  * and publishing to TriplyDB change shared state, and the LDE backend only
@@ -26,6 +28,8 @@
  */
 import Keycloak from 'keycloak-js';
 
+import { getConfig } from '../config';
+
 export const AUTHOR_ROLE = 'lde-author';
 const FLEVOLAND_IDP = 'entra-flevoland';
 const MEDEWERKER_HINT = '__medewerker__';
@@ -43,16 +47,21 @@ const POPUP_POLL_MS = 500;
 const LATE_REPORT_MS = 1000;
 
 function createKeycloak() {
-  return new Keycloak({
-    url: import.meta.env.VITE_KEYCLOAK_URL,
-    realm: 'ronl',
-    clientId: 'ttl-editor',
-  });
+  const { keycloakUrl, keycloakRealm, keycloakClientId } = getConfig();
+  return new Keycloak({ url: keycloakUrl, realm: keycloakRealm, clientId: keycloakClientId });
 }
 
+// Created on first use, not at import: reading the settings at import would
+// throw before startApp could show that the editor is not configured.
 // Replaced by a fresh instance after a popup sign-in: keycloak-js initialises
 // an instance only once, and the session check needs a new init.
-let keycloak = createKeycloak();
+let keycloak = null;
+
+function getKeycloak() {
+  if (!keycloak) keycloak = createKeycloak();
+  return keycloak;
+}
+
 let channel = null;
 // Set while this tab waits for its own popup, so its report finishes that wait
 // instead of starting a second session check.
@@ -166,7 +175,7 @@ function waitForPopup(popup) {
 export function initAuth() {
   if (!initPromise) {
     listen();
-    initPromise = initInstance(keycloak, readFlag());
+    initPromise = initInstance(getKeycloak(), readFlag());
   }
   return initPromise;
 }
@@ -180,14 +189,15 @@ export function initAuth() {
  */
 export async function signIn(route) {
   const hint = route === 'flevoland' ? { idpHint: FLEVOLAND_IDP } : { loginHint: MEDEWERKER_HINT };
+  const instance = getKeycloak();
   const popup = window.open(
-    keycloak.createLoginUrl({ redirectUri: appUrl('/auth-callback.html'), ...hint }),
+    instance.createLoginUrl({ redirectUri: appUrl('/auth-callback.html'), ...hint }),
     POPUP_NAME,
     popupFeatures()
   );
   if (!popup) {
     writeFlag(true);
-    await keycloak.login({ redirectUri: window.location.href, ...hint });
+    await instance.login({ redirectUri: window.location.href, ...hint });
     return;
   }
   await waitForPopup(popup);
@@ -197,16 +207,17 @@ export async function signIn(route) {
 /** Ends the Keycloak session in a popup; this page is signed out at once. */
 export async function signOut() {
   writeFlag(false);
+  const instance = getKeycloak();
   const popup = window.open(
-    keycloak.createLogoutUrl({ redirectUri: appUrl('/auth-callback.html') }),
+    instance.createLogoutUrl({ redirectUri: appUrl('/auth-callback.html') }),
     POPUP_NAME,
     popupFeatures()
   );
   if (!popup) {
-    await keycloak.logout({ redirectUri: window.location.origin });
+    await instance.logout({ redirectUri: window.location.origin });
     return;
   }
-  keycloak.clearToken();
+  instance.clearToken();
   setState({ ready: true, signedIn: false, isAuthor: false });
 }
 
@@ -228,7 +239,7 @@ export function subscribe(fn) {
  * answers 401).
  */
 export async function authHeaders() {
-  if (!keycloak.authenticated) return {};
+  if (!keycloak?.authenticated) return {};
   try {
     await keycloak.updateToken(30);
   } catch {

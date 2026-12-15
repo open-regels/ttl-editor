@@ -5,9 +5,8 @@
 // backend failure yields a neutral { unavailable: true } shape so the publish
 // flow is never blocked (validation is advisory).
 
+import { getConfig } from '../config';
 import { getProblemDetail } from './problem';
-
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 const emptyLayers = () => ({
   cprmv: { label: 'CPRMV 0.4.1', issues: [] },
@@ -22,7 +21,7 @@ const emptyLayers = () => ({
  */
 export const validateTtl = async (content) => {
   try {
-    const response = await fetch(`${BACKEND_URL}/v1/shacl/validate`, {
+    const response = await fetch(`${getConfig().backendUrl}/v1/shacl/validate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),

@@ -27,6 +27,24 @@ import { vi } from 'vitest';
 configure({ asyncUtilTimeout: 5000 });
 
 /**
+ * Under Vitest no config.js is loaded, so the global the app reads its settings
+ * from is set here. These are the development values; operatonUrl matches the
+ * evaluate URLs the DMN tests expect.
+ *
+ * A few files opt into `@vitest-environment node` (they read source files and
+ * render no app); there is no window there, and nothing in them reads the config.
+ */
+if (typeof window !== 'undefined') {
+  window.__TTL_CONFIG__ = Object.freeze({
+    backendUrl: 'http://localhost:3001',
+    keycloakUrl: 'http://localhost:8080',
+    keycloakRealm: 'ronl',
+    keycloakClientId: 'ttl-editor',
+    operatonUrl: 'https://operaton.open-regels.nl',
+  });
+}
+
+/**
  * No test reaches TriplyDB over the network.
  *
  * useEditorState fetches the RONL concept vocabularies on mount, so every test
