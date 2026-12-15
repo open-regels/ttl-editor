@@ -140,9 +140,9 @@ jobs:
       - name: Shipped configuration
         run: >-
           node scripts/runtime-config.mjs --check-dist dist
-          --global __TTL_CONFIG__
-          --backend https://backend.linkeddata.open-regels.nl
-          --keycloak https://keycloak.open-regels.nl
+          --app runtime-config.json
+          --expect backendUrl=https://backend.linkeddata.open-regels.nl
+          --expect keycloakUrl=https://keycloak.open-regels.nl
           --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,operaton.open-regels.nl
       # The stack-free journeys (#303), on the dist/ just built and about to be
       # deployed, served by `vite preview`. A step in this job, not a job of its
