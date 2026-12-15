@@ -3,6 +3,9 @@
 An amendment to `2026-12-15-runtime-config-design.md`, made before the Linked
 Data Explorer adopts the same generator.
 
+> `scripts/runtime-config.mjs` is shared: a change needs both repositories and both
+> `runtime-config.fingerprint.json` files (this one owns the module; LDE holds the copy).
+
 ## Why
 
 `scripts/runtime-config.mjs` is meant to be one file, byte-identical in both
