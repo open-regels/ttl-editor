@@ -729,7 +729,9 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-8 px-4">
-      <div className={`grid ${showPreviewPanel ? 'grid-cols-[1fr,500px]' : 'grid-cols-1'} gap-4`}>
+      <div
+        className={`grid ${showPreviewPanel ? 'grid-cols-[minmax(0,1fr),500px]' : 'grid-cols-1'} gap-4`}
+      >
         {/* LEFT SIDE: Main Editor (all existing content) */}
         <div className="container mx-auto px-4 py-8 max-w-7xl">
           {/* Header */}
@@ -739,7 +741,10 @@ function App() {
             <div className="flex justify-end -mt-2 mb-2">
               <SignInMenu />
             </div>
-            <div className="flex items-center justify-between mb-4">
+            {/* Wraps when the editor column is narrow (the preview open below
+                1600 px, #304): the title and the controls each take their own row,
+                and the controls wrap among themselves, rather than run under the panel. */}
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
               <div className="flex items-center gap-3">
                 {/* Replace FileText icon with turtle SVG */}
                 <img src="/favicon.svg" alt="Turtle icon" className="w-10 h-10" />
@@ -752,7 +757,7 @@ function App() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <input
                   type="file"
                   id="ttl-import"

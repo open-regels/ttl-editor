@@ -19,23 +19,40 @@ const slowMo = Number(process.env.E2E_SLOW_MO ?? (isHeaded ? 400 : 0));
 // CLI override is a whole second config file, so this variable is the lever.
 const deployedTarget = process.env.E2E_BASE_URL;
 
+// The stack-free run (#303): only the journeys tagged @stack-free, against the
+// built dist/ served by `vite preview` on :4174, never the dev server. CI runs it
+// in both deploy jobs, between the build and the deploy, on the dist/ about to
+// ship. Locally: `npm run build && npm run test:e2e:stack-free`.
+// Playwright starts every webServer entry whatever project runs, so a project
+// alone cannot pick the server: the run is detected here, by the npm script
+// (as isHeaded is) or by --project in either form.
+// The worker processes read this config again without the runner's argv, so
+// the --project form is handed on through E2E_STACK_FREE, which they inherit;
+// without it they would find no stack-free project and fail every test.
+const projectArg = process.argv.indexOf('--project');
+const stackFreeRun =
+  process.env.E2E_STACK_FREE === '1' ||
+  process.env.npm_lifecycle_event === 'test:e2e:stack-free' ||
+  process.argv.includes('--project=stack-free') ||
+  (projectArg >= 0 && process.argv[projectArg + 1] === 'stack-free');
+if (stackFreeRun) process.env.E2E_STACK_FREE = '1';
+const isCI = Boolean(process.env.CI);
+
 /**
  * P7 of the testing roadmap: an end-to-end authoring journey.
  *
- * This suite is deliberately NOT wired into CI. It drives the real application
- * against two live services — the Linked Data Explorer backend on :3001 and an
- * Operaton engine on :8081 — and neither exists on a GitHub runner. Wiring that
- * up means a service container for Operaton and booting a second repository,
- * which is a much larger piece of work than this. Adding a workflow now would
- * only ever be red, so there isn't one.
+ * Most of this suite drives the real application against live services — the
+ * Linked Data Explorer backend on :3001, an Operaton engine on :8081 and
+ * Keycloak on :8080. Since #305 CI runs it too, in both deploy jobs before the
+ * deploy, against an LDE stack the job starts itself with linked-data-
+ * explorer's stack action; in CI e2e/localGuard.mjs refuses any service that
+ * is not on the runner. See SECURITY-PIPELINE.md, "The stack journeys".
  *
- * One journey is the exception: e2e/amsterdam-reimport-journey.spec.js needs
- * neither service, and run on its own it probes neither —
- *
- *   npx playwright test e2e/amsterdam-reimport-journey.spec.js
- *
- * — so it is the one that could be wired into CI first. A CI run would also
- * have to override the html reporter's `open: 'always'`, noted below.
+ * The journeys that need neither service are tagged @stack-free in their titles,
+ * and CI runs them in both deploy jobs, after the build and before the deploy,
+ * against the dist/ about to ship (#303; see stackFreeRun above). A new journey
+ * that needs no service joins that run by carrying the tag. A stack journey
+ * tagged by mistake fails there on its preflight; it is never skipped.
  *
  * Run it locally, with both services up:
  *
@@ -108,6 +125,10 @@ export default defineConfig({
   // The journey deploys to and evaluates against a real engine. Running the
   // files in parallel would have several deployments of the same decision key
   // racing on one Operaton, so it does not.
+  // A test.only left in a journey would narrow the CI run to that test and
+  // still pass, so the deploy would go ahead on fewer journeys: CI refuses it.
+  forbidOnly: isCI,
+
   fullyParallel: false,
   workers: 1,
 
@@ -125,9 +146,9 @@ export default defineConfig({
   // video live, which is most of the value of running this at all.
   //
   // Note it serves the report and holds the terminal until Ctrl-C. That is fine
-  // for a suite run by hand, which this is — but anything that ever wires it
-  // into CI must override this, or the job will hang rather than finish.
-  reporter: [['list'], ['html', { open: 'always' }]],
+  // for a run by hand, but in CI it would hold the job until it times out, so
+  // there it is never served: CI uploads it as an artifact on failure instead.
+  reporter: [['list'], ['html', { open: isCI ? 'never' : 'always' }]],
 
   use: {
     baseURL: deployedTarget ?? 'http://localhost:3000',
@@ -137,29 +158,22 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
-  projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        // 1600x900, not the 1280x720 Desktop Chrome defaults to.
-        //
-        // PreviewPanel mounts in a `fixed right-0 top-0 h-screen w-[500px] z-50`
-        // container that is NOT accounted for by the page's own layout, so below
-        // 1600px it sits on top of the header controls. Measured:
-        //
-        //   1280px  Hide Preview COVERED, Clear All COVERED
-        //   1440px  Clear All COVERED
-        //   1600px  all clickable
-        //
-        // At 1280 that means opening the preview leaves no way to close it.
-        // That is a real defect, not a test artefact, and it is reported rather
-        // than papered over — this viewport only keeps the journey from being
-        // blocked by it. Narrow it back to 1280 to reproduce.
-        viewport: { width: 1600, height: 900 },
-      },
-    },
-  ],
+  projects: stackFreeRun
+    ? [
+        {
+          name: 'stack-free',
+          grep: /@stack-free/,
+          use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4174' },
+        },
+      ]
+    : [
+        {
+          name: 'chromium',
+          use: {
+            ...devices['Desktop Chrome'],
+          },
+        },
+      ],
 
   // Playwright owns the dev server's lifecycle here — starting it, waiting for
   // it, and stopping it again. reuseExistingServer means a server you already
@@ -171,12 +185,23 @@ export default defineConfig({
   // regardless of baseURL, so leaving it in place would boot a dev server the
   // run never visits -- or, worse, silently reuse one already on :3000 and give
   // every appearance of having tested the deployment.
+  //
+  // The stack-free run serves the dist/ already built and never builds it: in CI
+  // that is the bundle the next step deploys. Run `npm run build` first locally.
+  // A missing dist/ fails the run rather than falling back to anything else.
   webServer: deployedTarget
     ? undefined
-    : {
-        command: 'npm start',
-        url: 'http://localhost:3000',
-        reuseExistingServer: true,
-        timeout: 120_000,
-      },
+    : stackFreeRun
+      ? {
+          command: 'npm run preview -- --port 4174 --strictPort',
+          url: 'http://localhost:4174',
+          reuseExistingServer: !isCI,
+          timeout: 60_000,
+        }
+      : {
+          command: 'npm start',
+          url: 'http://localhost:3000',
+          reuseExistingServer: !isCI,
+          timeout: 120_000,
+        },
 });

@@ -2,6 +2,96 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.1",
+      "status": "Released",
+      "date": "15 dec 2026",
+      "commits": [
+        {
+          "sha": "c7164ed",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "globals 17.15.0 (#309)",
+          "details": ["Minor update from 17.14.0, used by the ESLint configuration. Lockfile only."]
+        },
+        {
+          "sha": "eaa4601",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The stack journeys guard the app's own URLs, pin LDE only from acc, and leave nothing running before the deploy (#308)",
+          "details": [
+            "The localhost guard also checks the URLs the dev server is served with, VITE_BACKEND_URL and VITE_KEYCLOAK_URL, resolved as Vite's development mode resolves them: the process environment first, then .env.development.local, .env.local and .env.development. Without it, the app could call a shared backend while the preflight checked the runner's.",
+            "check-supply-chain accepts the LDE stack action's commit pin only with the comment # acc, and only as a commit in acc's history: a pin from a feature branch of LDE is refused, whatever its history.",
+            "A new step, Stop the LDE stack, runs whatever happened before it: it stops the LDE backend and removes the Keycloak, Operaton and Postgres containers, and fails, so Deploy does not run, if anything survives. The backend runs another repository's code, and the deploy hands the Static Web Apps token to a container on the same runner."
+          ]
+        },
+        {
+          "sha": "ac36f95",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The DMN journeys run against the job's own LDE stack before every deploy (#308)",
+          "details": [
+            "Both deploy jobs now run the journeys that validate, deploy and evaluate a DMN, after the stack-free journeys and before Deploy, so a broken deploy or evaluation stops the release. They run against an LDE stack the job starts itself with linked-data-explorer's lde-stack action: the LDE backend built from that commit, Keycloak with LDE's CI realm, and Operaton. Never against ACC or PROD: both name the engine production evaluates against. The app under test is the dev server; sign-in uses the CI realm's throwaway user, so no secrets are involved (#305).",
+            "In CI the preflight refuses a backend, Operaton or Keycloak that is not on the runner, and any E2E_BASE_URL, by name, before a journey runs; by hand it stays silent, so runs against acceptance remain possible. LDE creates no git tags, so the action is pinned by a commit on LDE's acc, and check-supply-chain verifies that recorded exception against acc's history. Renovate leaves the pin alone; it is bumped by hand with its register row."
+          ]
+        },
+        {
+          "sha": "0d1fc30",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The stack-free run holds in the workers, and CI refuses test.only (#307)",
+          "details": [
+            "Playwright's worker processes read the configuration again without the runner's arguments, so the --project stack-free form is handed on through E2E_STACK_FREE; without it they found no stack-free project and failed every test. A test.only left in a journey would narrow the CI run to that test and still pass, letting a deploy go ahead on fewer journeys: CI now refuses it (forbidOnly)."
+          ]
+        },
+        {
+          "sha": "8613e17",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The stack-free journeys run before every deploy (#307)",
+          "details": [
+            "The Playwright journeys that need no LDE backend, Keycloak or Operaton now run in both deploy jobs, between the build and the deploy, against the dist/ about to ship; a failing journey stops the job before Deploy and uploads its report. They are the Amsterdam re-import journey and the three preview-header journeys, tagged @stack-free. npm run test:e2e:stack-free serves the built dist/ with vite preview and never builds it; a plain npm run test:e2e is unchanged (#303).",
+            "They are steps of the existing deploy job, which is already a required check on acc, so the ruleset needs no change. SECURITY-PIPELINE.md records the two unpinned downloads the step makes (the Chromium build, fixed by the locked @playwright/test, and its apt packages)."
+          ]
+        },
+        {
+          "sha": "5c9b064",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lucide-react 1.85.0 (#301)",
+          "details": ["Minor update from 1.83.0, the editor's icon set. Lockfile only."]
+        },
+        {
+          "sha": "d2d922c",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "The header stays usable with the preview open below 1600 px (#306)",
+          "details": [
+            "With the preview open, the panel covered the header controls below 1600 px; at 1280 px there was no way to close it. The page grid already reserved a 500 px column for the panel, but the editor column was 1fr, which never shrinks below its content: the editor needs 1087 px, so with the preview open the grid needed 1603 px, and below that the panel lay over the editor. The editor column is now minmax(0, 1fr), and the header wraps: title and controls each take their own row when they do not fit (#304).",
+            "A new journey checks, at 1280, 1440 and 1600 px with the preview open, that every header control takes a real click and lies wholly left of the panel, and that Hide Preview closes it. The suite runs at Playwright's Desktop Chrome default (1280 x 720) again; the 1600 x 900 workaround is gone."
+          ]
+        },
+        {
+          "sha": "be7f19a",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Node 24.23.0 (#302)",
+          "details": [
+            "From 24.22.3, in .nvmrc and the pinned Node of the dependency-audit, dependency-review, SBOM and zizmor workflows. The deploy builds read .nvmrc."
+          ]
+        },
+        {
+          "sha": "38cdd3e",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "vite 8.4.0 (#300)",
+          "details": [
+            "Minor update from 8.3.8, with rolldown 1.3.4 (from 1.2.19). The build tool; the ACC deploy ran the journeys against the build it produced."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.0",
       "status": "Released",
       "date": "12 dec 2026",

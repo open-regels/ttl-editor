@@ -123,7 +123,7 @@ export default [
   // like a Testing Library query destructured from render. They are simply not
   // loaded for this directory, rather than loaded and switched off.
   {
-    files: ['e2e/**/*.js', 'playwright.config.js'],
+    files: ['e2e/**/*.{js,mjs}', 'playwright.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
