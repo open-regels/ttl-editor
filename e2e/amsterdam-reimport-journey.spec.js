@@ -130,7 +130,7 @@ test.describe('published-export re-import journey @stack-free', () => {
     await (await firstDownload).saveAs(exportedPath);
     const exported = readFileSync(exportedPath, 'utf8');
 
-    expect(exported).toContain('@prefix cpsv-deliberately-broken:');
+    expect(exported).toContain('@prefix cpsv:');
     expect(exported).toContain(IMPORTED.identifier);
     expectNoFabricatedRules(exported);
 
