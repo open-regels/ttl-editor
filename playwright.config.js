@@ -26,11 +26,16 @@ const deployedTarget = process.env.E2E_BASE_URL;
 // Playwright starts every webServer entry whatever project runs, so a project
 // alone cannot pick the server: the run is detected here, by the npm script
 // (as isHeaded is) or by --project in either form.
+// The worker processes read this config again without the runner's argv, so
+// the --project form is handed on through E2E_STACK_FREE, which they inherit;
+// without it they would find no stack-free project and fail every test.
 const projectArg = process.argv.indexOf('--project');
 const stackFreeRun =
+  process.env.E2E_STACK_FREE === '1' ||
   process.env.npm_lifecycle_event === 'test:e2e:stack-free' ||
   process.argv.includes('--project=stack-free') ||
   (projectArg >= 0 && process.argv[projectArg + 1] === 'stack-free');
+if (stackFreeRun) process.env.E2E_STACK_FREE = '1';
 const isCI = Boolean(process.env.CI);
 
 /**
@@ -117,6 +122,10 @@ export default defineConfig({
   // The journey deploys to and evaluates against a real engine. Running the
   // files in parallel would have several deployments of the same decision key
   // racing on one Operaton, so it does not.
+  // A test.only left in a journey would narrow the CI run to that test and
+  // still pass, so the deploy would go ahead on fewer journeys: CI refuses it.
+  forbidOnly: isCI,
+
   fullyParallel: false,
   workers: 1,
 

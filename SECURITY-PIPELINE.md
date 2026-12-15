@@ -420,8 +420,10 @@ required `Build and deploy ACC` check, so no ruleset change was needed.
 Two downloads sit outside the pins:
 
 - **The Chromium build** comes from Playwright's CDN. Its version is fixed by
-  the locked `@playwright/test`, so it moves only when the lockfile does, and
-  Playwright checks the download against the build it expects. Installed by a
+  the locked `@playwright/test`, so it moves only when the lockfile does. It
+  is fetched by that revision over HTTPS, and Playwright checks only its size
+  against the server's `Content-Length`: there is no checksum, so the revision
+  is pinned but the bytes are not verified. Installed by a
   package script (`npm run e2e:install-browser`), never `npx`, which could
   fetch an unpinned Playwright.
 - **Its system libraries** come from the runner's apt sources (`--with-deps`),
