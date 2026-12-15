@@ -34,21 +34,25 @@
 ### Task 1 (#304): the journey that shows the overlap, then the fix
 
 **Files:**
+
 - Create: `e2e/preview-header-journey.spec.js`
 - Modify: `src/App.jsx` (the header toolbar, around lines 742-816), `playwright.config.js` (the `chromium` viewport and its comment), `docs/superpowers/plans/2026-12-14-stack-free-e2e-in-ci.md` (ticks)
 
-- [ ] **Step 1: Write the journey** `e2e/preview-header-journey.spec.js`, one test per width (1280 x 720, 1440 x 900, 1600 x 900), each titled `with the preview open at <w> px, every header control can be used @stack-free`: set the viewport, open `/`, click `Show Preview`, then for each header control `await control.click({ trial: true })`, then click `Hide Preview` and expect the preview panel gone.
-- [ ] **Step 2: Run it on today's code.** `npx playwright test e2e/preview-header-journey.spec.js` (dev server via the default project). Expected: FAIL at 1280 and 1440 with another element intercepting pointer events; PASS at 1600.
-- [ ] **Step 3: Find the cause** from the failure (which element intercepts, the toolbar's measured width against its column). If it is not the unwrapped toolbar, stop and tell the owner.
-- [ ] **Step 4: Fix** the cause in `src/App.jsx` (expected: the toolbar row may wrap, `flex-wrap`, with the title block and the controls each keeping their own row when they do not fit).
-- [ ] **Step 5: Run** the journey. Expected: 3 passed. Then `npm run lint`, `npm run test:ci`, `npm run check-format`. Expected: all pass.
-- [ ] **Step 6: Default viewport.** Remove the `viewport` override and its comment from the `chromium` project. Run `npx playwright test e2e/amsterdam-reimport-journey.spec.js e2e/preview-header-journey.spec.js`. Expected: all pass at 1280 x 720.
-- [ ] **Step 7: Ask the owner to look** at the header at 1280 and 1440 px with the preview open (visual check), then commit (ask first): `fix: keep the header usable with the preview open below 1600 px (#304)`.
+- [x] **Step 1: Write the journey** `e2e/preview-header-journey.spec.js`, one test per width (1280 x 720, 1440 x 900, 1600 x 900), each titled `with the preview open at <w> px, every header control can be used @stack-free`: set the viewport, open `/`, click `Show Preview`, then for each header control `await control.click({ trial: true })`, then click `Hide Preview` and expect the preview panel gone.
+- [x] **Step 2: Run it on today's code.** `npx playwright test e2e/preview-header-journey.spec.js` (dev server via the default project). Expected: FAIL at 1280 and 1440 with another element intercepting pointer events; PASS at 1600.
+- [x] **Step 3: Find the cause** from the failure (which element intercepts, the toolbar's measured width against its column). If it is not the unwrapped toolbar, stop and tell the owner.
+- [x] **Step 4: Fix** the cause in `src/App.jsx` (expected: the toolbar row may wrap, `flex-wrap`, with the title block and the controls each keeping their own row when they do not fit).
+- [x] **Step 5: Run** the journey. Expected: 3 passed. Then `npm run lint`, `npm run test:ci`, `npm run check-format`. Expected: all pass.
+- [x] **Step 6: Default viewport.** Remove the `viewport` override and its comment from the `chromium` project. Run `npx playwright test e2e/amsterdam-reimport-journey.spec.js e2e/preview-header-journey.spec.js`. Expected: all pass at 1280 x 720.
+      **Deviation agreed with the owner (14 December 2026):** the cause was not the toolbar alone. The grid's `1fr` editor column never shrank below its content (1087 px), so at 1280 and 1440 px the reserved 500 px column fell off the window and the fixed panel lay over the editor. Fix: `grid-cols-[minmax(0,1fr),500px]`, then the header row and its controls wrap (`flex-wrap`), because at 1280 px Clear All still ended 15 px under the panel. The journey checks each control's whole box against the panel's left edge, as well as a trial click: a trial click checks only the centre. The tab row overruns the column too but scrolls within its own box (`overflow-x-auto`), so it is clipped, not covered.
+
+- [x] **Step 7: Ask the owner to look** at the header at 1280 and 1440 px with the preview open (visual check), then commit (ask first): `fix: keep the header usable with the preview open below 1600 px (#304)`.
 - [ ] **Step 8: After the owner's go-ahead,** push and open the pull request into `acc` (`Closes #304`).
 
 ### Task 2 (#303): the `stack-free` project and the tag
 
 **Files:**
+
 - Modify: `playwright.config.js`, `e2e/amsterdam-reimport-journey.spec.js` (the tag in its title, the comment at lines 31-33), `package.json` (the `e2e:install-browser` script)
 
 - [ ] **Step 1:** Tag the Amsterdam journey's title with `@stack-free`.
@@ -64,6 +68,7 @@
 ### Task 4 (#303): the step in both deploy jobs, and the records
 
 **Files:**
+
 - Modify: both deploy workflows, `SECURITY-PIPELINE.md`, `dependency-register.json` (only if an entry's text names `npx playwright`), this plan (ticks)
 
 - [ ] **Step 1:** Add, after `Build` and before `Deploy` in both workflows: `Install Chromium` (`npm run e2e:install-browser`), `Stack-free journeys` (`npx playwright test --project=stack-free` via a package script `test:e2e:stack-free`, `CI: 'true'`, `timeout-minutes: 10`), and `Upload the journey report` on `failure()`.

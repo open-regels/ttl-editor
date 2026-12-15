@@ -142,21 +142,6 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        // 1600x900, not the 1280x720 Desktop Chrome defaults to.
-        //
-        // PreviewPanel mounts in a `fixed right-0 top-0 h-screen w-[500px] z-50`
-        // container that is NOT accounted for by the page's own layout, so below
-        // 1600px it sits on top of the header controls. Measured:
-        //
-        //   1280px  Hide Preview COVERED, Clear All COVERED
-        //   1440px  Clear All COVERED
-        //   1600px  all clickable
-        //
-        // At 1280 that means opening the preview leaves no way to close it.
-        // That is a real defect, not a test artefact, and it is reported rather
-        // than papered over — this viewport only keeps the journey from being
-        // blocked by it. Narrow it back to 1280 to reproduce.
-        viewport: { width: 1600, height: 900 },
       },
     },
   ],

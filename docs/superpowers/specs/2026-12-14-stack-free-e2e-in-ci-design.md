@@ -58,10 +58,10 @@ lets the suite drop the workaround.
 
 ## Approaches considered
 
-| | How the stack-free journeys are picked | Trade-off |
-| --- | --- | --- |
+|            | How the stack-free journeys are picked   | Trade-off                                    |
+| ---------- | ---------------------------------------- | -------------------------------------------- |
 | **Chosen** | A `@stack-free` tag and a second project | One config; a new journey needs only the tag |
-| Not chosen | A second config file listing the files | Two configs and a hand-kept list |
+| Not chosen | A second config file listing the files   | Two configs and a hand-kept list             |
 
 Tested artefact: the built `dist/` (chosen) over the dev server, which is not
 what ships and costs a server start per run.
