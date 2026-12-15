@@ -6,7 +6,6 @@
  */
 import { act, screen } from '@testing-library/react';
 
-import { ConfigMissingError, notConfiguredMessage } from './config';
 import { startApp } from './startApp';
 import { initAuth } from './utils/auth';
 
@@ -35,17 +34,20 @@ describe('startApp', () => {
     delete window.__TTL_CONFIG__;
     await act(async () => startApp(root));
 
-    const expected = notConfiguredMessage(
-      new ConfigMissingError([
-        'backendUrl',
-        'keycloakUrl',
-        'keycloakRealm',
-        'keycloakClientId',
-        'operatonUrl',
-      ])
-    );
+    const expected =
+      'The editor is not configured: config.js was not loaded. Check that it is served next to index.html.';
     expect(screen.getByRole('alert')).toHaveTextContent(expected);
     expect(screen.queryByText('app')).not.toBeInTheDocument();
+    expect(initAuth).not.toHaveBeenCalled();
+  });
+
+  test('with an incomplete global, it names the missing settings and does not sign in', async () => {
+    window.__TTL_CONFIG__ = { ...configured, operatonUrl: '' };
+    await act(async () => startApp(root));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The editor is not configured: operatonUrl missing. Set them where the editor is deployed.'
+    );
     expect(initAuth).not.toHaveBeenCalled();
   });
 

@@ -18,7 +18,7 @@ function check(label, actual, expected) {
 
 const tmp = mkdtempSync(join(tmpdir(), 'runtime-config-'));
 const GLOBAL = '__APP_CONFIG__';
-const opts = { clientId: 'my-client' };
+const opts = { clientId: 'my-client', realm: 'ronl' };
 
 const good = {
   BACKEND_URL: 'https://b.example/',
@@ -104,19 +104,24 @@ check(
   ['other', 'c']
 );
 check(
-  'an empty realm falls back to the default',
+  'an empty realm falls back to the realm the caller passed',
   run({ ...good, KEYCLOAK_REALM: '' }).keycloakRealm,
   'ronl'
 );
 check(
-  'SETTINGS lists the keys in order, defaults only on optional ones',
-  R.SETTINGS.map((s) => [s.key, s.required, s.default]),
+  'a realm the caller did not pass and the environment lacks is left unset',
+  run(good, { clientId: 'my-client' }).keycloakRealm,
+  undefined
+);
+check(
+  'SETTINGS lists the keys in order, required only on the three URLs',
+  R.SETTINGS.map((s) => [s.key, s.required]),
   [
-    ['backendUrl', true, undefined],
-    ['keycloakUrl', true, undefined],
-    ['keycloakRealm', false, 'ronl'],
-    ['keycloakClientId', false, undefined],
-    ['operatonUrl', true, undefined],
+    ['backendUrl', true],
+    ['keycloakUrl', true],
+    ['keycloakRealm', false],
+    ['keycloakClientId', false],
+    ['operatonUrl', true],
   ]
 );
 
@@ -209,7 +214,17 @@ const out = join(tmp, 'cli-config.js');
 const cli = (env) =>
   spawnSync(
     process.execPath,
-    [SCRIPT, '--write', out, '--global', '__TTL_CONFIG__', '--client-id', 'ttl-editor'],
+    [
+      SCRIPT,
+      '--write',
+      out,
+      '--global',
+      '__TTL_CONFIG__',
+      '--client-id',
+      'ttl-editor',
+      '--realm',
+      'ronl',
+    ],
     { env, encoding: 'utf8' }
   );
 const bad = cli({});
@@ -217,12 +232,22 @@ check('the command fails without settings', bad.status, 1);
 check('and names the missing variable on stderr', bad.stderr.includes('BACKEND_URL'), true);
 const noClient = spawnSync(
   process.execPath,
-  [SCRIPT, '--write', out, '--global', '__TTL_CONFIG__'],
+  [SCRIPT, '--write', out, '--global', '__TTL_CONFIG__', '--realm', 'ronl'],
   { env: good, encoding: 'utf8' }
 );
 check(
   '--write without --client-id fails naming it',
   [noClient.status, noClient.stderr.includes('--client-id')],
+  [1, true]
+);
+const noRealm = spawnSync(
+  process.execPath,
+  [SCRIPT, '--write', out, '--global', '__TTL_CONFIG__', '--client-id', 'ttl-editor'],
+  { env: good, encoding: 'utf8' }
+);
+check(
+  '--write without --realm fails naming it',
+  [noRealm.status, noRealm.stderr.includes('--realm')],
   [1, true]
 );
 const noBackend = spawnSync(process.execPath, [SCRIPT, '--check-dist', tmp, '--global', GLOBAL], {
@@ -247,7 +272,7 @@ const viteEnv = {
   VITE_OPERATON_URL: 'https://o.example',
 };
 const makePlugin = () =>
-  R.runtimeConfigPlugin({ globalName: '__TTL_CONFIG__', clientId: 'my-client' });
+  R.runtimeConfigPlugin({ globalName: '__TTL_CONFIG__', clientId: 'my-client', realm: 'ronl' });
 const ttlExpected = { ...expected, keycloakClientId: 'my-client' };
 
 function build(env) {
@@ -309,9 +334,13 @@ check(
   ['post', [{ tag: 'script', attrs: { src: '/config.js' }, injectTo: 'head-prepend' }]]
 );
 
+const logged = [];
 function devHandler(plugin) {
   const routes = {};
-  plugin.configureServer({ middlewares: { use: (path, fn) => (routes[path] = fn) } });
+  plugin.configureServer({
+    middlewares: { use: (path, fn) => (routes[path] = fn) },
+    config: { logger: { error: (m) => logged.push(m) } },
+  });
   return routes['/config.js'];
 }
 function request(handler) {
@@ -364,9 +393,21 @@ const noSettings = makePlugin();
 noSettings.configResolved({ env: {} });
 const errRes = request(devHandler(noSettings));
 check(
-  'dev without settings: 500 and the body names VITE_BACKEND_URL',
+  'dev without settings: 200, no-store, the body names VITE_BACKEND_URL',
   [errRes.statusCode, errRes.body?.includes('VITE_BACKEND_URL'), errRes.headers['cache-control']],
-  [500, true, 'no-store']
+  [200, true, 'no-store']
+);
+const errFile = join(tmp, 'dev-error-config.js');
+writeFileSync(errFile, errRes.body ?? '');
+check(
+  'dev without settings: evaluating the body sets no global',
+  R.readConfigFile(errFile, { globalName: '__TTL_CONFIG__' }),
+  null
+);
+check(
+  'dev without settings: the Vite logger gets one prefixed line per problem',
+  [logged.length, logged[0]?.startsWith('[runtime-config] VITE_BACKEND_URL')],
+  [3, true]
 );
 
 rmSync(tmp, { recursive: true, force: true });

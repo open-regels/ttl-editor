@@ -1,6 +1,6 @@
 import { getConfig } from '../config';
 
-// Backend API configuration (matches triplydbHelper.js pattern)
+// Backend API version; the base URL comes from getConfig() (as in triplydbHelper.js)
 const API_VERSION = 'v1';
 
 /**

@@ -14,7 +14,10 @@ export default defineConfig({
   // runtimeConfigPlugin serves /config.js in dev and emits it into dist/, from
   // the VITE_ settings, so the app reads them at start-up instead of having
   // Vite inline them. See the runtime-configuration spec in docs/superpowers.
-  plugins: [react(), runtimeConfigPlugin({ globalName: '__TTL_CONFIG__', clientId: 'ttl-editor' })],
+  plugins: [
+    react(),
+    runtimeConfigPlugin({ globalName: '__TTL_CONFIG__', clientId: 'ttl-editor', realm: 'ronl' }),
+  ],
   // Vite's defaults are 5173 for the dev server and 4173 for preview.
   // react-scripts served on 3000, and the LDE backend allowlists origins for
   // CORS — so taking Vite's defaults would break local SHACL validation, DSO

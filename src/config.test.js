@@ -34,6 +34,7 @@ describe('getConfig', () => {
 
     expect(error).toBeInstanceOf(ConfigMissingError);
     expect(error.missing).toEqual(SETTINGS);
+    expect(error.absent).toBe(true);
   });
 
   test('names only the settings that are empty', () => {
@@ -43,6 +44,7 @@ describe('getConfig', () => {
 
     expect(error).toBeInstanceOf(ConfigMissingError);
     expect(error.missing).toEqual(['keycloakUrl']);
+    expect(error.absent).toBe(false);
   });
 
   test('treats a value that is not a string as missing', () => {
@@ -73,6 +75,12 @@ describe('notConfiguredMessage', () => {
   test('names the missing settings', () => {
     expect(notConfiguredMessage(new ConfigMissingError(['backendUrl']))).toBe(
       'The editor is not configured: backendUrl missing. Set them where the editor is deployed.'
+    );
+  });
+
+  test('says config.js was not loaded when the global is absent', () => {
+    expect(notConfiguredMessage(new ConfigMissingError(SETTINGS, true))).toBe(
+      'The editor is not configured: config.js was not loaded. Check that it is served next to index.html.'
     );
   });
 

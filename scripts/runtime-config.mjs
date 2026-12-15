@@ -1,8 +1,8 @@
 // Runtime configuration: one generator for `config.js`.
 //
 // This file is shared byte for byte with linked-data-explorer. Keep it free of
-// anything app-specific: the global's name and the default Keycloak client id
-// are passed in by the caller. The point of sharing it is one generator for
+// anything app-specific or organisation-specific: the global's name, the default
+// Keycloak client id and the default Keycloak realm are passed in by the caller. The point of sharing it is one generator for
 // every place a config.js comes from, so they cannot drift: the dev server,
 // the build, and the container entrypoint all produce the same file from the
 // same rules.
@@ -24,7 +24,7 @@ import vm from 'node:vm';
 export const SETTINGS = [
   { key: 'backendUrl', name: 'BACKEND_URL', required: true },
   { key: 'keycloakUrl', name: 'KEYCLOAK_URL', required: true },
-  { key: 'keycloakRealm', name: 'KEYCLOAK_REALM', required: false, default: 'ronl' },
+  { key: 'keycloakRealm', name: 'KEYCLOAK_REALM', required: false },
   { key: 'keycloakClientId', name: 'KEYCLOAK_CLIENT_ID', required: false },
   { key: 'operatonUrl', name: 'OPERATON_URL', required: true },
 ];
@@ -53,13 +53,18 @@ function cleanUrl(value) {
   return value.endsWith('/') ? value.slice(0, -1) : value;
 }
 
-export function configFromEnv(env, { prefix = '', clientId } = {}) {
+export function configFromEnv(env, { prefix = '', clientId, realm } = {}) {
   const config = {};
   const problems = [];
   for (const setting of SETTINGS) {
     const variable = `${prefix}${setting.name}`;
     const raw = typeof env[variable] === 'string' ? env[variable].trim() : '';
-    const fallback = setting.key === 'keycloakClientId' ? clientId : setting.default;
+    const fallback =
+      setting.key === 'keycloakClientId'
+        ? clientId
+        : setting.key === 'keycloakRealm'
+          ? realm
+          : undefined;
     if (raw === '') {
       if (setting.required) problems.push(`${variable} is required but not set`);
       else config[setting.key] = fallback;
@@ -145,10 +150,10 @@ export function checkDist(distDir, { globalName, backendUrl, keycloakUrl, forbid
  * Nothing is computed in `configResolved`: Vitest's `test` mode has no
  * settings, and the plugin must not throw there.
  */
-export function runtimeConfigPlugin({ globalName, clientId }) {
+export function runtimeConfigPlugin({ globalName, clientId, realm }) {
   let env = {};
   const render = () =>
-    renderConfig(configFromEnv(env, { prefix: 'VITE_', clientId }), { globalName });
+    renderConfig(configFromEnv(env, { prefix: 'VITE_', clientId, realm }), { globalName });
   return {
     name: 'runtime-config',
     configResolved(resolved) {
@@ -171,9 +176,14 @@ export function runtimeConfigPlugin({ globalName, clientId }) {
           res.end(render());
         } catch (e) {
           if (!(e instanceof RuntimeConfigError)) throw e;
-          // The global stays unset, so the page shows its not-configured
-          // message; the console says why.
-          res.statusCode = 500;
+          // A classic script that answers 500 is never executed, so its
+          // console.error would never show. Answer 200: the global stays unset,
+          // so the page shows its not-configured message, the browser console
+          // says why, and so does the Vite terminal.
+          for (const problem of e.problems) {
+            server.config.logger.error(`[runtime-config] ${problem}`);
+          }
+          res.statusCode = 200;
           res.end(`console.error(${JSON.stringify(e.message).replace(/</g, '\\u003c')});\n`);
         }
       });
@@ -204,7 +214,7 @@ function fail(problems) {
 }
 
 const USAGE = [
-  'usage: --write <path> --global <name> --client-id <id>',
+  'usage: --write <path> --global <name> --client-id <id> --realm <name>',
   '       --check-dist <dir> --global <name> --backend <url> --keycloak <url> --forbid <a,b>',
 ];
 
@@ -216,10 +226,13 @@ function requireArgs(args, names) {
 function main(argv) {
   const args = parseArgs(argv);
   if (args.write) {
-    requireArgs(args, ['global', 'client-id']);
+    requireArgs(args, ['global', 'client-id', 'realm']);
     let config;
     try {
-      config = configFromEnv(process.env, { clientId: args['client-id'] });
+      config = configFromEnv(process.env, {
+        clientId: args['client-id'],
+        realm: args.realm,
+      });
     } catch (e) {
       if (e instanceof RuntimeConfigError) fail(e.problems);
       throw e;
