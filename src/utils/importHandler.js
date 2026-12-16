@@ -1,5 +1,6 @@
 // importHandler.js - Centralized import logic for TTL files
 
+import { getConfig } from '../config';
 import parseTTLEnhanced from '../parseTTL.enhanced';
 
 /**
@@ -223,7 +224,7 @@ export const applyImportedData = (importedData, setters) => {
       deployed: false,
       deploymentId: null,
       deployedAt: null,
-      apiEndpoint: 'https://operaton.open-regels.nl/engine-rest',
+      apiEndpoint: `${getConfig().operatonUrl}/engine-rest`,
       lastTestResult: null,
       lastTestTimestamp: null,
       testBody: null,
@@ -246,7 +247,7 @@ export const applyImportedData = (importedData, setters) => {
       deployed: false,
       deploymentId: null,
       deployedAt: null,
-      apiEndpoint: 'https://operaton.open-regels.nl/engine-rest',
+      apiEndpoint: `${getConfig().operatonUrl}/engine-rest`,
       lastTestResult: null,
       lastTestTimestamp: null,
       testBody: null,

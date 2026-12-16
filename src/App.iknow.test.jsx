@@ -4,6 +4,20 @@ import App from './App';
 import { applyMapping, getAvailableFields, parseIKnowXML } from './utils/iknowParser';
 
 vi.mock('./utils/iknowParser');
+// The concepts are asked for only once the backend has named where to read them.
+vi.mock('./utils/triplydbHelper', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchPublishTarget: vi.fn().mockResolvedValue(null),
+  fetchReadTarget: vi.fn().mockResolvedValue({
+    baseUrl: 'https://triply.example.org',
+    account: 'acme',
+    endpoints: {
+      dmnDiscovery: 'https://triply.example.org/d',
+      ronl: 'https://triply.example.org/r',
+      facts: 'https://triply.example.org/f',
+    },
+  }),
+}));
 
 // setupTests.js stubs this suite-wide to return no concepts. The vendor
 // dropdown is built from the method concepts, and the mapping tab appears only

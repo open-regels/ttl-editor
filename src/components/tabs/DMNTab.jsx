@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { getConfig } from '../../config';
 import { useAuth } from '../../hooks/useAuth';
 import { EMPTY_DMN_DATA, sanitizeIri } from '../../utils';
 import { authHeaders } from '../../utils/auth';
@@ -35,7 +36,7 @@ import {
 import { getProblemDetail } from '../../utils/problem';
 import LockedAction from '../LockedAction';
 
-const BACKEND_URL = () => import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+const BACKEND_URL = () => getConfig().backendUrl;
 
 const DMNTab = ({ dmnData, setDmnData, setConcepts }) => {
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -89,7 +90,7 @@ const DMNTab = ({ dmnData, setDmnData, setConcepts }) => {
   // builds the evaluate URL recorded as dmnData.apiEndpoint and published as
   // cprmv:implementedBy.
   const [apiConfig, setApiConfig] = useState({
-    baseUrl: import.meta.env.VITE_OPERATON_URL || 'https://operaton.open-regels.nl',
+    baseUrl: getConfig().operatonUrl,
     decisionKey: '',
     evaluateEndpoint: '/engine-rest/decision-definition/key/{key}/evaluate',
   });
@@ -593,7 +594,7 @@ const DMNTab = ({ dmnData, setDmnData, setConcepts }) => {
   };
 
   async function runBackendValidation(content) {
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+    const backendUrl = BACKEND_URL();
     setIsValidating(true);
     setValidationResult(null);
     try {
@@ -1168,7 +1169,7 @@ const DMNTab = ({ dmnData, setDmnData, setConcepts }) => {
               value={apiConfig.baseUrl}
               onChange={(e) => setApiConfig((prev) => ({ ...prev, baseUrl: e.target.value }))}
               className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="https://operaton.open-regels.nl"
+              placeholder={getConfig().operatonUrl}
             />
           </div>
           <div>
@@ -1196,7 +1197,7 @@ const DMNTab = ({ dmnData, setDmnData, setConcepts }) => {
                 Evaluated via the LDE backend (avoids Operaton CORS from the browser):
               </p>
               <code className="text-xs text-gray-700 break-all">
-                {import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001'}
+                {getConfig().backendUrl}
                 /v1/dmns/evaluate/{apiConfig.decisionKey}
               </code>
             </div>

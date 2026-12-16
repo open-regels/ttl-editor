@@ -61,6 +61,7 @@ export {
 // TriplyDB helpers
 export {
   fetchPublishTarget,
+  fetchReadTarget,
   loadTriplyDBConfig,
   publishToTriplyDB,
   saveTriplyDBConfig,

@@ -5,8 +5,8 @@
 // does), which forwards no credentials: only public datasets can be listed.
 // For a private one the list stays empty and the user pastes a URI instead.
 
-const BACKEND_URL =
-  import.meta.env.VITE_BACKEND_URL || 'https://acc.backend.linkeddata.open-regels.nl';
+import { getConfig } from '../config';
+
 const API_VERSION = 'v1';
 
 // Requiring dct:title leaves out untitled `<uri> a cpsv:PublicService .`
@@ -50,7 +50,7 @@ export const fetchPublishedServices = async (config) =>
 export const fetchPublishedServicesAt = async (endpoint) => {
   if (!endpoint) return [];
 
-  const response = await fetch(`${BACKEND_URL}/${API_VERSION}/triplydb/query`, {
+  const response = await fetch(`${getConfig().backendUrl}/${API_VERSION}/triplydb/query`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ endpoint, query: PUBLISHED_SERVICES_QUERY }),

@@ -54,12 +54,19 @@ class FakeChannel {
 const SILENT = `${window.location.origin}/silent-check-sso.html`;
 const CALLBACK = `${window.location.origin}/auth-callback.html`;
 
-async function load() {
+/**
+ * A fresh copy of the module. It creates no Keycloak instance at import, so
+ * that importing it without the settings cannot throw; `prepare` runs on the
+ * first instance, the one initAuth creates, before it is initialised.
+ */
+async function load(prepare) {
   vi.resetModules();
   kc.instances = [];
-  const auth = await import('./auth');
-  return { auth, fake: kc.instances[0] };
+  kc.prepare = prepare ? (f) => kc.instances.length === 1 && prepare(f) : null;
+  return import('./auth');
 }
+
+const first = () => kc.instances[0];
 
 const latest = () => kc.instances[kc.instances.length - 1];
 
@@ -95,14 +102,62 @@ afterEach(() => {
 });
 
 describe('auth', () => {
-  test('uses realm ronl and the ttl-editor client', async () => {
-    await load();
-    expect(kc.config).toMatchObject({ realm: 'ronl', clientId: 'ttl-editor' });
+  test('takes the Keycloak URL, realm and client from the settings', async () => {
+    const auth = await load();
+    await auth.initAuth();
+    expect(kc.config).toEqual({
+      url: 'http://localhost:8080',
+      realm: 'ronl',
+      clientId: 'ttl-editor',
+    });
+  });
+
+  test('another realm and client in the settings are used as they are', async () => {
+    const configured = window.__TTL_CONFIG__;
+    window.__TTL_CONFIG__ = {
+      ...configured,
+      keycloakUrl: 'https://kc.example',
+      keycloakRealm: 'other',
+      keycloakClientId: 'other-editor',
+    };
+    try {
+      const auth = await load();
+      await auth.initAuth();
+    } finally {
+      window.__TTL_CONFIG__ = configured;
+    }
+    expect(kc.config).toEqual({
+      url: 'https://kc.example',
+      realm: 'other',
+      clientId: 'other-editor',
+    });
+  });
+
+  test('importing it without the settings does not throw; nothing is created until used', async () => {
+    const configured = window.__TTL_CONFIG__;
+    delete window.__TTL_CONFIG__;
+    try {
+      const auth = await load();
+      expect(kc.instances).toHaveLength(0);
+      await expect(auth.authHeaders()).resolves.toEqual({});
+      expect(auth.getAuthState()).toMatchObject({ ready: false });
+    } finally {
+      window.__TTL_CONFIG__ = configured;
+    }
+  });
+
+  test('signing in before the load check finished creates the instance it needs', async () => {
+    const auth = await load();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    await auth.signIn('medewerker');
+    expect(kc.instances).toHaveLength(1);
+    expect(first().login).toHaveBeenCalled();
   });
 
   test('a visitor who never signed in is not sent to Keycloak on load', async () => {
-    const { auth, fake } = await load();
+    const auth = await load();
     await auth.initAuth();
+    const fake = first();
     const options = fake.init.mock.calls[0][0];
     expect(options).toMatchObject({ pkceMethod: 'S256', checkLoginIframe: false });
     expect(options.onLoad).toBeUndefined();
@@ -111,9 +166,9 @@ describe('auth', () => {
 
   test('someone who signed in before gets a silent check-sso in a hidden frame on load', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const auth = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     expect(fake.init).toHaveBeenCalledWith(
       expect.objectContaining({ onLoad: 'check-sso', silentCheckSsoRedirectUri: SILENT })
     );
@@ -127,17 +182,17 @@ describe('auth', () => {
 
   test('isAuthor follows the realm role lde-author', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake, ['pa-author']);
+    const auth = await load((f) => signInFake(f, ['pa-author']));
     await auth.initAuth();
     expect(auth.getAuthState()).toMatchObject({ signedIn: true, isAuthor: false });
   });
 
   test('without a name in the token, the username is shown', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
-    fake.tokenParsed = { preferred_username: 'jdoe' };
+    const auth = await load((f) => {
+      signInFake(f);
+      f.tokenParsed = { preferred_username: 'jdoe' };
+    });
     await auth.initAuth();
     expect(auth.getAuthState()).toEqual({
       ready: true,
@@ -149,16 +204,18 @@ describe('auth', () => {
 
   test('a token without name or claims still signs in, nameless', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
-    fake.tokenParsed = undefined;
+    const auth = await load((f) => {
+      signInFake(f);
+      f.tokenParsed = undefined;
+    });
     await auth.initAuth();
     expect(auth.getAuthState()).toEqual({ ready: true, signedIn: true, isAuthor: false });
   });
 
   test('"Medewerker" opens the employee password page in a popup; the page stays', async () => {
-    const { auth, fake } = await load();
+    const auth = await load();
     await auth.initAuth();
+    const fake = first();
     const { open } = openPopup();
     void auth.signIn('medewerker');
     expect(fake.createLoginUrl).toHaveBeenCalledWith({
@@ -174,7 +231,7 @@ describe('auth', () => {
   });
 
   test('the popup opens in the middle of the browser window', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     vi.stubGlobal('screenX', -1920);
     vi.stubGlobal('screenY', 100);
@@ -188,8 +245,9 @@ describe('auth', () => {
   });
 
   test('"Flevoland-account" goes straight to Entra, in the popup', async () => {
-    const { auth, fake } = await load();
+    const auth = await load();
     await auth.initAuth();
+    const fake = first();
     openPopup();
     void auth.signIn('flevoland');
     expect(fake.createLoginUrl).toHaveBeenCalledWith({
@@ -199,7 +257,7 @@ describe('auth', () => {
   });
 
   test('when the popup reports back, the session is picked up without a reload', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     openPopup();
     const listener = vi.fn();
@@ -219,7 +277,7 @@ describe('auth', () => {
   });
 
   test('the session is also checked when the popup closes without reporting', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     const { popup } = openPopup();
     kc.prepare = (f) => signInFake(f);
@@ -233,7 +291,7 @@ describe('auth', () => {
   });
 
   test('a report arriving just after the poll saw the popup close starts no second check (#240)', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     const { popup } = openPopup();
     kc.prepare = (f) => signInFake(f);
@@ -259,7 +317,7 @@ describe('auth', () => {
   });
 
   test('a popup closed without signing in leaves the user signed out', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     const { popup } = openPopup();
 
@@ -273,8 +331,9 @@ describe('auth', () => {
   });
 
   test('a blocked popup falls back to the full-page sign-in', async () => {
-    const { auth, fake } = await load();
+    const auth = await load();
     await auth.initAuth();
+    const fake = first();
     vi.spyOn(window, 'open').mockReturnValue(null);
     await auth.signIn('medewerker');
     expect(fake.login).toHaveBeenCalledWith(
@@ -284,7 +343,7 @@ describe('auth', () => {
   });
 
   test('a sign-in in another tab reaches this one', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     kc.prepare = (f) => signInFake(f);
     bus.post('ttl-auth', 'done');
@@ -294,16 +353,16 @@ describe('auth', () => {
 
   test('without BroadcastChannel, it still loads', async () => {
     vi.stubGlobal('BroadcastChannel', undefined);
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     expect(auth.getAuthState()).toMatchObject({ ready: true, signedIn: false });
   });
 
   test('signing out ends the session in a popup and stays on the page', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const auth = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     const { open } = openPopup();
 
     await auth.signOut();
@@ -321,9 +380,9 @@ describe('auth', () => {
 
   test('a blocked popup on sign-out falls back to the full-page sign-out', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const auth = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     vi.spyOn(window, 'open').mockReturnValue(null);
     await auth.signOut();
     expect(fake.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin });
@@ -331,22 +390,22 @@ describe('auth', () => {
   });
 
   test('authHeaders is empty when signed out', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     await expect(auth.authHeaders()).resolves.toEqual({});
   });
 
   test('authHeaders refreshes the token and sends it as Bearer', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const auth = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     await expect(auth.authHeaders()).resolves.toEqual({ Authorization: 'Bearer tok' });
     expect(fake.updateToken).toHaveBeenCalledWith(30);
   });
 
   test('authHeaders uses the session picked up after a popup sign-in', async () => {
-    const { auth } = await load();
+    const auth = await load();
     await auth.initAuth();
     openPopup();
     kc.prepare = (f) => {
@@ -361,18 +420,18 @@ describe('auth', () => {
 
   test('without a token after the refresh, no header is sent', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const auth = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     fake.token = undefined;
     await expect(auth.authHeaders()).resolves.toEqual({});
   });
 
   test('a failed refresh signs the user out and sends no header', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    signInFake(fake);
+    const auth = await load(signInFake);
     await auth.initAuth();
+    const fake = first();
     const listener = vi.fn();
     auth.subscribe(listener);
     fake.updateToken.mockRejectedValue(new Error('expired'));
@@ -383,7 +442,7 @@ describe('auth', () => {
   });
 
   test('with storage unavailable, it still works, signed out on load', async () => {
-    const { auth, fake } = await load();
+    const auth = await load();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
@@ -391,6 +450,7 @@ describe('auth', () => {
       throw new Error('blocked');
     });
     await auth.initAuth();
+    const fake = first();
     expect(fake.init.mock.calls[0][0].onLoad).toBeUndefined();
     vi.spyOn(window, 'open').mockReturnValue(null);
     await auth.signIn('medewerker');
@@ -399,8 +459,7 @@ describe('auth', () => {
 
   test('a failing Keycloak on load leaves the app usable, signed out', async () => {
     localStorage.setItem('ttl.auth.wasSignedIn', '1');
-    const { auth, fake } = await load();
-    fake.init.mockRejectedValue(new Error('unreachable'));
+    const auth = await load((f) => f.init.mockRejectedValue(new Error('unreachable')));
     await auth.initAuth();
     expect(auth.getAuthState()).toMatchObject({ ready: true, signedIn: false });
   });

@@ -4,12 +4,10 @@
 // TriplyDB token. The LDE backend holds the instance, account and token; the
 // editor sends the signed-in author's ronl token and the dataset name, which
 // is the only TriplyDB setting left with the user.
+import { getConfig } from '../config';
 import { authHeaders } from './auth';
 import { sanitizeServiceIdentifier } from './dmnHelpers';
 import { getProblemDetail } from './problem';
-
-// Get backend URL from environment
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 // API version for compliance with API-57 (versioned APIs)
 const API_VERSION = 'v1';
@@ -60,7 +58,7 @@ const readJson = async (response) => {
 export const publishToTriplyDB = async (publish) => {
   let response;
   try {
-    response = await fetch(`${BACKEND_URL}/${API_VERSION}/triplydb/publish`, {
+    response = await fetch(`${getConfig().backendUrl}/${API_VERSION}/triplydb/publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify(publish),
@@ -100,13 +98,47 @@ export const publishToTriplyDB = async (publish) => {
  */
 export const fetchPublishTarget = async () => {
   try {
-    const response = await fetch(`${BACKEND_URL}/${API_VERSION}/triplydb/publish-target`);
+    const response = await fetch(
+      `${getConfig().backendUrl}/${API_VERSION}/triplydb/publish-target`
+    );
     if (!response.ok) return null;
     const body = await readJson(response);
     if (!body?.baseUrl || !body?.account) return null;
     return { baseUrl: body.baseUrl, account: body.account };
   } catch {
     return null;
+  }
+};
+
+// A backend that accepts the connection and never answers would leave the tabs
+// on "Loading..." for good; after this long they report it unconfigured.
+const READ_TARGET_TIMEOUT_MS = 5000;
+
+const isFilled = (value) => typeof value === 'string' && value !== '';
+
+/**
+ * Where the backend reads from, without a token:
+ * `{ baseUrl, account, endpoints: { dmnDiscovery, ronl, facts } }`, or null when
+ * the backend has no TriplyDB configured, cannot be reached, or answers
+ * anything but that complete shape (LDE #335).
+ */
+export const fetchReadTarget = async () => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), READ_TARGET_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${getConfig().backendUrl}/${API_VERSION}/triplydb/read-target`, {
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const body = await readJson(response);
+    const { baseUrl, account, endpoints } = body ?? {};
+    const { dmnDiscovery, ronl, facts } = endpoints ?? {};
+    if (![baseUrl, account, dmnDiscovery, ronl, facts].every(isFilled)) return null;
+    return { baseUrl, account, endpoints: { dmnDiscovery, ronl, facts } };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 };
 
@@ -141,11 +173,14 @@ export const testTriplyDBConnection = async (config) => {
   }
 
   try {
-    const response = await fetch(`${BACKEND_URL}/${API_VERSION}/triplydb/test-connection`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-      body: JSON.stringify({ dataset: config.dataset }),
-    });
+    const response = await fetch(
+      `${getConfig().backendUrl}/${API_VERSION}/triplydb/test-connection`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: JSON.stringify({ dataset: config.dataset }),
+      }
+    );
 
     if (response.ok) {
       return { success: true, message: `Dataset ${config.dataset} is available` };

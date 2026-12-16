@@ -59,4 +59,13 @@ describe('LegalTab', () => {
       screen.getByPlaceholderText('e.g., BWBR0011453 or CVDR123456 or https://...')
     ).toBeInTheDocument();
   });
+
+  test('says the backend has no TriplyDB when the read target is unconfigured', () => {
+    renderTab({ conceptsUnconfigured: true });
+
+    expect(
+      screen.getByText('The backend has no TriplyDB configured, so RONL concepts cannot be loaded.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Failed to load concepts/)).not.toBeInTheDocument();
+  });
 });

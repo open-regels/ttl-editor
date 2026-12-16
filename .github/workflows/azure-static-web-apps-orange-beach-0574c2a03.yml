@@ -112,7 +112,7 @@ jobs:
           lfs: false
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Read from .nvmrc, an exact version, so there is one place this
           # repository states its Node. Until sgort/linked-data-explorer#119
@@ -127,7 +127,9 @@ jobs:
       - name: Run linter
         run: npm run lint
       - name: Unit tests
-        run: npm run test:ci
+        run: |
+          npm run test:ci
+          node scripts/runtime-config.test.mjs
         env:
           CI: true
       # The bundle is built HERE, from the tree `npm ci` installed and on the
@@ -140,13 +142,18 @@ jobs:
       # builds. ICTU recommendations 2, 3 and 4.
       - name: Build
         env:
-          # Vite only exposes variables prefixed VITE_ to the client bundle.
+          # Vite only exposes variables prefixed VITE_ to the build. The
+          # runtime-config plugin writes the backend and Keycloak URLs below into
+          # dist/config.js, not into the JavaScript bundle: the bundle carries no
+          # hostname. The build ID (VITE_BUILD_SHA, VITE_BUILD_RUN) stays inlined
+          # in the bundle on purpose: it describes the build, not the environment.
           # This overrides the value in .env.production, which vite build also
           # loads -- do not remove it expecting .env.acceptance to take over,
           # because nothing loads that file without --mode acceptance.
           VITE_BACKEND_URL: https://acc.backend.linkeddata.open-regels.nl
           # The same reason applies to sign-in (linked-data-explorer #163):
-          # without this, .env.production points ACC at the PROD Keycloak.
+          # without this, .env.production points ACC at the PROD Keycloak, and
+          # config.js would tell the browser so.
           VITE_KEYCLOAK_URL: https://acc.keycloak.open-regels.nl
           # Build provenance, surfaced in the Changelog tab. The version
           # there is bumped by hand and identifies a release, not a build of
@@ -165,6 +172,19 @@ jobs:
         run: |
           npm run build
           test -f dist/index.html || { echo "::error::dist/index.html not found after build"; exit 1; }
+      # What this job is about to ship, checked before anything is deployed:
+      # dist/config.js must name this tier's backend and Keycloak, and no
+      # hostname may be inlined in the bundle. A config.js built from the wrong
+      # .env.* (PROD values in ACC) or a hostname that crept back into src/
+      # fails here, below the deploy. The URLs are literals, not ${{ }}: they
+      # are constants, and a template expression in run is injection surface.
+      - name: Shipped configuration
+        run: >-
+          node scripts/runtime-config.mjs --check-dist dist
+          --app runtime-config.json
+          --expect backendUrl=https://acc.backend.linkeddata.open-regels.nl
+          --expect keycloakUrl=https://acc.keycloak.open-regels.nl
+          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,operaton.open-regels.nl
       # The stack-free journeys (#303), on the dist/ just built and about to be
       # deployed, served by `vite preview`. A step in this job, not a job of its
       # own: this job runs on !cancelled(), so it would deploy after a separate

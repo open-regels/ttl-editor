@@ -26,7 +26,7 @@ mechanisms above to actually run:
 | Dependency                         | Pin                                                 | Version           | Maintained by                                                      |
 | ---------------------------------- | --------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
 | `actions/checkout`                 | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                           |
-| `actions/setup-node`               | `949feb2413d6458794dcd2491c4babbbce0c15c1`          | v7.1.0            | Renovate                                                           |
+| `actions/setup-node`               | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                           |
 | `actions/upload-artifact`          | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                           |
 | `zizmorcore/zizmor-action`         | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                           |
 | `Azure/static-web-apps-deploy`     | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
