@@ -246,11 +246,12 @@ async function main() {
       headers,
       ...(opts.port !== undefined ? { port: Number(opts.port) } : {}),
     });
-    console.log(`Serving ${opts.root} on ${url}`);
+    // Handlers first: a signal sent as soon as "Serving" is read must not hit the default action.
     // PID 1 in a container gets no default signal handling: stop promptly on docker stop.
     for (const signal of ['SIGTERM', 'SIGINT']) {
       process.on(signal, () => close().then(() => process.exit(0)));
     }
+    console.log(`Serving ${opts.root} on ${url}`);
   } catch (e) {
     if (e instanceof RuntimeConfigError) {
       for (const problem of e.problems) console.error(problem);
