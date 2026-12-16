@@ -69,6 +69,24 @@ vi.mock('./utils/ronlHelper', async (importOriginal) => ({
 }));
 
 /**
+ * No test asks a real backend where TriplyDB is.
+ *
+ * The editor asks the backend for its read target on mount (the RONL concepts
+ * wait for it) and its publish target. Unmocked, every App test made a real
+ * request to localhost:3001, so which branch the effect took, and so whether
+ * the tabs showed concepts or "not configured", depended on whether a backend
+ * happened to be running on the machine. Both default to null here: the
+ * backend has no TriplyDB. A test that wants a target overrides it with its own
+ * file-level vi.mock, and triplydbHelper.test.js unmocks this to test the real
+ * module.
+ */
+vi.mock('./utils/triplydbHelper', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchReadTarget: vi.fn().mockResolvedValue(null),
+  fetchPublishTarget: vi.fn().mockResolvedValue(null),
+}));
+
+/**
  * No test reaches Keycloak (#163 in linked-data-explorer).
  *
  * Every suite runs signed in as an author, so Publish and Deploy behave as they

@@ -18,6 +18,7 @@ export default function LegalTab({
   methodConcepts,
   loadingConcepts,
   conceptsFailed,
+  conceptsUnconfigured = false,
 }) {
   // Helper to update a single field
   const updateField = (field, value) => {
@@ -217,6 +218,14 @@ export default function LegalTab({
           <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
             <p className="text-sm text-red-800">
               ⚠️ Failed to load concepts from TriplyDB. Please check your connection.
+            </p>
+          </div>
+        )}
+
+        {conceptsUnconfigured && (
+          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+            <p className="text-sm text-red-800">
+              The backend has no TriplyDB configured, so RONL concepts cannot be loaded.
             </p>
           </div>
         )}

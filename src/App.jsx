@@ -102,6 +102,7 @@ function App() {
     ronlMethodConcepts,
     ronlConceptsLoading,
     ronlConceptsFailed,
+    ronlConceptsUnconfigured,
     clearAllData,
   } = useEditorState();
 
@@ -1038,6 +1039,7 @@ function App() {
                   methodConcepts={ronlMethodConcepts}
                   loadingConcepts={ronlConceptsLoading}
                   conceptsFailed={ronlConceptsFailed}
+                  conceptsUnconfigured={ronlConceptsUnconfigured}
                 />
               )}
               {activeTab === 'rules' && (
@@ -1116,6 +1118,7 @@ function App() {
                     vendorConcepts={ronlMethodConcepts}
                     loadingVendors={ronlConceptsLoading}
                     vendorsFailed={ronlConceptsFailed}
+                    vendorsUnconfigured={ronlConceptsUnconfigured}
                   />
                 </Suspense>
               )}

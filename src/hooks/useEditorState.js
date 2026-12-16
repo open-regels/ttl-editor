@@ -11,10 +11,7 @@ import {
   EMPTY_DMN_DATA,
 } from '../utils';
 import { fetchAllRonlConcepts } from '../utils/ronlHelper';
-import { fetchPublishTarget, loadTriplyDBConfig } from '../utils/triplydbHelper';
-
-const RONL_ENDPOINT =
-  'https://api.open-regels.triply.cc/datasets/stevengort/ronl/services/ronl/sparql';
+import { fetchPublishTarget, fetchReadTarget, loadTriplyDBConfig } from '../utils/triplydbHelper';
 
 export const useEditorState = () => {
   // Service state
@@ -138,6 +135,10 @@ export const useEditorState = () => {
   // above its own "Loading vendors from TriplyDB..." line. Each tab now words
   // its own message and this only says whether there is one to show.
   const [ronlConceptsFailed, setRonlConceptsFailed] = useState(false);
+  // The backend has no TriplyDB configured, so there was nothing to ask. Not a
+  // failure: the tabs word it differently. Reads can be on while publishing is
+  // off, so this does not share the publish-target effect.
+  const [ronlConceptsUnconfigured, setRonlConceptsUnconfigured] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -145,9 +146,18 @@ export const useEditorState = () => {
     const loadConcepts = async () => {
       setRonlConceptsLoading(true);
       setRonlConceptsFailed(false);
+      setRonlConceptsUnconfigured(false);
 
       try {
-        const { analysisConcepts, methodConcepts } = await fetchAllRonlConcepts(RONL_ENDPOINT);
+        const target = await fetchReadTarget();
+        if (cancelled) return;
+        if (!target) {
+          setRonlConceptsUnconfigured(true);
+          return;
+        }
+        const { analysisConcepts, methodConcepts } = await fetchAllRonlConcepts(
+          target.endpoints.ronl
+        );
         if (cancelled) return;
         setRonlAnalysisConcepts(analysisConcepts);
         setRonlMethodConcepts(methodConcepts);
@@ -267,6 +277,7 @@ export const useEditorState = () => {
     ronlMethodConcepts,
     ronlConceptsLoading,
     ronlConceptsFailed,
+    ronlConceptsUnconfigured,
     // Actions
     clearAllData,
   };
