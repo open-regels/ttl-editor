@@ -8,3 +8,8 @@ coverage
 # scripts/check-lockfile-complete.fingerprint.json, so they keep its formatting.
 scripts/check-lockfile-complete.mjs
 scripts/check-lockfile-complete.test.mjs
+
+# Byte copies shared with open-regels/linked-data-explorer, guarded by
+# scripts/image-tags.fingerprint.json, so they keep its formatting.
+scripts/image-tags.mjs
+scripts/image-tags.test.mjs

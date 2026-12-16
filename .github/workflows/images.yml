@@ -1,0 +1,198 @@
+name: Container image
+
+# Builds the TTL editor image, smoke-tests it, and on a push to acc or main
+# publishes it to GHCR with an SBOM and a build-provenance attestation. The image
+# is not what our tiers deploy (those stay on Azure Static Web Apps); it is for
+# organisations that run the editor themselves. linux/amd64 only.
+#
+# No paths filter on push: the acc and stable tags must always name the branch
+# head. No workflow_dispatch: an image comes from a commit on acc or main only.
+on:
+  pull_request:
+    branches: [acc, main]
+  push:
+    branches: [acc, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  # A push is never cancelled halfway through publishing; pull requests may be.
+  # GitHub does replace a run that is still pending in the same group, so with
+  # quick successive pushes an intermediate commit may never be published (its
+  # sha- tag is then absent). The tier tag always ends on the branch head.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/open-regels/ttl-editor
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # Nothing is installed here, and a cache restored into a job that
+          # publishes is a poisoning route.
+          package-manager-cache: false
+      - name: Test the server and the tag rules
+        run: |
+          node scripts/serve.test.mjs
+          node scripts/image-tags.test.mjs
+      - name: Resolve the version label
+        id: label
+        # Never pushed, only a readable label on the local image. The publish job
+        # computes the real one with scripts/image-tags.mjs.
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version-label=$version-ci.${SHA:0:7}" >> "$GITHUB_OUTPUT"
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build, loaded locally for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ttl-editor:ci
+          platforms: linux/amd64
+          build-args: |
+            VITE_BUILD_SHA=${{ github.sha }}
+            VITE_BUILD_RUN=${{ github.run_number }}
+            VERSION_LABEL=${{ steps.label.outputs.version-label }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          # Only pushes write the cache, so a pull request cannot poison it.
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
+      - name: Smoke test
+        env:
+          SHA: ${{ github.sha }}
+        run: sh scripts/smoke-image.sh ttl-editor:ci "$SHA"
+
+  publish:
+    # Push to acc or main only: nothing is published from a pull request, and the
+    # write permissions exist only here.
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/acc' || github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # Nothing is installed here, and a cache restored into a job that
+          # publishes is a poisoning route.
+          package-manager-cache: false
+      - name: Read the version
+        id: version
+        # The root package.json version, validated as YYYY.MM.N before it is
+        # written to $GITHUB_OUTPUT. Read into a variable first so a failing
+        # node is not swallowed by command substitution inside echo.
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! printf '%s\n' "$version" | grep -qE '^[0-9]{4}\.[0-9]{2}\.[0-9]+$'; then
+            echo "package.json version is not YYYY.MM.N: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Check whether the version tag exists
+        id: exists
+        # Main only: the version tag is added on main alone (acc ignores the
+        # answer). Main's first publish assumes acc has already created the
+        # package. A version tag is never moved, so this must be a certain answer.
+        #   exit 0 -> the tag exists.
+        #   non-zero AND the output is GHCR's answer for a missing tag of an
+        #     existing package ("<image>:<version>: not found", or a
+        #     MANIFEST_UNKNOWN error) -> it does not.
+        #   anything else (denied, auth, network, registry error) -> fail the
+        #     job: a transient error must never read as "not there" and so move
+        #     a version tag.
+        if: github.ref == 'refs/heads/main'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set +e
+          out=$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1)
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s\n' "$out" | grep -qF "$IMAGE:$VERSION: not found" ||
+            printf '%s\n' "$out" | grep -qF 'MANIFEST_UNKNOWN'; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Could not tell whether $IMAGE:$VERSION exists:" >&2
+            printf '%s\n' "$out" >&2
+            exit 1
+          fi
+      - name: Resolve the image tags
+        id: tags
+        env:
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_TAG_EXISTS: ${{ steps.exists.outputs.exists || 'false' }}
+        run: |
+          node scripts/image-tags.mjs --image "$IMAGE" --sha "$SHA" --ref "$REF" \
+            --version "$VERSION" --version-tag-exists "$VERSION_TAG_EXISTS" >> "$GITHUB_OUTPUT"
+      - name: Push
+        id: push
+        # The same build as in `build` (same build arguments): the layer cache
+        # makes it a re-tag and a push. Writes the cache for later runs.
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.tags.outputs.tags }}
+          # BuildKit SBOM attestation, stored with the image in GHCR. The
+          # provenance is the attestation below, so BuildKit's own is off.
+          sbom: true
+          provenance: false
+          build-args: |
+            VITE_BUILD_SHA=${{ github.sha }}
+            VITE_BUILD_RUN=${{ github.run_number }}
+            VERSION_LABEL=${{ steps.tags.outputs.version-label }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Verify the pushed image
+        # Pulls what the registry now holds, by digest, and runs the same check.
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          SHA: ${{ github.sha }}
+        run: sh scripts/smoke-image.sh "$IMAGE@$DIGEST" "$SHA"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/open-regels/ttl-editor
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
