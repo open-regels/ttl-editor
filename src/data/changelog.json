@@ -2,6 +2,160 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.2",
+      "status": "Released",
+      "date": "16 dec 2026",
+      "commits": [
+        {
+          "sha": "0737381",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "Pin register records actions/setup-node v7.2.0",
+          "details": [
+            "Renovate's github-actions group (#316) moves actions/setup-node to v7.2.0 (8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce, checked against the v7.2.0 tag) in every workflow, but left SECURITY-PIPELINE.md at v7.1.0, so check-supply-chain failed the required audit job with a [register] finding. The row is updated on the bump's own branch, as for the earlier setup-node bumps and as in linked-data-explorer (#442). No workflow change beyond the pin."
+          ]
+        },
+        {
+          "sha": "a29e371",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "An incomplete lockfile is refused in CI and in deps:check",
+          "details": [
+            "npm can write a lockfile that lacks a dependency and still call it up to date: in linked-data-explorer, Renovate's tar update deleted node_modules/tar, npm did not put it back, and every check stayed green, because neither npm ls nor npm ci notices. The editor uses Renovate and the same npm, so the check from linked-data-explorer (#436) is ported unchanged. This repository's lockfile is complete today.",
+            "In CI, the required lockfile-review job tests scripts/check-lockfile-complete.mjs before the lockfile comparison and runs the check after it, so a pull request with an incomplete lockfile still gets its lockfile report and comment, and then fails. Locally, scripts/check-deps.sh, which npm run deps:check and the pre-push hook run, refuses an incomplete lockfile; its message comes before the stale-install advice and, when both apply, says to fix the lockfile before npm ci. npm run deps:lockfile runs the check alone.",
+            "The script, its test and a fingerprint file are byte copies of linked-data-explorer's, guarded by a SHA-256 fingerprint, so a change needs all three repositories. The two .mjs files are listed in .prettierignore and .gitattributes checks the shared files out with LF. No lockfile or dependency changes; nothing to do after deploy. A future Renovate pull request whose lockfile lost an entry now fails CI, naming the missing package; fix it with npm update <name> --package-lock-only."
+          ]
+        },
+        {
+          "sha": "0609b2f",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "lucide-react 1.86.0",
+          "details": ["Minor update of the icon library used at runtime. Lockfile only."]
+        },
+        {
+          "sha": "a895ae4",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "RONL concepts come from the backend's TriplyDB read target",
+          "details": [
+            "The editor no longer has the open-regels TriplyDB host and account written into it for the RONL concepts (step 2 of publishing the editors as container images). On mount it asks the backend for its read target, GET /v1/triplydb/read-target, and loads the analysis and method concepts from the RONL endpoint given there. The Legal tab's concepts and the Vendor tab's vendors therefore come from whichever TriplyDB the backend is configured for, the same instance the editor publishes to.",
+            "When the backend has no TriplyDB configured (or does not answer within 5 seconds, or gives an incomplete answer), no concepts request is made and each tab says why: \"The backend has no TriplyDB configured, so RONL concepts cannot be loaded.\" on the Legal tab and \"The backend has no TriplyDB configured, so vendors cannot be loaded.\" on the Vendor tab. A failing concepts query still shows the existing failure messages.",
+            "No change for users on acceptance or production: the backend's read target gives the same RONL dataset as before. It needs the backend change in linked-data-explorer (#443), live on acceptance. The test suite now gives every test a default of no read target and no publish target, so no test asks a real backend on localhost; tests that need a target set their own."
+          ]
+        },
+        {
+          "sha": "8e6d7ef",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "vite 8.4.1",
+          "details": ["Minor update of the build tool. Lockfile only."]
+        },
+        {
+          "sha": "8e8752a",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "actions/setup-node v7.2.0",
+          "details": [
+            "Minor update of the setup-node action, pinned by commit in every workflow. The pin register in SECURITY-PIPELINE.md was updated in 0737381."
+          ]
+        },
+        {
+          "sha": "c4dd2ba",
+          "author": "Steven Gort",
+          "type": "test",
+          "subject": "The shared runtime-config copy is guarded by a fingerprint",
+          "details": [
+            "scripts/runtime-config.mjs is now shared: the Linked Data Explorer's frontend carries a byte-identical copy, so both apps write and check config.js the same way. Both repositories commit the same scripts/runtime-config.fingerprint.json, the SHA-256 of the module with its line endings normalised to LF, and each checks its own file against it in its tests.",
+            "npm run test:runtime-config, also run by both deploy workflows' unit-test step, gains three checks: the module matches the fingerprint, a CRLF checkout of it still matches, and a changed module fails with a message to change it in both repositories and update both fingerprints.",
+            "For developers: a change to scripts/runtime-config.mjs now needs the same change in linked-data-explorer and a new fingerprint in both repositories, or the tests on one side fail. The module itself is unchanged and nothing changes for users."
+          ]
+        },
+        {
+          "sha": "25e6e16",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The editor's settings are described in runtime-config.json",
+          "details": [
+            "scripts/runtime-config.mjs no longer knows which settings the editor has. runtime-config.json at the repository root describes them: the global (__TTL_CONFIG__) and, in order, backendUrl, keycloakUrl, keycloakRealm (default ronl), keycloakClientId (default ttl-editor) and operatonUrl, each with its environment variable and type. The shared file names no app, organisation or setting, so linked-data-explorer can carry a byte-identical copy with its own descriptor.",
+            "Nothing changes on acceptance or production: both builds produce the same config.js as before. For operators and developers, the command line takes --app runtime-config.json instead of --global, --client-id and --realm, and the dist check takes a repeatable --expect key=value instead of --backend and --keycloak; both deploy workflows call it that way, with the same URLs and forbid list. The descriptor is checked before use, naming the file and the setting for a malformed global, a missing or duplicated key or variable, an unknown type or field, or a default that fails its own type. A realm or client id set in the environment must now be a name (letters, digits, . _ -, at most 255 characters).",
+            "The deploy check cannot pass by comparing nothing: at least one --expect is required, a repeated or unknown key is refused, and an empty expectation fails in the check itself. src/config.js takes the global's name and the settings list from the same JSON, so the app, the generator and the check cannot disagree. The JSON holds names and defaults only, so the bundle carries no hostname."
+          ]
+        },
+        {
+          "sha": "3e73b56",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "@playwright/test 1.65.2",
+          "details": ["Minor update of the end-to-end test runner. Lockfile only."]
+        },
+        {
+          "sha": "dea727b",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Runtime config review fixes before the LDE copy",
+          "details": [
+            "Fixes from the whole-branch review of the runtime configuration work. A bad setting in development now says why: the dev server used to answer /config.js with a 500 whose console.error never ran, because a browser does not execute a script served with an error status. It now answers 200 with that console.error (still setting no global) and logs each problem to the Vite terminal, prefixed [runtime-config].",
+            "The realm is passed in by the caller, like the client id, so the shared script names no app and no organisation; vite.config.mjs passes realm ronl, and the command's --write now requires --realm. Acceptance and production still ship realm ronl. When config.js is not loaded at all, the page says exactly that (\"config.js was not loaded. Check that it is served next to index.html.\") instead of listing all five settings, two of which have defaults; an incomplete config.js still names what is missing.",
+            "For developers: .env.example now documents the optional VITE_KEYCLOAK_REALM and VITE_KEYCLOAK_CLIENT_ID, and a comment in ronlHelper.js that no longer described the code below it is corrected."
+          ]
+        },
+        {
+          "sha": "c56731f",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The shipped config.js and the bundle are checked before each deploy",
+          "details": [
+            "Both Static Web Apps deploy jobs (acceptance and production) get a \"Shipped configuration\" step after Build and before the journeys and Deploy. It runs scripts/runtime-config.mjs --check-dist against the dist/ about to ship. dist/config.js must name this tier's own backend and Keycloak, so a build from the wrong .env.* values stops the deploy; for production it also verifies the Keycloak URL, which comes from .env.production rather than the workflow. With config.js the URLs are no longer visible inlined in the workflow, and this is the check that replaces that visibility.",
+            "dist/assets/ may contain none of the forbidden acceptance and production hostnames (the backend, Keycloak and Operaton hosts of both tiers), so a hostname creeping back into src/ fails before it ships. This is also the guard a public container image will need. The URLs are literals in the run step, not template expressions; the unit-test step also runs scripts/runtime-config.test.mjs. The Build step's comments now say the backend and Keycloak URLs go into config.js, while the build ID stays inlined on purpose. No action pin changed."
+          ]
+        },
+        {
+          "sha": "be57b17",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The editor takes its endpoints from config.js, not the bundle",
+          "details": [
+            "Every place that read the backend, Keycloak or Operaton URL from import.meta.env now asks getConfig() when it needs the value, so the URLs come from the config.js the environment supplies rather than being inlined by Vite. Only the build ID (VITE_BUILD_SHA, VITE_BUILD_RUN) stays baked in. A production build now contains none of the acceptance or production hostnames in dist/assets/.",
+            "The fallbacks to hostnames are gone: ronlHelper.js and serviceCatalogHelper.js used to fall back to the acceptance backend when the setting was missing; a missing setting is now an error that names it. When config.js is absent or incomplete, the page shows one sentence naming the missing settings instead of starting half-configured, and sign-in is not attempted (src/startApp.jsx; index.jsx calls it). The Keycloak realm and client are now settings (KEYCLOAK_REALM, KEYCLOAK_CLIENT_ID), defaulting to ronl and ttl-editor, so nothing changes unless they are set; auth.js creates its Keycloak instance on first use instead of at import.",
+            "The default evaluate URL, published as cprmv:implementedBy, comes from operatonUrl everywhere: in the DMN tab, and as the default apiEndpoint in useEditorState.js and importHandler.js. Acceptance and production keep the same Operaton URL; in local development it now follows .env.development (http://localhost:8081). For developers: VITE_ENV is removed from the .env files, since nothing read it. The new src/startApp.test.jsx joins the test:app phase scripts."
+          ]
+        },
+        {
+          "sha": "0ae6444",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Settings are read from config.js through one module",
+          "details": [
+            "src/config.js is the one module that reads window.__TTL_CONFIG__, the global config.js sets before the app starts. getConfig() returns the settings and reads the global on every call, so nothing can keep a stale copy. When the global is absent, or a setting is not a non-empty string, it throws ConfigMissingError listing the missing settings, and notConfiguredMessage() turns that into the sentence the page will show: \"The editor is not configured: <settings> missing. Set them where the editor is deployed.\"",
+            "Nothing reads it yet; the next commit moves the app onto it. Under Vitest no config.js is loaded, so src/setupTests.js sets the global to the values the code falls back to today, and no test expectation moves; the assignment is skipped for the two test files that run in the node environment. src/config.test.js is added to the test:p2 phase scripts, because phaseScripts.test.js requires every test file to belong to one."
+          ]
+        },
+        {
+          "sha": "8d84819",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "config.js is served and built from the Vite environment",
+          "details": [
+            "runtimeConfigPlugin, added to scripts/runtime-config.mjs and registered in vite.config.mjs, makes config.js exist wherever the editor runs. npm run dev serves /config.js from the mode's .env files and the VITE_ variables in the environment, on every request and uncached, so a .env.development.local override is picked up as before. A missing or bad setting answers 500 with the reason in the console. vite build writes dist/config.js from the same values, and a missing or bad setting fails the build, naming it.",
+            "The plugin puts <script src=\"/config.js\"> at the top of <head>, so the settings exist before the app's module script runs. It inserts the tag itself rather than index.html carrying it, which keeps every build free of Vite's \"can't be bundled without type=module\" warning. The plugin reads Vite's resolved environment, never the .env files, so Vite's own precedence still decides, and it computes nothing until a request or a build needs it, so the Vitest run, which has no settings, is unaffected. For now the app still also reads import.meta.env; the next commits move it onto config.js."
+          ]
+        },
+        {
+          "sha": "f9de595",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Add the runtime configuration generator",
+          "details": [
+            "scripts/runtime-config.mjs turns an environment into the editor's settings and renders them as config.js, a file that sets one frozen global. It is step 1 of publishing the editor as a container image: the dev server, vite build and a container's entrypoint will all write config.js with it, so one build can serve any environment. Nothing used it yet; the following commits wire it in.",
+            "It refuses, naming the setting, a missing or empty required setting (backend, Keycloak, Operaton) and a URL that is not http(s) or carries credentials, a query or a fragment. A refused value is never echoed, so a password in a URL cannot reach a CI or container log. Values are trimmed, a trailing slash is removed, and the realm defaults to ronl. The rendered file escapes < and goes through JSON.stringify, so no value can end the statement or add code.",
+            "The command also checks a built dist/: config.js must name the given backend and Keycloak, and no file under assets/ may contain a listed hostname; a missing assets/ is a failure, not a pass. The file names no app: the global's name and the default client id are passed in, because linked-data-explorer will carry a byte-identical copy. npm run test:runtime-config runs its 40 self-contained checks."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.1",
       "status": "Released",
       "date": "15 dec 2026",
