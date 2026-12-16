@@ -23,17 +23,22 @@ mechanisms above to actually run:
 
 ## Pinned
 
-| Dependency                         | Pin                                                 | Version           | Maintained by                                                      |
-| ---------------------------------- | --------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `actions/checkout`                 | `3d3c42e5aac5ba805825da76410c181273ba90b1`          | v7.0.1            | Renovate                                                           |
-| `actions/setup-node`               | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`          | v7.2.0            | Renovate                                                           |
-| `actions/upload-artifact`          | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`          | v7.0.2            | Renovate                                                           |
-| `zizmorcore/zizmor-action`         | `1b4550e929643b8b26a62303c6bd64814271a4f1`          | v0.9.2            | Renovate                                                           |
-| `Azure/static-web-apps-deploy`     | `4d27395796ac319302594769cfe812bd207490b1`          | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
-| `open-regels/linked-data-explorer` | `4aea884c8a8ba41823e6d803d7b9d701471ccfcb`          | acc               | manual — Renovate disabled for it, see "The stack journeys" below  |
-| zizmor (the audit tool itself)     | `version: '1.29.0'` input, not `latest`             | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
-| semgrep (the scanner itself)       | `semgrep==1.176.1` in `semgrep.yml`                 | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
-| npm dependencies (test/lint)       | `package-lock.json`, `sha512` integrity per package | lockfileVersion 3 | Renovate                                                           |
+| Dependency                                    | Pin                                                                                         | Version           | Maintained by                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| `actions/checkout`                            | `3d3c42e5aac5ba805825da76410c181273ba90b1`                                                  | v7.0.1            | Renovate                                                           |
+| `actions/setup-node`                          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`                                                  | v7.2.0            | Renovate                                                           |
+| `actions/upload-artifact`                     | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`                                                  | v7.0.2            | Renovate                                                           |
+| `docker/setup-buildx-action`                  | `f87e5991a6d7451dcb8d9637bfbc97413f497069`                                                  | v4.4.1            | Renovate                                                           |
+| `docker/login-action`                         | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`                                                  | v4.8.0            | Renovate                                                           |
+| `docker/build-push-action`                    | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`                                                  | v7.4.0            | Renovate                                                           |
+| `actions/attest-build-provenance`             | `4d101475d8b20a2381f78447822ac1eab6504dd8`                                                  | v4.2.2            | Renovate                                                           |
+| `node` base image (`Dockerfile`, both stages) | `node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | 24.23.0-slim      | Renovate (`dockerfile` manager)                                    |
+| `zizmorcore/zizmor-action`                    | `1b4550e929643b8b26a62303c6bd64814271a4f1`                                                  | v0.9.2            | Renovate                                                           |
+| `Azure/static-web-apps-deploy`                | `4d27395796ac319302594769cfe812bd207490b1`                                                  | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
+| `open-regels/linked-data-explorer`            | `4aea884c8a8ba41823e6d803d7b9d701471ccfcb`                                                  | acc               | manual — Renovate disabled for it, see "The stack journeys" below  |
+| zizmor (the audit tool itself)                | `version: '1.29.0'` input, not `latest`                                                     | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
+| semgrep (the scanner itself)                  | `semgrep==1.176.1` in `semgrep.yml`                                                         | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
+| npm dependencies (test/lint)                  | `package-lock.json`, `sha512` integrity per package                                         | lockfileVersion 3 | Renovate                                                           |
 
 The npm layer feeding `npm ci` was already hash-pinned before this
 work: `npm ci` verifies every package against its lockfile integrity
