@@ -7,6 +7,15 @@
       "date": "16 dec 2026",
       "commits": [
         {
+          "sha": "83c097c",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update @babel/parser to 8.1.5 (#325)",
+          "details": [
+            "A development dependency, so nothing changes in what the editor ships: the lockfile moves @babel/parser from 8.1.3 (and one nested 8.0.6) to 8.1.5. Merged into acc while this release was open, and listed here so the promotion ships nothing unlisted."
+          ]
+        },
+        {
           "sha": "936198e",
           "author": "Steven Gort",
           "type": "fix",
