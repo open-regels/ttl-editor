@@ -117,16 +117,21 @@ at start-up, so one image serves every organisation:
 
 | Variable             | Default      | Meaning                         |
 | -------------------- | ------------ | ------------------------------- |
-| `BACKEND_URL`        |              | Base URL of the RONL backend    |
-| `KEYCLOAK_URL`       |              | Base URL of the Keycloak server |
+| `BACKEND_URL`        | required     | Base URL of the RONL backend    |
+| `KEYCLOAK_URL`       | required     | Base URL of the Keycloak server |
+| `OPERATON_URL`       | required     | Base URL of the Operaton engine |
 | `KEYCLOAK_REALM`     | `ronl`       | Keycloak realm                  |
 | `KEYCLOAK_CLIENT_ID` | `ttl-editor` | Keycloak client of the editor   |
-| `OPERATON_URL`       |              | Base URL of the Operaton engine |
 
-The container refuses to start without `BACKEND_URL`.
+The container refuses to start while any required setting is missing, and names
+the setting it is missing.
 
 ```
-docker run --rm -p 8080:8080 -e BACKEND_URL=https://backend.example.org ghcr.io/open-regels/ttl-editor:stable
+docker run --rm -p 8080:8080 \
+  -e BACKEND_URL=https://backend.example.org \
+  -e KEYCLOAK_URL=https://keycloak.example.org \
+  -e OPERATON_URL=https://operaton.example.org \
+  ghcr.io/open-regels/ttl-editor:stable
 ```
 
 Each pushed image carries an SBOM and a signed build-provenance attestation.
@@ -135,6 +140,10 @@ Verify an image by its digest:
 ```
 gh attestation verify oci://ghcr.io/open-regels/ttl-editor@sha256:<digest> --owner open-regels
 ```
+
+If a publish on `main` fails after the `<version>` tag was pushed (for example at the
+attestation step), a re-run will not move or re-attest that tag: publish a new
+version instead.
 
 ---
 

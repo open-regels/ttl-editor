@@ -40,6 +40,10 @@ mechanisms above to actually run:
 | semgrep (the scanner itself)                  | `semgrep==1.176.1` in `semgrep.yml`                                                         | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
 | npm dependencies (test/lint)                  | `package-lock.json`, `sha512` integrity per package                                         | lockfileVersion 3 | Renovate                                                           |
 
+The image workflow never moves a `<version>` tag. If a publish on `main` fails after
+`<version>` was pushed (for example at the attestation step), a re-run will not move or
+re-attest that tag: publish a new version instead.
+
 The npm layer feeding `npm ci` was already hash-pinned before this
 work: `npm ci` verifies every package against its lockfile integrity
 hash. Until [linked-data-explorer#119](https://github.com/sgort/linked-data-explorer/issues/119)

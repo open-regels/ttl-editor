@@ -43,9 +43,12 @@ LABEL org.opencontainers.image.title="ttl-editor" \
 WORKDIR /app
 # config.js is rewritten at start-up, so dist must belong to the node user.
 COPY --from=build --chown=node:node /src/dist ./dist
-COPY --from=build --chown=node:node /src/scripts/serve.mjs /src/scripts/runtime-config.mjs /src/runtime-config.json ./
+# The server and its settings file stay root-owned: read-only to the runtime user.
+COPY --from=build /src/scripts/serve.mjs /src/scripts/runtime-config.mjs /src/runtime-config.json ./
 
 USER node
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["node","-e","fetch('http://127.0.0.1:8080/config.js').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 ENV NODE_ENV=production
 EXPOSE 8080
 CMD ["node", "serve.mjs", "--root", "dist", "--app", "runtime-config.json"]
