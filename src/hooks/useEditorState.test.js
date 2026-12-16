@@ -3,17 +3,25 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { iknowMappings } from '../config/iknow-mappings';
 import { DEFAULT_SERVICE } from '../utils/constants';
 import { fetchAllRonlConcepts } from '../utils/ronlHelper';
-import { fetchPublishTarget } from '../utils/triplydbHelper';
+import { fetchPublishTarget, fetchReadTarget } from '../utils/triplydbHelper';
 import { useEditorState } from './useEditorState';
 
 vi.mock('../utils/ronlHelper');
 vi.mock('../utils/triplydbHelper', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchPublishTarget: vi.fn(),
+  fetchReadTarget: vi.fn(),
 }));
+
+const RONL_URL = 'https://triply.example.org/datasets/acme/RONL/services/RONL/sparql';
 
 beforeEach(() => {
   localStorage.clear();
+  fetchReadTarget.mockResolvedValue({
+    baseUrl: 'https://triply.example.org',
+    account: 'acme',
+    endpoints: { dmnDiscovery: 'https://d.example.org', ronl: RONL_URL, facts: 'https://f' },
+  });
   fetchAllRonlConcepts.mockResolvedValue({ analysisConcepts: [], methodConcepts: [] });
   fetchPublishTarget.mockResolvedValue(null);
 });
@@ -74,6 +82,25 @@ describe('useEditorState — RONL concepts loading', () => {
     await waitFor(() => expect(result.current.ronlConceptsLoading).toBe(false));
     expect(result.current.ronlAnalysisConcepts).toEqual([{ uri: 'a1', label: 'Analysis 1' }]);
     expect(result.current.ronlMethodConcepts).toEqual([{ uri: 'm1', label: 'Method 1' }]);
+    expect(result.current.ronlConceptsFailed).toBe(false);
+  });
+
+  test("loads the concepts from the backend's read target, not a built-in URL", async () => {
+    const { result } = renderHook(() => useEditorState());
+
+    await waitFor(() => expect(result.current.ronlConceptsLoading).toBe(false));
+    expect(fetchAllRonlConcepts).toHaveBeenCalledWith(RONL_URL);
+    expect(result.current.ronlConceptsUnconfigured).toBe(false);
+  });
+
+  test('without a read target makes no request and flags it as unconfigured, not failed', async () => {
+    fetchReadTarget.mockResolvedValue(null);
+
+    const { result } = renderHook(() => useEditorState());
+
+    await waitFor(() => expect(result.current.ronlConceptsUnconfigured).toBe(true));
+    await waitFor(() => expect(result.current.ronlConceptsLoading).toBe(false));
+    expect(fetchAllRonlConcepts).not.toHaveBeenCalled();
     expect(result.current.ronlConceptsFailed).toBe(false);
   });
 
@@ -143,7 +170,7 @@ describe('useEditorState — clearAllData', () => {
 
 describe('useEditorState — the concepts fetch is cancelled on unmount', () => {
   /**
-   * The effect sets three pieces of state after an await, so it guards each
+   * The effect sets pieces of state after each await, so it guards each
    * continuation with a cancelled flag set by its cleanup. Without those
    * guards, a hook unmounted while the request is in flight — a tab closed, a
    * navigation, React's development double-invoke — would set state on a
@@ -165,6 +192,7 @@ describe('useEditorState — the concepts fetch is cancelled on unmount', () => 
     fetchAllRonlConcepts.mockReturnValue(promise);
 
     const { unmount } = renderHook(() => useEditorState());
+    await waitFor(() => expect(fetchAllRonlConcepts).toHaveBeenCalled());
     unmount();
 
     await act(async () => {
@@ -174,7 +202,7 @@ describe('useEditorState — the concepts fetch is cancelled on unmount', () => 
 
     // Reaching here without React warning about an update on an unmounted
     // component is the assertion; the guard is what makes that true.
-    expect(fetchAllRonlConcepts).toHaveBeenCalled();
+    expect(fetchAllRonlConcepts).toHaveBeenCalledTimes(1);
   });
 
   test('a fetch that rejects after unmount sets no error', async () => {
@@ -183,6 +211,7 @@ describe('useEditorState — the concepts fetch is cancelled on unmount', () => 
     fetchAllRonlConcepts.mockReturnValue(promise);
 
     const { unmount } = renderHook(() => useEditorState());
+    await waitFor(() => expect(fetchAllRonlConcepts).toHaveBeenCalled());
     unmount();
 
     await act(async () => {
@@ -190,7 +219,26 @@ describe('useEditorState — the concepts fetch is cancelled on unmount', () => 
       await promise.catch(() => {});
     });
 
-    expect(fetchAllRonlConcepts).toHaveBeenCalled();
+    expect(fetchAllRonlConcepts).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unmount while the read target is pending makes no concepts request', async () => {
+    const { promise, resolve } = deferred();
+    fetchReadTarget.mockReturnValue(promise);
+
+    const { unmount } = renderHook(() => useEditorState());
+    unmount();
+
+    await act(async () => {
+      resolve({
+        baseUrl: 'https://triply.example.org',
+        account: 'acme',
+        endpoints: { dmnDiscovery: 'https://d', ronl: RONL_URL, facts: 'https://f' },
+      });
+      await promise;
+    });
+
+    expect(fetchAllRonlConcepts).not.toHaveBeenCalled();
   });
 });
 

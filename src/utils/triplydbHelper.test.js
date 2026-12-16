@@ -1,6 +1,9 @@
+vi.unmock('./triplydbHelper');
+
 import {
   buildGraphIRI,
   fetchPublishTarget,
+  fetchReadTarget,
   loadTriplyDBConfig,
   publishToTriplyDB,
   saveTriplyDBConfig,
@@ -272,6 +275,84 @@ describe('fetchPublishTarget (#234)', () => {
     global.fetch = vi.fn().mockResolvedValue(answer(200, { baseUrl: 'x' }));
 
     await expect(fetchPublishTarget()).resolves.toBeNull();
+  });
+});
+
+describe('fetchReadTarget (LDE #335)', () => {
+  const TARGET = {
+    baseUrl: 'https://triply.example.org',
+    account: 'acme',
+    endpoints: {
+      dmnDiscovery: 'https://triply.example.org/datasets/acme/DMN-discovery/services/x/sparql',
+      ronl: 'https://triply.example.org/datasets/acme/RONL/services/RONL/sparql',
+      facts: 'https://triply.example.org/datasets/acme/facts/services/x/sparql',
+    },
+  };
+
+  test('answers the target from the right URL', async () => {
+    global.fetch = vi.fn().mockResolvedValue(answer(200, TARGET));
+
+    await expect(fetchReadTarget()).resolves.toEqual(TARGET);
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/v1\/triplydb\/read-target$/);
+  });
+
+  test('answers null on a network error', async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(fetchReadTarget()).resolves.toBeNull();
+  });
+
+  test('answers null on a 503', async () => {
+    global.fetch = vi.fn().mockResolvedValue(answer(503, { title: 'TriplyDB not configured' }));
+
+    await expect(fetchReadTarget()).resolves.toBeNull();
+  });
+
+  test('answers null on invalid JSON', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: '',
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    });
+
+    await expect(fetchReadTarget()).resolves.toBeNull();
+  });
+
+  test('answers null when endpoints.ronl is missing', async () => {
+    const { ronl: _ronl, ...endpoints } = TARGET.endpoints;
+    global.fetch = vi.fn().mockResolvedValue(answer(200, { ...TARGET, endpoints }));
+
+    await expect(fetchReadTarget()).resolves.toBeNull();
+  });
+
+  test('gives up after five seconds on a backend that never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      global.fetch = vi.fn(
+        (_url, { signal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError'))
+            );
+          })
+      );
+
+      const pending = fetchReadTarget();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      await expect(pending).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('answers null when a field is not a string', async () => {
+    global.fetch = vi.fn().mockResolvedValue(answer(200, { ...TARGET, account: 42 }));
+
+    await expect(fetchReadTarget()).resolves.toBeNull();
   });
 });
 

@@ -95,6 +95,15 @@ describe('VendorTab', () => {
       expect(screen.queryByText(/concepts/i)).not.toBeInTheDocument();
     });
 
+    test('says the backend has no TriplyDB when the read target is unconfigured', () => {
+      renderTab({ vendorsUnconfigured: true });
+
+      expect(
+        screen.getByText('The backend has no TriplyDB configured, so vendors cannot be loaded.')
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Failed to load vendors/)).not.toBeInTheDocument();
+    });
+
     test('choosing a vendor sets selectedVendor at the top level', () => {
       const { props } = renderTab();
 

@@ -110,6 +110,38 @@ export const fetchPublishTarget = async () => {
   }
 };
 
+// A backend that accepts the connection and never answers would leave the tabs
+// on "Loading..." for good; after this long they report it unconfigured.
+const READ_TARGET_TIMEOUT_MS = 5000;
+
+const isFilled = (value) => typeof value === 'string' && value !== '';
+
+/**
+ * Where the backend reads from, without a token:
+ * `{ baseUrl, account, endpoints: { dmnDiscovery, ronl, facts } }`, or null when
+ * the backend has no TriplyDB configured, cannot be reached, or answers
+ * anything but that complete shape (LDE #335).
+ */
+export const fetchReadTarget = async () => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), READ_TARGET_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${getConfig().backendUrl}/${API_VERSION}/triplydb/read-target`, {
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const body = await readJson(response);
+    const { baseUrl, account, endpoints } = body ?? {};
+    const { dmnDiscovery, ronl, facts } = endpoints ?? {};
+    if (![baseUrl, account, dmnDiscovery, ronl, facts].every(isFilled)) return null;
+    return { baseUrl, account, endpoints: { dmnDiscovery, ronl, facts } };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 /**
  * Validate the TriplyDB setting the user keeps: the dataset name.
  * @param {{dataset?: string}} config

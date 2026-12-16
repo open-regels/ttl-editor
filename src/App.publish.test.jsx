@@ -15,6 +15,7 @@ vi.mock('./utils/triplydbHelper', async (importOriginal) => ({
   ...(await importOriginal()),
   buildGraphIRI: vi.fn(),
   fetchPublishTarget: vi.fn(),
+  fetchReadTarget: vi.fn().mockResolvedValue(null),
   publishToTriplyDB: vi.fn(),
   saveTriplyDBConfig: vi.fn(),
 }));
