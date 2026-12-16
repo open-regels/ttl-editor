@@ -93,6 +93,58 @@ Linked Data Explorer together, in
 This repository kept its own copy until 2026-09-11; the two had drifted in both
 directions, so there is now one.
 
+### Container image
+
+Besides the Azure deployment, every push to `acc` and `main` publishes a
+container image of the editor to `ghcr.io/open-regels/ttl-editor`
+(`linux/amd64`), built by `.github/workflows/images.yml`. It is for
+organisations that run the editor themselves. It is not what our own tiers
+deploy: those stay on Azure Static Web Apps.
+
+Tags:
+
+- `sha-<full commit sha>` for each published commit (with quick successive pushes an
+  intermediate commit may be skipped; the tier tag always ends on the branch head);
+- `acc` on a push to `acc`, `stable` on a push to `main`;
+- `<version>` (the root `package.json` version) on a push to `main`, only when
+  that tag does not exist yet. A version tag never moves.
+
+The image label `org.opencontainers.image.version` reads `<version>` on `main`
+and `<version>-acc.<7-character sha>` on `acc`.
+
+The container listens on port 8080 and reads its settings from the environment
+at start-up, so one image serves every organisation:
+
+| Variable             | Default      | Meaning                         |
+| -------------------- | ------------ | ------------------------------- |
+| `BACKEND_URL`        | required     | Base URL of the RONL backend    |
+| `KEYCLOAK_URL`       | required     | Base URL of the Keycloak server |
+| `OPERATON_URL`       | required     | Base URL of the Operaton engine |
+| `KEYCLOAK_REALM`     | `ronl`       | Keycloak realm                  |
+| `KEYCLOAK_CLIENT_ID` | `ttl-editor` | Keycloak client of the editor   |
+
+The container refuses to start while any required setting is missing, and names
+the setting it is missing.
+
+```
+docker run --rm -p 8080:8080 \
+  -e BACKEND_URL=https://backend.example.org \
+  -e KEYCLOAK_URL=https://keycloak.example.org \
+  -e OPERATON_URL=https://operaton.example.org \
+  ghcr.io/open-regels/ttl-editor:stable
+```
+
+Each pushed image carries an SBOM and a signed build-provenance attestation.
+Verify an image by its digest:
+
+```
+gh attestation verify oci://ghcr.io/open-regels/ttl-editor@sha256:<digest> --owner open-regels
+```
+
+If a publish on `main` fails after the `<version>` tag was pushed (for example at the
+attestation step), a re-run will not move or re-attest that tag: publish a new
+version instead.
+
 ---
 
 ## Standards

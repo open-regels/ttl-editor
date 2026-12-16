@@ -1,6 +1,6 @@
 {
   "name": "ttl-editor",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "private": true,
   "dependencies": {
     "keycloak-js": "^23.0.7",
@@ -15,6 +15,7 @@
     "test": "vitest",
     "test:ci": "vitest run --coverage",
     "test:runtime-config": "node scripts/runtime-config.test.mjs",
+    "test:serve": "node scripts/serve.test.mjs",
     "test:generator": "vitest run ttlGenerator",
     "test:generator:watch": "vitest ttlGenerator",
     "test:roundtrip": "vitest run roundtrip parseTTL importHandler",
