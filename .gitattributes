@@ -16,6 +16,15 @@
 # seventy-four-line diff, which is how it was noticed.
 * text=auto
 
+# Shared byte copies from linked-data-explorer, guarded by
+# scripts/check-lockfile-complete.fingerprint.json. They are checked out with
+# LF, as in linked-data-explorer and ronl-business-api, so the three working
+# copies are byte-identical on disk too, not only in the repository. The
+# fingerprint itself is taken over LF-normalised bytes and does not depend on
+# this. open-regels/linked-data-explorer#447 covers the other shared scripts and the
+# checkout setting for the whole repository.
+scripts/check-lockfile-complete.* text eol=lf
+
 # Binary formats, declared explicitly rather than left to content sniffing.
 # Git's heuristic reads NUL bytes and is reliable for these, but a file that
 # happened to look textual would be corrupted by normalisation, and that is not

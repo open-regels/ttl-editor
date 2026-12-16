@@ -3,3 +3,8 @@ build
 dist
 coverage
 *.html
+
+# Byte copies from open-regels/linked-data-explorer, guarded by
+# scripts/check-lockfile-complete.fingerprint.json, so they keep its formatting.
+scripts/check-lockfile-complete.mjs
+scripts/check-lockfile-complete.test.mjs
