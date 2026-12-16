@@ -39,6 +39,7 @@
     "prepare": "husky",
     "postinstall": "node scripts/write-deps-marker.mjs",
     "deps:check": "bash scripts/check-deps.sh",
+    "deps:lockfile": "node scripts/check-lockfile-complete.mjs",
     "audit:signatures": "bash scripts/audit-signatures.sh",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
