@@ -211,7 +211,7 @@ jobs:
       - name: Start the LDE stack
         id: lde
         timeout-minutes: 10
-        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@4aea884c8a8ba41823e6d803d7b9d701471ccfcb # acc
+        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@32f190b1234b0b193d4c3e6c74507c63a76a2d47 # acc
         with:
           backend: 'true'
       - name: Stack journeys
@@ -256,15 +256,8 @@ jobs:
       - name: Stop the LDE stack
         if: ${{ always() }}
         run: |
-          pkill -f 'packages/backend/dist/index.js' || true
-          docker rm -f lde-keycloak lde-operaton lde-postgres > /dev/null 2>&1 || true
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            pgrep -f 'packages/backend/dist/index.js' > /dev/null || break
-            sleep 1
-          done
-          if pgrep -f 'packages/backend/dist/index.js' > /dev/null; then
-            echo "::error::the LDE backend is still running"; exit 1
-          fi
+          # The backend is the container lde-backend since LDE #461.
+          docker rm -f lde-backend lde-keycloak lde-operaton lde-postgres > /dev/null 2>&1 || true
           if [ -n "$(docker ps -aq --filter name=lde-)" ]; then
             echo "::error::an LDE container is still there"; exit 1
           fi

@@ -2,6 +2,53 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.4",
+      "status": "Released",
+      "date": "17 dec 2026",
+      "commits": [
+        {
+          "sha": "059f22c",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update lucide-react to 1.87.0 (#331)",
+          "details": [
+            "The icon library the editor ships with: the lockfile moves lucide-react from 1.86.0 to 1.87.0. Merged into acc while this release was open, and listed here so the promotion ships nothing unlisted."
+          ]
+        },
+        {
+          "sha": "6aa2fb3",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "A promotion to main must pass the PROD build, journeys included",
+          "details": [
+            "The PROD workflow filtered its pull_request trigger with paths-ignore, so a promotion that only touched docs, .claude or Markdown never started it and reported no check; that kept Build and deploy PROD off the main promotion gate (#131). It now has the ACC workflow's changes job (#162): no path filter on pull_request; the build is skipped, which counts as passed, when every changed file matches the old filter, and runs anyway if changes itself fails. The push to main keeps its filter.",
+            "Build and deploy PROD becomes a required check on main with this release's promotion, so a promotion whose lint, tests, build or journeys fail can no longer merge; until now such a failure only stopped the deploy after the merge. The ruleset has no bypass actors: a check that wrongly blocks a promotion comes off the ruleset. Decided on 17 December 2026, after linked-data-explorer#460."
+          ]
+        },
+        {
+          "sha": "7fbe50f",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The DMN journeys run against LDE's released backend image, and image builds no longer pull from Docker Hub",
+          "details": [
+            "The stack journeys before every deploy (#305) now run against the LDE backend's released image (ghcr.io/open-regels/lde-backend 2026.12.6, pinned by version and digest) instead of a backend built from LDE's source in the job. The stack action pin moves to linked-data-explorer 32f190b (LDE #461). Its Operaton and Postgres come from copies on GHCR (LDE #459), so the journeys no longer depend on Docker Hub.",
+            "Why: for this repository the LDE backend is a dependency, so a red deploy run should point at the editor's change, not at LDE moving underneath it, and the stable image is what production talks to. An LDE change that breaks the editor is now caught on LDE's side (linked-data-explorer#460).",
+            "images.yml takes BuildKit from mirror.gcr.io (v0.35.2, pinned by digest, instead of the floating buildx-stable-1) and sends the Dockerfile's Docker Hub pulls to the mirror first, after Docker Hub refused the runner's anonymous pull on 16 December 2026 (linked-data-explorer#459). Stop the LDE stack now removes the lde-backend container with the others."
+          ]
+        },
+        {
+          "sha": "b6e8c1f",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "The container image section links the compose stack and the organisation guide",
+          "details": [
+            "The README's \"Container image\" section said the image is for organisations that run the editor themselves, but not how to run it together with the rest. It now points to the compose stack in linked-data-explorer (deploy/compose/), which runs the editor beside the Linked Data Explorer, its backend and, optionally, Keycloak, Operaton and Postgres, and to the organisation guide there. Documentation only; nothing deploys differently."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.3",
       "status": "Released",
       "date": "16 dec 2026",

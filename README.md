@@ -101,6 +101,12 @@ container image of the editor to `ghcr.io/open-regels/ttl-editor`
 organisations that run the editor themselves. It is not what our own tiers
 deploy: those stay on Azure Static Web Apps.
 
+To run it, with the Linked Data Explorer, start from the compose stack in
+linked-data-explorer's
+[`deploy/compose/`](https://github.com/open-regels/linked-data-explorer/tree/acc/deploy/compose)
+and its
+[organisation guide](https://github.com/open-regels/linked-data-explorer/blob/acc/docs/organisation-guide.md).
+
 Tags:
 
 - `sha-<full commit sha>` for each published commit (with quick successive pushes an

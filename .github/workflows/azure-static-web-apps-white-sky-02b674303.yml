@@ -36,10 +36,8 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
-    paths-ignore:
-      - 'docs/**'
-      - '.claude/**'
-      - '**/*.md'
+    # No path filter here, deliberately: see the `changes` job. Filtering the
+    # trigger would leave this workflow's required check unreported.
 
 # Default to read-only; jobs opt into more only where required.
 permissions:
@@ -60,7 +58,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Which files did this pull request change? The path filter used to sit on the
+  # pull_request trigger, and a workflow its trigger filters out never starts, so
+  # it reports no check at all. A required check that never reports waits
+  # forever, and a pull request that does not touch these paths could never
+  # merge. A job skipped by its own `if:` reports success instead. So the filter
+  # lives here, and the jobs below are skipped rather than never started, which
+  # is what lets their checks be required (sgort/linked-data-explorer#119).
+  #
+  # Fail-safe: the jobs below run when this job did NOT succeed, not only when it
+  # says "relevant". An API failure here means a full build, never a free pass.
+  # push keeps its trigger filter; nothing is required on a push.
+  changes:
+    permissions:
+      pull-requests: read
+    runs-on: ubuntu-24.04
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - name: Match the changed files against this workflow's paths
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          # The paths-ignore list under push: above, as one regular expression: a pull
+          # request is relevant if ANY file falls outside it. Keep the two in step.
+          PATTERN: '^(docs/|\.claude/)|\.md$'
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Renames count under both names, as GitHub's own path filter does.
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if printf '%s\n' "$files" | grep -vqE "$PATTERN"; then relevant=true; else relevant=false; fi
+          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
+          echo "Changed files relevant to this workflow: $relevant"
+
   build_and_deploy_job:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.relevant == 'true') }}
     permissions:
       contents: read
       pull-requests: write
@@ -170,7 +209,7 @@ jobs:
       - name: Start the LDE stack
         id: lde
         timeout-minutes: 10
-        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@4aea884c8a8ba41823e6d803d7b9d701471ccfcb # acc
+        uses: open-regels/linked-data-explorer/.github/actions/lde-stack@32f190b1234b0b193d4c3e6c74507c63a76a2d47 # acc
         with:
           backend: 'true'
       - name: Stack journeys
@@ -215,15 +254,8 @@ jobs:
       - name: Stop the LDE stack
         if: ${{ always() }}
         run: |
-          pkill -f 'packages/backend/dist/index.js' || true
-          docker rm -f lde-keycloak lde-operaton lde-postgres > /dev/null 2>&1 || true
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            pgrep -f 'packages/backend/dist/index.js' > /dev/null || break
-            sleep 1
-          done
-          if pgrep -f 'packages/backend/dist/index.js' > /dev/null; then
-            echo "::error::the LDE backend is still running"; exit 1
-          fi
+          # The backend is the container lde-backend since LDE #461.
+          docker rm -f lde-backend lde-keycloak lde-operaton lde-postgres > /dev/null 2>&1 || true
           if [ -n "$(docker ps -aq --filter name=lde-)" ]; then
             echo "::error::an LDE container is still there"; exit 1
           fi

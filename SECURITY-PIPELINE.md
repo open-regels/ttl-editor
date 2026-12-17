@@ -23,22 +23,23 @@ mechanisms above to actually run:
 
 ## Pinned
 
-| Dependency                                    | Pin                                                                                         | Version           | Maintained by                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `actions/checkout`                            | `3d3c42e5aac5ba805825da76410c181273ba90b1`                                                  | v7.0.1            | Renovate                                                           |
-| `actions/setup-node`                          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`                                                  | v7.2.0            | Renovate                                                           |
-| `actions/upload-artifact`                     | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`                                                  | v7.0.2            | Renovate                                                           |
-| `docker/setup-buildx-action`                  | `f87e5991a6d7451dcb8d9637bfbc97413f497069`                                                  | v4.4.1            | Renovate                                                           |
-| `docker/login-action`                         | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`                                                  | v4.8.0            | Renovate                                                           |
-| `docker/build-push-action`                    | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`                                                  | v7.4.0            | Renovate                                                           |
-| `actions/attest-build-provenance`             | `4d101475d8b20a2381f78447822ac1eab6504dd8`                                                  | v4.2.2            | Renovate                                                           |
-| `node` base image (`Dockerfile`, both stages) | `node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f` | 24.23.0-slim      | Renovate (`dockerfile` manager)                                    |
-| `zizmorcore/zizmor-action`                    | `1b4550e929643b8b26a62303c6bd64814271a4f1`                                                  | v0.9.2            | Renovate                                                           |
-| `Azure/static-web-apps-deploy`                | `4d27395796ac319302594769cfe812bd207490b1`                                                  | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
-| `open-regels/linked-data-explorer`            | `4aea884c8a8ba41823e6d803d7b9d701471ccfcb`                                                  | acc               | manual — Renovate disabled for it, see "The stack journeys" below  |
-| zizmor (the audit tool itself)                | `version: '1.29.0'` input, not `latest`                                                     | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
-| semgrep (the scanner itself)                  | `semgrep==1.176.1` in `semgrep.yml`                                                         | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
-| npm dependencies (test/lint)                  | `package-lock.json`, `sha512` integrity per package                                         | lockfileVersion 3 | Renovate                                                           |
+| Dependency                                    | Pin                                                                                                           | Version           | Maintained by                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| `actions/checkout`                            | `3d3c42e5aac5ba805825da76410c181273ba90b1`                                                                    | v7.0.1            | Renovate                                                           |
+| `actions/setup-node`                          | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`                                                                    | v7.2.0            | Renovate                                                           |
+| `actions/upload-artifact`                     | `cf430e030ddbb5b0abf93d22962f4752f3646cd9`                                                                    | v7.0.2            | Renovate                                                           |
+| `docker/setup-buildx-action`                  | `f87e5991a6d7451dcb8d9637bfbc97413f497069`                                                                    | v4.4.1            | Renovate                                                           |
+| `docker/login-action`                         | `8aa5831fb8d48d8f76594c7ddde61ae58019f550`                                                                    | v4.8.0            | Renovate                                                           |
+| `docker/build-push-action`                    | `c3c9e263c25d99ce0380d002d59b67737d91b0dc`                                                                    | v7.4.0            | Renovate                                                           |
+| `actions/attest-build-provenance`             | `4d101475d8b20a2381f78447822ac1eab6504dd8`                                                                    | v4.2.2            | Renovate                                                           |
+| `node` base image (`Dockerfile`, both stages) | `node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f`                   | 24.23.0-slim      | Renovate (`dockerfile` manager)                                    |
+| BuildKit (`images.yml`, both Buildx steps)    | `mirror.gcr.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` | v0.35.2           | manual — in `driver-opts`, which Renovate does not read            |
+| `zizmorcore/zizmor-action`                    | `1b4550e929643b8b26a62303c6bd64814271a4f1`                                                                    | v0.9.2            | Renovate                                                           |
+| `Azure/static-web-apps-deploy`                | `4d27395796ac319302594769cfe812bd207490b1`                                                                    | v1                | manual — Renovate disabled for it, see "The `@v1` ambiguity" below |
+| `open-regels/linked-data-explorer`            | `32f190b1234b0b193d4c3e6c74507c63a76a2d47`                                                                    | acc               | manual — Renovate disabled for it, see "The stack journeys" below  |
+| zizmor (the audit tool itself)                | `version: '1.29.0'` input, not `latest`                                                                       | 1.29.0            | Renovate, as Docker image `ghcr.io/zizmorcore/zizmor` — see below  |
+| semgrep (the scanner itself)                  | `semgrep==1.176.1` in `semgrep.yml`                                                                           | 1.176.1           | manual — Renovate does not parse a version out of a `run:` block   |
+| npm dependencies (test/lint)                  | `package-lock.json`, `sha512` integrity per package                                                           | lockfileVersion 3 | Renovate                                                           |
 
 The image workflow never moves a `<version>` tag. If a publish on `main` fails after
 `<version>` was pushed (for example at the attestation step), a re-run will not move or
@@ -134,13 +135,21 @@ change.
 
 `main promotion gate` (ruleset `24227117`, enforcement `active`, scoped to
 `refs/heads/main`) has gated `main` since 30 September 2026. It requires a pull
-request, merge commits only, with zero approvals; requires `audit` and `scan`;
-and blocks deletion and non-fast-forward pushes. It has no bypass actors either.
-It does not require `Build and deploy ACC` or the production deploy: those are
-path-filtered on a promotion, and a required check that never reports wedges the
-pull request — the reasoning of #131, which turned out to hold for the deploy
-job but not for `audit` and `scan`, whose workflows run on every pull request
-with no path filter. Classic branch protection is gone on both branches (the protection API
+request, merge commits only, with zero approvals; requires `audit`, `scan`
+and, since 17 December 2026, `Build and deploy PROD`; and blocks deletion and
+non-fast-forward pushes. It has no bypass actors either: a check that blocks a
+promotion wrongly comes off the ruleset, there is no override for one merge.
+
+`Build and deploy PROD` runs lint, the test suite, the production build and
+both sets of journeys on the promotion pull request, so a promotion that fails
+them can no longer merge; before, a failure only stopped the deploy after the
+merge. Its workflow had a `paths-ignore` filter on `pull_request`, which kept it
+off this ruleset (the reasoning of #131: a required check that never reports
+wedges the pull request). It now has the same `changes` job as the ACC workflow
+(above): a documentation-only promotion skips the build, which counts as passed.
+The same note applies: renaming the job means updating the ruleset in the same
+change. `Build and deploy ACC` is not required here; it runs only on pull
+requests into `acc`. Classic branch protection is gone on both branches (the protection API
 answers 404 for each), so the two rulesets are the whole gate.
 
 `scan` was added on 11 September 2026, once the finding backlog was clean —
@@ -452,8 +461,10 @@ apt packages, no. **Accepted risk**, reviewed when this document is next revised
 Since #305 both deploy jobs also run the journeys that validate, deploy and
 evaluate a DMN, after the stack-free ones and before `Deploy`. They run
 against an LDE stack the job starts itself with linked-data-explorer's
-composite action `.github/actions/lde-stack`: its backend, built from the
-pinned commit, Keycloak with LDE's CI realm, and Operaton. The browser drives
+composite action `.github/actions/lde-stack`: its backend, the released
+`ghcr.io/open-regels/lde-backend` image the pinned commit names by version and
+digest (since linked-data-explorer#461; nothing is built in this job), Keycloak
+with LDE's CI realm, and Operaton. The browser drives
 the dev server on :3000, whose `.env.development` names those ports; the
 `dist/` about to ship calls the ACC or PROD backend it was built for, so it
 cannot be the app under test here.
@@ -466,9 +477,10 @@ cannot be the app under test here.
   Renovate is disabled for it (it would look for a tag `acc`); it is bumped
   by hand, by moving the SHA and this row together. When LDE tags its
   releases, the pin moves to a release tag and the exception goes.
-- **The images it starts** (Operaton, Keycloak) are pinned by digest in LDE's
-  action and listed in LDE's `SECURITY-PIPELINE.md`; this repository takes
-  them as they are at the pinned commit.
+- **The images it starts** (the backend, Operaton, Keycloak) are pinned by
+  digest in LDE's action and listed in LDE's `SECURITY-PIPELINE.md`; this
+  repository takes them as they are at the pinned commit. The backend is
+  LDE's stable release: moving the pin moves it.
 - **No secrets.** The sign-in uses the CI realm's throwaway `lde-e2e` user,
   whose values come from the action's outputs; they open nothing outside the
   job's own containers.
@@ -482,12 +494,12 @@ cannot be the app under test here.
 
 On `acc` this rides on the required `Build and deploy ACC` check, so no
 ruleset change was needed. **Accepted risk:** the action is code from another
-repository of ours, and the backend it builds runs it, in a job that holds
+repository of ours, and the backend image it starts runs LDE's code, in a job that holds
 the `pull-requests: write` token and, in `Deploy`, the Static Web Apps
 deploy token, which the deploy action hands to a container on the same
 runner. It is pinned by commit and reviewed in LDE's own pull requests, and
-the step `Stop the LDE stack` ends the backend and removes the containers
-before `Deploy`, whatever happened above; if anything survives, that step
+the step `Stop the LDE stack` removes its containers (the backend
+included, as `lde-backend`) before `Deploy`, whatever happened above; if anything survives, that step
 fails and `Deploy` does not run.
 
 ### `iou-architectuur` — known gap, deliberately deferred
