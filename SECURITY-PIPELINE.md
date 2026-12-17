@@ -135,13 +135,21 @@ change.
 
 `main promotion gate` (ruleset `24227117`, enforcement `active`, scoped to
 `refs/heads/main`) has gated `main` since 30 September 2026. It requires a pull
-request, merge commits only, with zero approvals; requires `audit` and `scan`;
-and blocks deletion and non-fast-forward pushes. It has no bypass actors either.
-It does not require `Build and deploy ACC` or the production deploy: those are
-path-filtered on a promotion, and a required check that never reports wedges the
-pull request — the reasoning of #131, which turned out to hold for the deploy
-job but not for `audit` and `scan`, whose workflows run on every pull request
-with no path filter. Classic branch protection is gone on both branches (the protection API
+request, merge commits only, with zero approvals; requires `audit`, `scan`
+and, since 17 December 2026, `Build and deploy PROD`; and blocks deletion and
+non-fast-forward pushes. It has no bypass actors either: a check that blocks a
+promotion wrongly comes off the ruleset, there is no override for one merge.
+
+`Build and deploy PROD` runs lint, the test suite, the production build and
+both sets of journeys on the promotion pull request, so a promotion that fails
+them can no longer merge; before, a failure only stopped the deploy after the
+merge. Its workflow had a `paths-ignore` filter on `pull_request`, which kept it
+off this ruleset (the reasoning of #131: a required check that never reports
+wedges the pull request). It now has the same `changes` job as the ACC workflow
+(above): a documentation-only promotion skips the build, which counts as passed.
+The same note applies: renaming the job means updating the ruleset in the same
+change. `Build and deploy ACC` is not required here; it runs only on pull
+requests into `acc`. Classic branch protection is gone on both branches (the protection API
 answers 404 for each), so the two rulesets are the whole gate.
 
 `scan` was added on 11 September 2026, once the finding backlog was clean —
