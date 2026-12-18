@@ -3,7 +3,8 @@
 # CPSV-AP 3.2.0 and the editor's own proposal shapes, and checks each run gives the number
 # of results expected. Exits non-zero if one does not.
 #
-# Requires pyshacl (pip install pyshacl). Run from anywhere: ./examples/v2/validate.sh
+# Requires pyshacl (pip install pyshacl), and rdflib for the python3 on PATH (pyshacl brings it).
+# Run from anywhere: ./examples/v2/validate.sh
 #
 # The results expected besides 0, both in the CPRMV run:
 #   - cprmv:hasPartShape: the catalog lists a cpsv:PublicService, and in 0.4.4 the range of
@@ -58,5 +59,29 @@ check 0 "CPSV-AP 3.2.0" shapes/cpsv-ap-3.2.0-SHACL.ttl -- \
 # The editor's own conventions and the proposed terms.
 check 0 "CPSV editor proposals" cprmvp.shacl.ttl -- \
   service-description.ttl cprmvp.ttl
+
+# The prototype's output (src/v2/serialize.test.js keeps it in service-description.generated.ttl)
+# must be the same graph as the hand-written example: same triples, blank nodes aside.
+echo "Generated example: expecting the same graph as service-description.ttl"
+if python3 - service-description.ttl service-description.generated.ttl <<'PY'
+import sys
+from rdflib import Graph
+from rdflib.compare import graph_diff, to_isomorphic
+
+a, b = (to_isomorphic(Graph().parse(f, format="turtle")) for f in sys.argv[1:3])
+if a == b:
+    sys.exit(0)
+_, only_a, only_b = graph_diff(a, b)
+for label, g in (("only in the hand-written example", only_a), ("only in the generated file", only_b)):
+    for triple in sorted(g):
+        print(f"  {label}: {' '.join(t.n3() for t in triple)}")
+sys.exit(1)
+PY
+then
+  echo "  ok"
+else
+  echo "  FAILED: the graphs differ"
+  failed=1
+fi
 
 exit $failed

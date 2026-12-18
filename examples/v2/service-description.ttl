@@ -99,7 +99,7 @@
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web>
     a cv:Channel ;
     dct:identifier "web" ;
-    # dct:type: a code from the Europass channel table <http://data.europa.eu/snb/com-channel> (to look up)
+    dct:type chan:b37115f83e ;                     # "Web", Europass channel table
     dct:description "Aanvragen via het subsidieloket van de provincie."@nl ;
     cv:ownedBy <https://identifier.overheid.nl/tooi/id/provincie/pv24> .
     # plus the application URL (property to settle: D5)
@@ -124,5 +124,6 @@
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon>
     a cv:Channel ;
     dct:identifier "telefoon" ;
+    dct:type chan:c05134f579 ;                     # "Phone"
     dct:description "Provinciaal informatiepunt, telefonisch."@nl ;
     cv:openingHours [ a time:TemporalEntity ; dct:description "ma–vr 09:00–17:00"@nl ] .

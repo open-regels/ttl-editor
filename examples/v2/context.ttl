@@ -28,7 +28,9 @@ lang:ENG a dct:LinguisticSystem , skos:Concept .
 
 <http://publications.europa.eu/resource/authority/country/NLD> a dct:Location .   # EU country table
 
-chan:c_8106f76d a skos:Concept .                                # Europass channel table: Other
+chan:b37115f83e a skos:Concept .                                # Europass channel table: Web
+chan:c05134f579 a skos:Concept .                                # Phone
+chan:c_8106f76d a skos:Concept .                                # Other
 
 <https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> a eli:LegalResource .   # CVDR
 

@@ -527,7 +527,7 @@ must be checked against ROO.
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web>
     a cv:Channel ;
     dct:identifier "web" ;
-    # dct:type: a code from the Europass channel table <http://data.europa.eu/snb/com-channel> (to look up)
+    dct:type chan:b37115f83e ;                     # "Web", Europass channel table
     dct:description "Aanvragen via het subsidieloket van de provincie."@nl ;
     cv:ownedBy <https://identifier.overheid.nl/tooi/id/provincie/pv24> .
     # plus the application URL (property to settle: D5)
@@ -552,6 +552,7 @@ must be checked against ROO.
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon>
     a cv:Channel ;
     dct:identifier "telefoon" ;
+    dct:type chan:c05134f579 ;                     # "Phone"
     dct:description "Provinciaal informatiepunt, telefonisch."@nl ;
     cv:openingHours [ a time:TemporalEntity ; dct:description "ma–vr 09:00–17:00"@nl ] .
 ```
@@ -700,6 +701,19 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - It produces exactly the 6.2 file.
 - This is what convinces: the colleague can click through it and diff its output against
   today's.
+- **Done** (branch `feat/cpsv-v2-prototype`): the prototype opens at `/?v2`, next to the
+  current editor, with no configuration and no sign-in. It lives in `src/v2/` and is loaded
+  only there.
+  - Its output for the example is kept in `examples/v2/service-description.generated.ttl`.
+    A unit test pins the generator to that file, and `validate.sh` checks the file is the
+    same graph as the hand-written example.
+  - The code lists are real: the TOOI TOP list, and the Europass channel types from the EU
+    Publications Office. Organisations, rulesets, rules, parameters and concepts are
+    fixtures.
+  - The channel types filled two gaps in the example: Web is `chan:b37115f83e`, Phone is
+    `chan:c05134f579`.
+  - Not in the prototype: creating a ruleset with an instrument, the local variant of a
+    reused ruleset, SHACL in the browser, and publishing.
 
 **Phase 2: a real RDF core**
 
