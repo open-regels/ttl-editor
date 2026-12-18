@@ -296,9 +296,9 @@ publishing:
 | Finding                                                                                                                         | How it surfaced                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | Published outputs were silently empty whenever a model's evaluation returned no rows                                            | Republishing Amsterdam                                                                                  |
-| The linked-data generator overwrote a legal rule's real identifier with its own web address, in 12 places in one published file | Inspecting the SZW artefact ([#116](https://github.com/sgort/ttl-editor/issues/116), fixed)             |
+| The linked-data generator overwrote a legal rule's real identifier with its own web address, in 12 places in one published file | Inspecting the SZW artefact ([#116](https://github.com/open-regels/ttl-editor/issues/116), fixed)       |
 | The test runner treated a "false" answer as "no answer"                                                                         | Mutation-testing the Den Haag runner — latent in the SZW runner, which had no boolean case to expose it |
-| The editor reads no part of DMN's legal-source layer, so 23 provenance links never reach the published file                     | Inspecting the Den Haag artefact ([#121](https://github.com/sgort/ttl-editor/issues/121), open)         |
+| The editor reads no part of DMN's legal-source layer, so 23 provenance links never reach the published file                     | Inspecting the Den Haag artefact ([#121](https://github.com/open-regels/ttl-editor/issues/121), open)   |
 | An intermediate decision's output was absent from the published vocabulary                                                      | Inspecting the Den Haag artefact after a second publish                                                 |
 
 ---
@@ -424,11 +424,11 @@ Everything above is a question for a **government body about its own
 regulation**. Two other kinds of open item exist and should not be folded into
 that count, because the addressee differs and so does what "resolved" means:
 
-| Lane               | Addressee                        | Open now                                                                                                             |
-| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **The regulation** | the government body that owns it | the four above, plus one flagged assumption                                                                          |
-| **The standard**   | the CPRMV specification owner    | 2 — identifier stability across re-exports, and `ruleType` / `rulesetType`                                           |
-| **The tooling**    | us                               | 1 — [#121](https://github.com/sgort/ttl-editor/issues/121), the legal-source layer never reaching the published file |
+| Lane               | Addressee                        | Open now                                                                                                                   |
+| ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **The regulation** | the government body that owns it | the four above, plus one flagged assumption                                                                                |
+| **The standard**   | the CPRMV specification owner    | 2 — identifier stability across re-exports, and `ruleType` / `rulesetType`                                                 |
+| **The tooling**    | us                               | 1 — [#121](https://github.com/open-regels/ttl-editor/issues/121), the legal-source layer never reaching the published file |
 
 Amsterdam also has a data-quality observation rather than a question: 2 of its
 99 legal links do not resolve against the annotations file they point into.

@@ -16,7 +16,7 @@ pipeline may float.** No `latest`, no empty versions — a hash, digest or verif
 checksum wherever one exists.
 
 `github.com/ictu` enforces this at the organisation level. These repos are not in
-that organisation: they live under `github.com/sgort`, with GitLab
+that organisation: they live under `github.com/open-regels`, with GitLab
 (`git.open-regels.nl`) as a code mirror. They inherit none of that enforcement, so
 it is built **inside the repository**, where it travels with the code regardless of
 which remote hosts it.

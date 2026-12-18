@@ -104,7 +104,7 @@ const DMNTab = ({ dmnData, setDmnData, setConcepts }) => {
   // The same shape as PublishDialog's effects: local state derived from a prop,
   // synchronised by hand. Unlike a dialog this tab cannot simply remount, so it
   // likely wants a different remedy. See
-  // https://github.com/sgort/ttl-editor/issues/87.
+  // https://github.com/open-regels/ttl-editor/issues/87.
   useEffect(() => {
     if (dmnData.isImported) return; // preserved-mode renders its own UI
     if (!dmnData.content || uploadedFile) return;

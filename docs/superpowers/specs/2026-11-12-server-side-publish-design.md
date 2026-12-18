@@ -1,6 +1,6 @@
 # Publishing through the backend, as the signed-in author (#234)
 
-Issue: sgort/ttl-editor#234. Builds on linked-data-explorer#163 (sign-in with realm `ronl`, role `lde-author`).
+Issue: open-regels/ttl-editor#234. Builds on linked-data-explorer#163 (sign-in with realm `ronl`, role `lde-author`).
 
 ## Why
 
