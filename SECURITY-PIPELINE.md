@@ -13,7 +13,7 @@ Two settings outside this repo's files must be in place for the
 mechanisms above to actually run:
 
 - The Renovate (Mend-hosted) GitHub App must be installed on the
-  `sgort` account. Without it, `renovate.json` is inert configuration
+  `open-regels` organisation. Without it, `renovate.json` is inert configuration
   that nothing executes.
 - **Dependabot alerts** must be enabled in the repository settings.
   `vulnerabilityAlerts` in `renovate.json` — the no-cooldown fast route

@@ -112,7 +112,7 @@ jobs:
         # The push runs on acc and main are what establish the dashboard
         # baseline, and they must be the ones that do it. Semgrep derives the
         # project identity from its environment: inside Actions it reads
-        # GITHUB_REPOSITORY and registers sgort/ttl-editor, while a local run
+        # GITHUB_REPOSITORY and registers open-regels/ttl-editor, while a local run
         # registers local_scan/ttl-editor. Seeding the baseline from a
         # workstation would create two projects with split history, and the
         # one holding the baseline would be the one CI never writes to again.

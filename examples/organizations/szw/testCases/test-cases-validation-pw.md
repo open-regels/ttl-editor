@@ -384,7 +384,7 @@ true type, but lossy. `ttlGenerator` could skip the stub entirely for an
 already-typed `cprmv.open-regels.nl` rule URI, or derive the id from the last
 segment of the `ruleIdPath`. Not changed here: it is a fix to the generator,
 not to this model. Tracked as
-[ttl-editor#116](https://github.com/sgort/ttl-editor/issues/116).
+[ttl-editor#116](https://github.com/open-regels/ttl-editor/issues/116).
 
 ---
 
