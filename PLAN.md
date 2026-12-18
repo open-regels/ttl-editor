@@ -1,8 +1,8 @@
 # PLAN: from "TTL editor" to a CPSV editor that follows CPRMV
 
-Status: **draft for discussion**, 17 December 2026. Not committed, and no branch yet.
-Implementation waits until the current quality-assurance work on this repository is
-finished. This plan then moves onto a feature branch.
+Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
+review of the phase 1 prototype (section 5, P1–P5). Phase 0 is on `feat/cpsv-v2-example`,
+phase 1 on `feat/cpsv-v2-prototype`.
 
 Inputs:
 
@@ -38,6 +38,9 @@ The new editor:
 - **edits** only the CPSV-AP facts about the service;
 - **attaches** published rulesets by reference, sorted by USM process and echelon;
 - **shows** what those rulesets contain, read-only;
+- **builds a service model package**: the service description together with the
+  organisation's description (read-only, from the official register, plus a logo), the
+  rulesets the service owns, and references to the rulesets of other services;
 - **publishes** the service description (a `cpsv:PublicService`) as an entry in the
   organisation's service catalog. The catalog is a `cprmv:ServiceCatalog` ruleset, and
   every publish makes a new, immutable version of it. The service register is the
@@ -155,7 +158,9 @@ They are rewritten as part of phase 8, not patched before then.
      6.1), so the file still validates against the 0.4.4 core SHACL.
 2. **Reference, don't copy.** A published ruleset is cited by its CPRMV id. Its title,
    method, validity and contents are read from the CPRMV API and shown, never stored as
-   editable fields.
+   editable fields. The one copy the editor makes is the organisation's description in the
+   package (4.1, 6.3): read-only, taken from the official register, so that consumers such
+   as the PRA need not look it up every time.
 3. **Published means fixed.**
    - A published catalog version cannot be changed or retracted, only invalidated.
    - The metadata of an unpublished ruleset that the editor helps to create can be edited
@@ -171,6 +176,14 @@ They are rewritten as part of phase 8, not patched before then.
      legal source.
    - If a dependency is the output of another service (`cprmv:isOutputOf`), that service
      becomes a `dct:requires` of this one, **derived, not typed in**.
+   - **Reuse always means a local variant.** A ruleset produced by another service is never
+     followed directly. Attaching it creates a ruleset of this service that
+     `cprmv:isBasedOn` the original, **even when it is not altered**. The competent
+     authority that reuses is responsible for the reuse and for the service that uses it,
+     so the variant is produced by this service's contract management process and
+     followed by its other processes. Under CPRMV's definition of `isBasedOn`, a variant
+     with the same method implicitly contains all the original's rules, so an unaltered
+     variant copies no rules.
 6. **Organisation, theme and channel type come from governed lists.** These are TOOI/ROO
    for organisations, the TOOI TOP list for themes, and the Europass channel types.
 7. **No sign-in to draft.**
@@ -189,6 +202,13 @@ They are rewritten as part of phase 8, not patched before then.
    No new `cprmv:Service` class is needed. CPSV-AP already has `cpsv:PublicService`, and
    CPRMV already has `cprmv:ServiceCatalog` and the method kind `cprmv:ServiceRegister`.
 
+9. **The editor makes a package, not a file.** What a user builds, previews, downloads and
+   publishes is the service model package of 6.3. The service description is one file in
+   it.
+10. **The CPSV editor is not a CPOV editor.** Organisation information comes from official
+    sources (in the Netherlands, ROO) and stays read-only. The logo is the exception,
+    because ROO does not provide one and channels need it (4.1).
+
 ---
 
 ## 4. The new editor: four tabs and a publish step
@@ -203,9 +223,29 @@ They are rewritten as part of phase 8, not patched before then.
 
 - **Organisation:** a search field backed by the CPRMV API's ROO method. A choice stores
   the **TOOI IRI** (for example `https://identifier.overheid.nl/tooi/id/provincie/pv24`).
-  - The organisation's name, type, homepage and logo are shown read-only.
+  - The organisation's description is taken from ROO and shown **read-only**: name, type,
+    homepage, and whatever else ROO provides. The package gets it as a CPOV
+    `cv:PublicOrganisation` (`organisation.ttl`, 6.3). Fields ROO provides beyond CPOV are
+    kept when they could be relevant to a consumer.
   - The **government level is derived** from the TOOI organisation type (gemeente,
     provincie, waterschap, ministerie, other public body). It is never asked for.
+  - The **geographic jurisdiction** (`cv:spatial`, which the current editor lets users
+    type) is derived from the organisation: the country from the register, and the
+    organisation's territory where the register gives it.
+  - **Other countries:** ROO serves Dutch organisations only. CPRMV 0.4.4 already has the
+    method kind `cprmv:OrganisationRegister`, so a register for another jurisdiction is
+    one more method of that kind. The editor asks which register only once there is more
+    than one.
+  - **Logo:** ROO has none, yet channels (the PRA among them) need one. The user enters a
+    link to the organisation's logo; the editor downloads it into the package and records
+    where and when it was taken from. The editor may suggest a logo found on the
+    organisation's homepage, which the user must approve. Finding it needs a server-side
+    fetch (section 7). The organisation publishes its own logo about its own services, so
+    using it this way is in line with how it is already published on the web.
+  - **Which organisations a user may choose:** the current editor has no per-organisation
+    authorisation (only the Keycloak role `lde-author`). Until it has (D12), any
+    organisation can be chosen. Once it has, a user who works for one competent authority
+    gets only that one, or at least a prominent warning when choosing another.
   - The Organization tab disappears.
 - **Identifier, title, short description:** one value per language (`rdf:langString`).
   These are the only free-text fields that matter.
@@ -251,14 +291,16 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
 - **Language** is a property of each ruleset. A multilingual service attaches, for
   example, a Dutch and an English explanation. The service's `dct:language` is derived
   from them.
-- **Reuse of another organisation's ruleset:**
-  - When you attach it to your **execution** process, the editor offers to create a
-    **local variant**: an operable-echelon ruleset that `cprmv:isBasedOn` the original,
-    even if its content is identical.
+- **Reuse of a ruleset produced by another service** (principle 5):
+  - Attaching it, to any process, always creates a **local variant**: a ruleset of this
+    service that `cprmv:isBasedOn` the original, even if its content is identical. There
+    is no option to follow the original directly.
+  - The variant is produced by this service's contract management process: the reusing
+    competent authority is responsible for it. The other processes follow the variant.
   - The variant is published by its own instrument, or by the editor as part of the
     service (next point).
   - The dependency on the original is explicit, and so is the dependency on the service
-    that produced it.
+    that produced it (`dct:requires`).
 - **A ruleset that does not exist yet** (contract management):
   1. Pick the instrument to create it with, from the catalogue.
   2. The editor opens or links to that tool.
@@ -291,7 +333,10 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
 
 This view reads from the attached rulesets through the CPRMV API. It shows:
 
-- **rules per ruleset,** with the legal source text next to it;
+- **rules per ruleset,** with the legal source text next to it. Where a rule
+  `cprmv:isBasedOn` a rule in another ruleset (the decision model's `recht-op-subsidie` on
+  the regulation's `artikel-2`), that link is shown per rule. Many published rulesets do
+  not state these links yet; such rules are marked "no source given" rather than guessed;
 - **parameters** (inputs, outputs, fixed values) across all rulesets, grouped by process.
   Rules connect through shared parameters, and a process model names its decision models
   directly;
@@ -314,7 +359,11 @@ edit field here.
   - principle 4 (one version per date);
   - principle 3 (only published rulesets in execution, before release);
   - PRA channel readiness.
-- **Publish:**
+- **Publish:** the editor is a component of the IOU, so Publish hands the package to the
+  rest of it. The first step is what the current editor already does: send the service
+  description and the logo to the Linked Data Explorer (TriplyDB, through the LDE
+  backend). Where the whole package is published in the end, a GitHub or another web
+  repository, is not decided yet (D13). Whatever the target:
   1. Creates a new, immutable **version of the organisation's service catalog**, with
      `cprmv:validFrom` and `cprmv:publishedOn`. It holds the new description of this
      service and the unchanged descriptions of the organisation's other services.
@@ -327,38 +376,56 @@ edit field here.
   - one service description inside it, as a rule path:
     `/rules/{catalog id},{service id}` (D11);
   - every attached ruleset on its own;
-  - a **service model package** (zip): the service description plus all attached rulesets
-    in their serialisations. See section 7 for what CPRMV needs for this.
+  - a **service model package** (zip), as in 6.3. See section 7 for what CPRMV needs for
+    this.
 - **Changelog** moves behind **About**, together with the version and build info.
+
+### 4.6 The package panel
+
+Next to the tabs, the editor shows the **whole package**, not only the service
+description: a file tree (6.3) with a preview of the selected file. Every file follows
+the draft as it is edited. **Download** gives the package as a zip, built in the browser
+(`fflate`). An option chooses how much of the other services' rulesets to include
+(6.3).
 
 ---
 
 ## 5. Feedback, point by point
 
-| #     | Feedback                                                                                                       | Plan                                                                                                                                                       |
-| ----- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1    | The Service tab decides how the service appears in registries worldwide                                        | 4.1 and 4.5: governed lists, Check, an immutable publish                                                                                                   |
-| S2    | Thematic area from the TOOI TOP list, not OWMS; a TOOI IRI for the service                                     | 4.1; the service IRI is D1                                                                                                                                 |
-| S3    | The organisation sets the government level                                                                     | 4.1 (derived from the TOOI type)                                                                                                                           |
-| S4    | The five USM processes, with their rules, output and channels                                                  | the process sub-services (6.2), 4.2, 4.3                                                                                                                   |
-| S5    | `dct:requires` follows from delegation and imports; local variants                                             | principle 5, 4.2 (local variant)                                                                                                                           |
-| S6    | Cost is not usable                                                                                             | removed (4.1)                                                                                                                                              |
-| S7    | Output: a product, often a template-decision ruleset                                                           | `cv:Output` per process, with `dct:conformsTo` the template ruleset (6.2)                                                                                  |
-| S8    | Keep keywords; the PRA should use them                                                                         | 4.1, plus a PRA follow-up                                                                                                                                  |
-| S9    | Language belongs to the ruleset, not the service                                                               | 4.2, derived `dct:language`                                                                                                                                |
-| O1–O3 | Organisation from ROO/TOOI, read-only, a dropdown on Service                                                   | 4.1; the tab is removed                                                                                                                                    |
-| R1    | One Rulesets tab, by echelon and USM process                                                                   | 4.2                                                                                                                                                        |
-| R2    | No editing of published metadata; draft rulesets; only published ones before execution                         | principle 3, 4.2                                                                                                                                           |
-| R3    | No single rules                                                                                                | 4.2 "not here"                                                                                                                                             |
-| R4    | A read-only insight tab; binding rulesets                                                                      | 4.4                                                                                                                                                        |
-| R5    | Publish = a new version that cannot be retracted; fetchable from CPRMV                                         | 4.5, 7                                                                                                                                                     |
-| R6    | Explanatory content in every echelon; Q&A model                                                                | explanation and Q&A are ruleset kinds (4.2, 6.1)                                                                                                           |
-| R7    | Channels from CPSV-AP; the PRA as a special channel                                                            | 4.3                                                                                                                                                        |
-| R8    | A service description ruleset plus a service model package (zip); stored in git; the LDE as index              | the description is a `cpsv:PublicService` entry in a versioned `cprmv:ServiceCatalog`; the register holds the versions (principle 8, 6.2, 6.3, 7, D4, D11) |
-| R9    | A derived ruleset brings its sources; one version per reference date                                           | principles 4 and 5                                                                                                                                         |
-| V1    | Vendors come from the CPRMV instruments catalogue; no Vendor tab                                               | 4.2; the tab is removed                                                                                                                                    |
-| C1    | Changelog less prominent                                                                                       | 4.5 (About)                                                                                                                                                |
-| —     | "A description is mostly an id, a name, a short description and references to rulesets (and the organisation)" | the shape of section 6.2                                                                                                                                   |
+| #     | Feedback                                                                                                       | Plan                                                                                                                                                                                                   |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1    | The Service tab decides how the service appears in registries worldwide                                        | 4.1 and 4.5: governed lists, Check, an immutable publish                                                                                                                                               |
+| S2    | Thematic area from the TOOI TOP list, not OWMS; a TOOI IRI for the service                                     | 4.1; the service IRI is D1                                                                                                                                                                             |
+| S3    | The organisation sets the government level                                                                     | 4.1 (derived from the TOOI type)                                                                                                                                                                       |
+| S4    | The five USM processes, with their rules, output and channels                                                  | the process sub-services (6.2), 4.2, 4.3                                                                                                                                                               |
+| S5    | `dct:requires` follows from delegation and imports; local variants                                             | principle 5, 4.2 (local variant)                                                                                                                                                                       |
+| S6    | Cost is not usable                                                                                             | removed (4.1)                                                                                                                                                                                          |
+| S7    | Output: a product, often a template-decision ruleset                                                           | `cv:Output` per process, with `dct:conformsTo` the template ruleset (6.2)                                                                                                                              |
+| S8    | Keep keywords; the PRA should use them                                                                         | 4.1, plus a PRA follow-up                                                                                                                                                                              |
+| S9    | Language belongs to the ruleset, not the service                                                               | 4.2, derived `dct:language`                                                                                                                                                                            |
+| O1–O3 | Organisation from ROO/TOOI, read-only, a dropdown on Service                                                   | 4.1; the tab is removed                                                                                                                                                                                |
+| R1    | One Rulesets tab, by echelon and USM process                                                                   | 4.2                                                                                                                                                                                                    |
+| R2    | No editing of published metadata; draft rulesets; only published ones before execution                         | principle 3, 4.2                                                                                                                                                                                       |
+| R3    | No single rules                                                                                                | 4.2 "not here"                                                                                                                                                                                         |
+| R4    | A read-only insight tab; binding rulesets                                                                      | 4.4                                                                                                                                                                                                    |
+| R5    | Publish = a new version that cannot be retracted; fetchable from CPRMV                                         | 4.5, 7                                                                                                                                                                                                 |
+| R6    | Explanatory content in every echelon; Q&A model                                                                | explanation and Q&A are ruleset kinds (4.2, 6.1)                                                                                                                                                       |
+| R7    | Channels from CPSV-AP; the PRA as a special channel                                                            | 4.3                                                                                                                                                                                                    |
+| R8    | A service description ruleset plus a service model package (zip); stored in git; the LDE as index              | the description is a `cpsv:PublicService` entry in a versioned `cprmv:ServiceCatalog`; the register holds the versions (principle 8, 6.2, 6.3, 7, D4, D11); where packages are published is open (D13) |
+| R9    | A derived ruleset brings its sources; one version per reference date                                           | principles 4 and 5                                                                                                                                                                                     |
+| V1    | Vendors come from the CPRMV instruments catalogue; no Vendor tab                                               | 4.2; the tab is removed                                                                                                                                                                                |
+| C1    | Changelog less prominent                                                                                       | 4.5 (About)                                                                                                                                                                                            |
+| —     | "A description is mostly an id, a name, a short description and references to rulesets (and the organisation)" | the shape of section 6.2                                                                                                                                                                               |
+
+Review of the phase 1 prototype, 18 December 2026:
+
+| #   | Feedback                                                                                                                                                                        | Plan                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| P1  | The package holds a CPOV description of the organisation from ROO (read-only), plus a logo the user sets; jurisdiction follows the organisation; authorisation per organisation | principle 10, 4.1, 6.3; authorisation is D12 |
+| P2  | Rulesets of other services are referenced, and included only on request; reuse means a local variant, for which the reusing authority is responsible                            | principle 5, 4.2, 6.3                        |
+| P3  | Show every file of the package, not only the service description                                                                                                                | principle 9, 4.6                             |
+| P4  | Publish hands the package to the IOU: the LDE first; the package's final home is not decided                                                                                    | 4.5, D13                                     |
+| P5  | Show `isBasedOn` between rules, such as `recht-op-subsidie` on `artikel-2`                                                                                                      | 4.4                                          |
 
 ---
 
@@ -561,7 +628,8 @@ What is **not** in the file, on purpose:
 
 - **No ruleset metadata** (title, method, validity, `isBasedOn`). It lives in the
   rulesets' own publications, and the CPRMV API returns it.
-- **No organisation details.** ROO/TOOI holds them.
+- **No organisation details.** The service description only names the organisation; its
+  description and logo are a separate file of the package (6.3).
 - **No single rules, parameters, concepts, DMN deployment ids or test status.** They
   belong to the rulesets and their instruments.
 - **No `cv:sector`.** The government level follows from the TOOI organisation type.
@@ -574,24 +642,50 @@ Roughly 120 lines, of which a user types perhaps 15 values. Today's
 ### 6.3 The service model package
 
 The **service model package** (`service-model.zip`) is one service taken out of one
-catalog version, together with everything it follows. The CPRMV API serves it for the
-rule path `{catalog id},{service id}` with a package format (D4, D11). It holds:
+catalog version, together with its organisation and the rulesets it owns. The editor
+builds it (4.6), and the CPRMV API serves it for the rule path `{catalog id},{service id}`
+with a package format (D4, D11). It holds:
 
 ```
 service-model/
   service-description.ttl                         # the cpsv:PublicService entry above, its processes and channels
   catalog.ttl                                     # the catalog version's own metadata (id, validFrom, method)
-  rulesets/
+  organisation.ttl                                # CPOV cv:PublicOrganisation from ROO, read-only, plus foaf:logo
+  logo.png                                        # (or .svg) downloaded from the link the user gave
+  rulesets/                                       # the rulesets this service produces, local variants included
     CVDR_…_2026-03-01_1.xml          (+ .ttl)     # natural echelon, legal source
     DMN1.3_…_2026-03-01_1.dmn        (+ .ttl)     # logic/operable, the decision model
     EXPL_thuisbatterij-nl_….json     (+ .ttl)     # explanation (PRA format), nl
     EXPL_thuisbatterij-en_….json     (+ .ttl)
-    <every transitive isBasedOn dependency>
-  manifest.ttl                                    # id → file, method, validFrom, checksum
+  external/                                       # only on request: rulesets of other services
+  manifest.ttl                                    # id → file, method, validFrom, checksum; other services' rulesets by IRI
 ```
 
 Each ruleset comes in its original serialisation (`/raw/{id}`) plus its CPRMV RDF
 (`/rules/{id}?format=turtle`).
+
+**The organisation and its logo.** `organisation.ttl` belongs to the catalog version, not
+to the service: a catalog is one organisation's. A change in ROO, or a new logo, is
+therefore a reason for a new catalog version, while the service description stays the
+same. The logo is referenced with `foaf:logo`; its source link and download time are
+recorded with `prov:wasDerivedFrom` and `prov:generatedAtTime`.
+
+**Rulesets of other services are referenced, not bundled.** A ruleset of another service
+reaches this one only through a local variant (principle 5). The package holds the variant
+and lists the original in `manifest.ttl` by IRI. Bundling the originals would make a
+consumer such as the PRA, which downloads many packages, receive the same ruleset many
+times, while each one is already in its own service's package. Some of those services are
+government-to-government and less visible, but they are still where the ruleset lives.
+
+Including them is an option, for consumers that want one self-contained file:
+
+- **none** (the default): only this service's own rulesets;
+- **direct**: also the originals its local variants are based on;
+- **all**: also everything those are based on, transitively.
+
+The transitive walk keeps the set of rulesets it has visited, so a circular `isBasedOn`
+between services ends the walk instead of looping. Included rulesets go under `external/`
+and are marked as such in the manifest.
 
 ---
 
@@ -625,7 +719,15 @@ The editor depends on these. Each becomes an issue in its repository, written in
 5. **CORS headers.** The editor runs in the browser. The PRA already needs a stopgap for
    this.
 6. **An organisation search** over the ROO method: by name, returning TOOI IRI, name and
-   type. Today there is only the whole catalogue (heavy) or a lookup by code or URI.
+   type. Today there is only the whole catalogue (heavy) or a lookup by code or URI. For
+   the package, the lookup also returns the organisation as a CPOV
+   `cv:PublicOrganisation`, with whatever more ROO provides.
+   - **A logo suggestion**: given an organisation's homepage, propose its logo (the icons
+     and logo images the page declares). A browser cannot fetch other sites, so this runs
+     on a server: here or in the LDE backend.
+   - **`isBasedOn` between rules** returned with each rule, where the ruleset states it.
+     The instruments that publish rulesets (the DMN conversion first) are asked to emit
+     it.
 7. **A rules registry search**: by text, method kind, echelon, organisation and
    `isOutputOf` service. Plus reverse `isBasedOn` queries, which are already on the 0.4.4
    roadmap.
@@ -660,19 +762,21 @@ rulesets.
 
 These are for the user, the colleague, and in D1 the TOOI owners.
 
-| #   | Decision                                              | Options                                                                                                                                                                                                                                                                                | Leaning                                                                                                                                                                                                                                                                                                             |
-| --- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | **The service IRI**                                   | (a) our own `regels.overheid.nl/services/{id}`; (b) a TOOI `…/tooi/id/upl/…` IRI minted in this editor; (c) an existing catalogue IRI (UPL / Samenwerkende Catalogi)                                                                                                                   | (b), as CPRMV's test data already does. **Discuss with Andre van Brussel and Marco Aarts**, who decide whether the editor may mint TOOI IRIs, under which pattern, and how they are registered.                                                                                                                     |
-| D2  | **How to model the USM processes**                    | (a) sub-services with `dct:type` (as in 6.2); (b) one service with a qualified "ruleset usage" node per process; (c) only a process concept on each ruleset reference                                                                                                                  | (a): plain CPSV-AP for channels, outputs and competent authority per process, and CPRMV's `isOutputOf` fits contract management directly. Costs three extra nodes.                                                                                                                                                  |
-| D3  | **Service → ruleset link**                            | `cprmvp:follows`, or `cpsv:follows` once CPRMV relates RuleSet to Rule                                                                                                                                                                                                                 | ask CPRMV                                                                                                                                                                                                                                                                                                           |
-| D4  | **The service register: where catalog versions live** | (a) TriplyDB as now; (b) a git repository (the register), indexed by the LDE and read by a CPRMV method                                                                                                                                                                                | (b), in line with the rules registry. Proposed layout: one folder per catalog, with one `.ttl` per service plus `catalog.ttl`. Each publish is a commit that adds a new catalog version as a tag or a dated file. Two people publishing different services of the same organisation then merge as ordinary commits. |
-| D11 | **Catalog identity**                                  | the catalog's id format (`SC_{organisation code}_{date}_{index}`?); which service the catalog `isOutputOf` (SHACL requires one): the organisation's own "manage the service catalog" service, or the register's; addressing one service with a rule path (`{catalog id},{service id}`) | settle with CPRMV, together with the stable ruleset IRI (section 7, item 2)                                                                                                                                                                                                                                         |
-| D5  | **Channel details** (URL, address, accessType)        | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | check CPSV-AP 3.2.0 and the PRA's `contactPoints`                                                                                                                                                                                                                                                                   |
-| D6  | **Invalidation**                                      | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | ask CPRMV                                                                                                                                                                                                                                                                                                           |
-| D7  | **Who may publish, and how**                          | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                         |
-| D8  | **Number of USM processes in the UI**                 | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                     |
-| D9  | **Rollout**                                           | replace in place; or a v2 next to v1 at a separate path until it can do everything users need                                                                                                                                                                                          | v2 next to v1: the current editor keeps working while v2 grows                                                                                                                                                                                                                                                      |
-| D10 | **DMN deploy and test** (today in the DMN tab)        | drop it; or move it to the LDE or a separate tool                                                                                                                                                                                                                                      | move it (the LDE already has DMN tooling); not part of the CPSV editor                                                                                                                                                                                                                                              |
+| #   | Decision                                                 | Options                                                                                                                                                                                                                                                                                | Leaning                                                                                                                                                                                                                                                                                                             |
+| --- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **The service IRI**                                      | (a) our own `regels.overheid.nl/services/{id}`; (b) a TOOI `…/tooi/id/upl/…` IRI minted in this editor; (c) an existing catalogue IRI (UPL / Samenwerkende Catalogi)                                                                                                                   | (b), as CPRMV's test data already does. **Discuss with Andre van Brussel and Marco Aarts**, who decide whether the editor may mint TOOI IRIs, under which pattern, and how they are registered.                                                                                                                     |
+| D2  | **How to model the USM processes**                       | (a) sub-services with `dct:type` (as in 6.2); (b) one service with a qualified "ruleset usage" node per process; (c) only a process concept on each ruleset reference                                                                                                                  | (a): plain CPSV-AP for channels, outputs and competent authority per process, and CPRMV's `isOutputOf` fits contract management directly. Costs three extra nodes.                                                                                                                                                  |
+| D3  | **Service → ruleset link**                               | `cprmvp:follows`, or `cpsv:follows` once CPRMV relates RuleSet to Rule                                                                                                                                                                                                                 | ask CPRMV                                                                                                                                                                                                                                                                                                           |
+| D4  | **The service register: where catalog versions live**    | (a) TriplyDB as now; (b) a git repository (the register), indexed by the LDE and read by a CPRMV method                                                                                                                                                                                | (b), in line with the rules registry. Proposed layout: one folder per catalog, with one `.ttl` per service plus `catalog.ttl`. Each publish is a commit that adds a new catalog version as a tag or a dated file. Two people publishing different services of the same organisation then merge as ordinary commits. |
+| D11 | **Catalog identity**                                     | the catalog's id format (`SC_{organisation code}_{date}_{index}`?); which service the catalog `isOutputOf` (SHACL requires one): the organisation's own "manage the service catalog" service, or the register's; addressing one service with a rule path (`{catalog id},{service id}`) | settle with CPRMV, together with the stable ruleset IRI (section 7, item 2)                                                                                                                                                                                                                                         |
+| D5  | **Channel details** (URL, address, accessType)           | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | check CPSV-AP 3.2.0 and the PRA's `contactPoints`                                                                                                                                                                                                                                                                   |
+| D6  | **Invalidation**                                         | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | ask CPRMV                                                                                                                                                                                                                                                                                                           |
+| D7  | **Who may publish, and how**                             | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                         |
+| D8  | **Number of USM processes in the UI**                    | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                     |
+| D9  | **Rollout**                                              | replace in place; or a v2 next to v1 at a separate path until it can do everything users need                                                                                                                                                                                          | v2 next to v1: the current editor keeps working while v2 grows                                                                                                                                                                                                                                                      |
+| D10 | **DMN deploy and test** (today in the DMN tab)           | drop it; or move it to the LDE or a separate tool                                                                                                                                                                                                                                      | move it (the LDE already has DMN tooling); not part of the CPSV editor                                                                                                                                                                                                                                              |
+| D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                      |
+| D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | not decided. Phase 7 starts with the LDE, which the current editor already publishes to (description and logo); the package's home follows from D4                                                                                                                                                                  |
 
 ---
 
@@ -683,7 +787,7 @@ feature branch is created. Nothing starts before the current QA work has landed.
 
 **Phase 0: decide and propose (no code)**
 
-- Settle D1–D11. D1 is settled in the meeting with the TOOI owners.
+- Settle D1–D13. D1 is settled in the meeting with the TOOI owners.
 - Open the CPRMV issues of section 7, and the LDE and PRA follow-ups.
 - **Done** (branch `feat/cpsv-v2-example`): section 6.2 is `examples/v2/service-description.ttl`,
   with the proposals in `cprmvp.ttl` and their shapes in `cprmvp.shacl.ttl`.
@@ -714,6 +818,14 @@ feature branch is created. Nothing starts before the current QA work has landed.
     `chan:c05134f579`.
   - Not in the prototype: creating a ruleset with an instrument, the local variant of a
     reused ruleset, SHACL in the browser, and publishing.
+- **Next, from the review of the prototype** (P1–P5):
+  - the package panel (4.6) with every file of 6.3, fixture content for the rulesets, and
+    a zip download built with `fflate`, including the option for other services'
+    rulesets;
+  - the organisation's CPOV description and a logo link on Service;
+  - reuse as an always-created local variant, produced by contract management;
+  - `isBasedOn` between rules in Insight, with the fixtures linking `recht-op-subsidie`
+    and `subsidiebedrag` to `artikel-2` and `artikel-4`.
 
 **Phase 2: a real RDF core**
 
@@ -734,7 +846,9 @@ feature branch is created. Nothing starts before the current QA work has landed.
   endpoint (section 7, items 5 and 6). Until they exist, a small proxy in the existing
   backend.
 - The TOOI TOP list loaded from the resolver, and cached.
-- Government level derived; keywords as chips.
+- Government level and jurisdiction derived; keywords as chips.
+- The organisation's CPOV description from ROO; the logo by link, downloaded, with the
+  suggestion from the homepage once the server side exists.
 
 **Phase 4: Rulesets tab, live**
 
@@ -742,12 +856,13 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - Fetch its metadata, method and echelon from `/rules` and `/methods`.
 - Build the dependency tree from `isBasedOn`.
 - Show the echelon × process matrix.
-- Local variant for reused rulesets.
+- A local variant for every reused ruleset.
 - Check for one version per reference date.
 
 **Phase 5: Insight tab**
 
 - Rules, parameters and concepts from the attached rulesets.
+- `isBasedOn` between rules, where the rulesets state it.
 - Show bindings and conflicts.
 
 **Phase 6: Channels tab**
@@ -760,6 +875,8 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - An immutable new catalog version in the register (D4). It holds this service's new
   description and the organisation's other services unchanged, and is published
   together with any draft rulesets.
+- Publish to the LDE first, as the current editor does (service description and logo);
+  then the package to wherever D13 decides.
 - The CPRMV method that serves them, and the package (in the CPRMV repository).
 - Invalidation (D6).
 
