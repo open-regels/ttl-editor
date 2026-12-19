@@ -109,6 +109,7 @@ const allSetters = () => ({
   setVendorService: vi.fn(),
   setDmnData: vi.fn(),
   setIknowMappingConfig: vi.fn(),
+  setRuleVersions: vi.fn(),
 });
 
 beforeEach(() => {
@@ -233,7 +234,7 @@ describe('parseTTL', () => {
   });
 });
 
-describe('parseTTL and the version list', () => {
+describe('the version list', () => {
   const version = { number: '2026.2', notes: 'Nieuw.', example: true };
   const earlier = { number: '2026.1', notes: 'Oud.', example: false };
 
@@ -242,6 +243,20 @@ describe('parseTTL and the version list', () => {
     parseTTLEnhanced.mockReturnValue({ ruleVersions: list });
 
     expect(parseTTL('').ruleVersions).toEqual({ ...list, notes: 'Nieuw.', example: true });
+  });
+
+  test('an import replaces the versions of the previous document', () => {
+    const list = { current: '2026.2', versions: [version, earlier] };
+    parseTTLEnhanced.mockReturnValue({ ruleVersions: list });
+    const setters = allSetters();
+
+    applyImportedData(parseTTL(''), setters);
+
+    expect(setters.setRuleVersions).toHaveBeenCalledWith({
+      ...list,
+      notes: 'Nieuw.',
+      example: true,
+    });
   });
 
   test('a file without versions gives an empty state', () => {

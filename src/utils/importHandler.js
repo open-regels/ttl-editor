@@ -207,6 +207,7 @@ export const applyImportedData = (importedData, setters) => {
     setVendorService,
     setDmnData,
     setIknowMappingConfig,
+    setRuleVersions,
   } = setters;
 
   // Apply all parsed data to state
@@ -222,6 +223,7 @@ export const applyImportedData = (importedData, setters) => {
   setCost(importedData.cost);
   setOutput(importedData.output);
   setVendorService(importedData.vendorService);
+  setRuleVersions(importedData.ruleVersions);
   // Reset iKnow config on import
   setIknowMappingConfig({ mappings: {} });
 

@@ -86,6 +86,8 @@ export const EMPTY_DMN_DATA = {
   deployed: false,
   deploymentId: null,
   deployedAt: null,
+  // The tenant of an anonymous test deployment, which is deleted after a while
+  deploymentTenant: null,
   apiEndpoint: '',
   lastTestResult: null,
   lastTestTimestamp: null,

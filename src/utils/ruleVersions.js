@@ -27,6 +27,9 @@ const VERSION_NUMBER = /^[0-9A-Za-z][0-9A-Za-z.-]{0,30}$/;
 /** @type {RuleVersionsState} */
 export const EMPTY_RULE_VERSIONS = { current: null, versions: [], notes: '', example: false };
 
+/** Today in the user's own time zone, as YYYY-MM-DD. */
+export const todayIso = () => new Date().toLocaleDateString('sv-SE');
+
 /**
  * The version number of a DMN: camunda:versionTag on its entry decision.
  * @param {string} dmnXml

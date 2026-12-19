@@ -17,7 +17,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 
 import LockedAction from './components/LockedAction';
 import PreviewPanel from './components/PreviewPanel';
@@ -43,6 +43,7 @@ import { sanitizeFilename, validateForm } from './utils';
 import { flattenCprmvRules } from './utils/cprmvImport';
 import { validateDMNData } from './utils/dmnHelpers';
 import { handleTTLImport } from './utils/importHandler';
+import { mergeRuleVersions, ownRuleVersion, todayIso } from './utils/ruleVersions';
 import { buildGraphIRI, publishToTriplyDB, saveTriplyDBConfig } from './utils/triplydbHelper';
 import { generateTTL } from './utils/ttlGenerator';
 
@@ -89,6 +90,8 @@ function App() {
     setOutput,
     dmnData,
     setDmnData,
+    ruleVersions,
+    setRuleVersions,
     vendorService,
     setVendorService,
     iknowMappingConfig,
@@ -161,7 +164,22 @@ function App() {
   );
 
   // Helper to build state object for TTL generator
-  const buildStateForTTL = () => ({
+  // The version that the DMN in the editor is, from its version tag
+  const ownVersion = useMemo(() => ownRuleVersion(dmnData, ruleVersions), [dmnData, ruleVersions]);
+
+  // The list as a publish would leave it, for the preview and the download. Left
+  // out while this version cannot be published, for instance before its deployment.
+  const draftRuleVersionList = () => {
+    if (!ownVersion) return undefined;
+    try {
+      return mergeRuleVersions(ruleVersions, ownVersion, todayIso());
+    } catch {
+      return undefined;
+    }
+  };
+
+  const buildStateForTTL = (ruleVersionList = draftRuleVersionList()) => ({
+    ruleVersionList,
     service, // ← Use destructured variable
     organization, // ← Use destructured variable
     legalResource,
@@ -294,6 +312,7 @@ function App() {
       setDmnData,
       setIknowMappingConfig,
       setVendorService,
+      setRuleVersions,
     };
 
     handleTTLImport(event, setters, setImportStatus);
@@ -1092,6 +1111,9 @@ function App() {
                       dmnData={dmnData}
                       setDmnData={setDmnData}
                       setConcepts={setConcepts}
+                      ownVersion={ownVersion}
+                      ruleVersions={ruleVersions}
+                      setRuleVersions={setRuleVersions}
                     />
                   </Suspense>
                 </div>

@@ -11,6 +11,7 @@ import {
   EMPTY_DMN_DATA,
 } from '../utils';
 import { fetchAllRonlConcepts } from '../utils/ronlHelper';
+import { EMPTY_RULE_VERSIONS } from '../utils/ruleVersions';
 import { fetchPublishTarget, fetchReadTarget, loadTriplyDBConfig } from '../utils/triplydbHelper';
 
 export const useEditorState = () => {
@@ -65,6 +66,9 @@ export const useEditorState = () => {
     validatedAt: '',
     validationNote: '',
   });
+
+  // The published versions of the rules, with the notes on the one being edited
+  const [ruleVersions, setRuleVersions] = useState(EMPTY_RULE_VERSIONS);
 
   // Vendor state - Blueriq as a first
   const [vendorService, setVendorService] = useState({
@@ -193,6 +197,7 @@ export const useEditorState = () => {
     setConcepts([]);
     setCost(DEFAULT_COST);
     setOutput(DEFAULT_OUTPUT);
+    setRuleVersions(EMPTY_RULE_VERSIONS);
     setDmnData({
       ...EMPTY_DMN_DATA,
       // Clear All returns the tab to its first-run default rather than blank.
@@ -258,6 +263,8 @@ export const useEditorState = () => {
     // DMN
     dmnData,
     setDmnData,
+    ruleVersions,
+    setRuleVersions,
     concepts,
     setConcepts,
     // Vendor

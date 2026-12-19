@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { iknowMappings } from '../config/iknow-mappings';
 import { DEFAULT_SERVICE } from '../utils/constants';
 import { fetchAllRonlConcepts } from '../utils/ronlHelper';
+import { EMPTY_RULE_VERSIONS } from '../utils/ruleVersions';
 import { fetchPublishTarget, fetchReadTarget } from '../utils/triplydbHelper';
 import { useEditorState } from './useEditorState';
 
@@ -54,6 +55,7 @@ describe('useEditorState — initial defaults', () => {
       deployed: false,
       validationStatus: 'not-validated',
     });
+    expect(result.current.ruleVersions).toEqual(EMPTY_RULE_VERSIONS);
     expect(result.current.vendorService.selectedVendor).toBe('');
     expect(result.current.iknowMappingConfig).toEqual({ mappings: {} });
   });
@@ -125,6 +127,7 @@ describe('useEditorState — clearAllData', () => {
       result.current.setTemporalRules([{ id: 1, identifier: 'r1' }]);
       result.current.setRonlAnalysis('https://regels.overheid.nl/termen/analysis');
       result.current.setDmnData((prev) => ({ ...prev, isImported: true, fileName: 'x.dmn' }));
+      result.current.setRuleVersions((prev) => ({ ...prev, current: '2026.1', notes: 'x' }));
     });
 
     expect(result.current.service.identifier).toBe('svc');
@@ -136,6 +139,7 @@ describe('useEditorState — clearAllData', () => {
     expect(result.current.ronlAnalysis).toBe('');
     expect(result.current.temporalRules).toEqual([]);
     expect(result.current.dmnData).toMatchObject({ isImported: false, fileName: '' });
+    expect(result.current.ruleVersions).toEqual(EMPTY_RULE_VERSIONS);
   });
 
   test('each reset gets its own requires array, never the shared default (#229)', async () => {
