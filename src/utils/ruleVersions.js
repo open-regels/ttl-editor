@@ -7,7 +7,9 @@
 // The version number is the entry decision's camunda:versionTag. Nobody types it,
 // so the publication and the deployed DMN cannot name different versions.
 
+import { getConfig } from '../config';
 import { extractPrimaryDecisionKey } from './dmnHelpers';
+import { buildDatasetSparqlUrl } from './serviceCatalogHelper';
 import { endsStatement, escapeTTLString } from './ttlHelpers';
 
 const ADMS_STATUS = 'http://purl.org/adms/status/';
@@ -216,4 +218,81 @@ export const splitRuleVersions = (ttl) => {
     }
   }
   return { ttl: rest.join('\n'), list };
+};
+
+const publishedVersionsQuery = (serviceUri) =>
+  `
+PREFIX adms:  <http://www.w3.org/ns/adms#>
+PREFIX cprmv: <https://standaarden.open-regels.nl/standards/cprmv/0.4.1#>
+PREFIX dcat:  <http://www.w3.org/ns/dcat#>
+PREFIX dct:   <http://purl.org/dc/terms/>
+SELECT ?current ?version ?number ?deploymentId ?decisionKey ?issued ?notes ?status ?previous WHERE {
+  <${serviceUri}> dcat:hasVersion ?version .
+  OPTIONAL { <${serviceUri}> dcat:hasCurrentVersion ?current }
+  OPTIONAL { ?version dcat:version ?number }
+  OPTIONAL { ?version cprmv:deploymentId ?deploymentId }
+  OPTIONAL { ?version dct:identifier ?decisionKey }
+  OPTIONAL { ?version dct:issued ?issued }
+  OPTIONAL { ?version adms:versionNotes ?notes }
+  OPTIONAL { ?version adms:status ?status }
+  OPTIONAL { ?version dcat:previousVersion ?previous }
+}
+`.trim();
+
+const numberOf = (versionIri) => versionIri?.split('/versions/')[1] ?? null;
+
+/**
+ * The versions of a service that a dataset holds now, the current one first.
+ * Everything that is not a complete list is an error: a publish replaces the
+ * graph, so a version that is missed here would be lost there.
+ * @param {{baseUrl?: string, account?: string, dataset?: string}} config
+ * @param {string} serviceUri
+ * @returns {Promise<RuleVersionList>} empty for a service without versions
+ * @throws {Error} when the list cannot be read or is incomplete
+ */
+export const fetchRuleVersions = async (config, serviceUri) => {
+  const endpoint = buildDatasetSparqlUrl(config);
+  if (!endpoint) throw new Error('No dataset to read the published versions from');
+
+  const response = await fetch(`${getConfig().backendUrl}/v1/triplydb/query`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint, query: publishedVersionsQuery(serviceUri) }),
+  });
+  if (!response.ok) {
+    throw new Error(`Failed to read the published versions: HTTP ${response.status}`);
+  }
+  const data = await response.json();
+  if (!data.success || !data.results?.bindings) {
+    throw new Error('Failed to read the published versions: invalid response from backend');
+  }
+
+  const rows = data.results.bindings;
+  if (rows.length === 0) return { current: null, versions: [] };
+
+  const current = numberOf(rows[0].current?.value);
+  const versions = rows.map((row) => ({
+    number: row.number?.value,
+    deploymentId: row.deploymentId?.value,
+    decisionKey: row.decisionKey?.value,
+    issued: row.issued?.value,
+    notes: row.notes?.value ?? '',
+    example: row.status?.value === `${ADMS_STATUS}UnderDevelopment`,
+    previous: numberOf(row.previous?.value),
+  }));
+
+  // One row per version: a property with two values gives a version twice.
+  const complete =
+    versions.every((v) => v.number && v.deploymentId && v.decisionKey && v.issued) &&
+    new Set(versions.map((v) => v.number)).size === versions.length &&
+    versions.some((v) => v.number === current);
+  if (!complete) throw new Error('The list of published versions is incomplete');
+
+  return {
+    current,
+    versions: [
+      ...versions.filter((v) => v.number === current),
+      ...versions.filter((v) => v.number !== current),
+    ],
+  };
 };

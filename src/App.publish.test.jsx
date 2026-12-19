@@ -19,6 +19,11 @@ vi.mock('./utils/triplydbHelper', async (importOriginal) => ({
   publishToTriplyDB: vi.fn(),
   saveTriplyDBConfig: vi.fn(),
 }));
+// The versions of the rules have their own file, App.ruleVersions.test.jsx.
+vi.mock('./utils/ruleVersions', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchRuleVersions: vi.fn().mockResolvedValue({ current: null, versions: [] }),
+}));
 vi.mock('./utils', async (importOriginal) => ({
   ...(await importOriginal()),
   validateForm: vi.fn(),

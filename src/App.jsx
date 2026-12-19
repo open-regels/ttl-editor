@@ -41,8 +41,9 @@ import { useDsoImport } from './hooks/useDsoImport';
 import { useEditorState } from './hooks/useEditorState';
 import { sanitizeFilename, validateForm } from './utils';
 import { flattenCprmvRules } from './utils/cprmvImport';
-import { validateDMNData } from './utils/dmnHelpers';
+import { buildServiceUri, validateDMNData } from './utils/dmnHelpers';
 import { handleTTLImport } from './utils/importHandler';
+import { prepareRuleVersions } from './utils/publishRuleVersions';
 import { mergeRuleVersions, ownRuleVersion, todayIso } from './utils/ruleVersions';
 import { buildGraphIRI, publishToTriplyDB, saveTriplyDBConfig } from './utils/triplydbHelper';
 import { generateTTL } from './utils/ttlGenerator';
@@ -536,7 +537,24 @@ function App() {
         return;
       }
 
-      // Step 2: Generate TTL (20-40%)
+      // Step 2: Check the versions that the dataset holds (20-30%)
+      setPublishingState({
+        isPublishing: true,
+        currentStep: 'Checking published versions...',
+        progress: 20,
+        stepStatus: 'loading',
+        error: null,
+      });
+
+      const { list: ruleVersionList, warning: versionsWarning } = await prepareRuleVersions({
+        config: { ...pickerConfig, dataset: config.dataset },
+        serviceUri: buildServiceUri(service.identifier),
+        own: ownVersion,
+        state: ruleVersions,
+        cprmvVersion,
+      });
+
+      // Step 3: Generate TTL (30-40%)
       setPublishingState({
         isPublishing: true,
         currentStep: 'Generating TTL...',
@@ -545,7 +563,7 @@ function App() {
         error: null,
       });
 
-      const ttlContent = generateTTL(buildStateForTTL());
+      const ttlContent = generateTTL(buildStateForTTL(ruleVersionList));
 
       if (!ttlContent || ttlContent.trim().length === 0) {
         setPublishingState({
@@ -574,7 +592,7 @@ function App() {
 
       const filename = sanitizeFilename(service.identifier || service.name || 'service');
 
-      // Step 3: Publish through the LDE backend (40-100%). Since #234 this is
+      // Step 4: Publish through the LDE backend (40-100%). Since #234 this is
       // one call, made as the signed-in author: the backend uploads the TTL and
       // the logos, syncs the service and logs who published. The editor holds
       // no TriplyDB token; it sends only the dataset the user chose.
@@ -651,6 +669,8 @@ function App() {
       const keptConfig = { dataset: config.dataset };
       saveTriplyDBConfig(keptConfig);
       setTriplyDBConfig(keptConfig);
+      // A download now has the same list as the dataset.
+      if (ruleVersionList) setRuleVersions((prev) => ({ ...prev, ...ruleVersionList }));
 
       // The graph is in TriplyDB once the call returns. What can still have
       // gone wrong is reported per part: the service sync, and each logo the
@@ -658,6 +678,7 @@ function App() {
       // re-publishing the graph would not help.
       const failedLogos = (publishResult.logos ?? []).filter((logo) => !logo.ok);
       const warnings = [
+        ...(versionsWarning ? [versionsWarning] : []),
         ...(publishResult.serviceUpdated
           ? []
           : [`Service update failed: ${publishResult.serviceError}`]),

@@ -1,5 +1,6 @@
 import {
   EMPTY_RULE_VERSIONS,
+  fetchRuleVersions,
   mergeRuleVersions,
   ownRuleVersion,
   readVersionTag,
@@ -216,5 +217,90 @@ describe('mergeRuleVersions', () => {
     expect(() =>
       mergeRuleVersions({ current: '2026.1', versions: [first] }, own(overrides), TODAY)
     ).toThrow(message);
+  });
+});
+
+describe('fetchRuleVersions', () => {
+  const SERVICE = 'https://regels.overheid.nl/services/svc';
+  const config = { baseUrl: 'https://api.triply.example', account: 'acme', dataset: 'RONL' };
+  const uri = (number) => ({ value: `${SERVICE}/versions/${number}` });
+  const row = (version, current = '2026.2') => ({
+    current: uri(current),
+    version: uri(version.number),
+    number: { value: version.number },
+    deploymentId: { value: version.deploymentId },
+    decisionKey: { value: version.decisionKey },
+    issued: { value: version.issued },
+    notes: { value: version.notes },
+    status: {
+      value: `http://purl.org/adms/status/${version.example ? 'UnderDevelopment' : 'Completed'}`,
+    },
+    ...(version.previous && { previous: uri(version.previous) }),
+  });
+  const answer = (bindings) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ success: true, results: { bindings } }),
+  });
+
+  afterEach(() => {
+    delete global.fetch;
+  });
+
+  test('reads the published list through the backend, for this service only', async () => {
+    global.fetch = vi.fn().mockResolvedValue(answer([row(second), row(first)]));
+
+    expect(await fetchRuleVersions(config, SERVICE)).toEqual({
+      current: '2026.2',
+      versions: [second, first],
+    });
+
+    const [url, request] = global.fetch.mock.calls[0];
+    const { endpoint, query } = JSON.parse(request.body);
+    expect(url).toMatch(/\/v1\/triplydb\/query$/);
+    expect(endpoint).toBe('https://api.triply.example/datasets/acme/RONL/sparql');
+    expect(query).toContain(`<${SERVICE}> dcat:hasVersion ?version`);
+  });
+
+  test('puts the current version first, whatever order the answer has', async () => {
+    global.fetch = vi.fn().mockResolvedValue(answer([row(first), row(second)]));
+
+    expect((await fetchRuleVersions(config, SERVICE)).versions[0].number).toBe('2026.2');
+  });
+
+  test('a service without versions gives an empty list', async () => {
+    global.fetch = vi.fn().mockResolvedValue(answer([]));
+
+    expect(await fetchRuleVersions(config, SERVICE)).toEqual(EMPTY_LIST);
+  });
+
+  test.each([
+    ['a missing number', { number: undefined }],
+    ['a missing deployment', { deploymentId: undefined }],
+    ['a missing decision', { decisionKey: undefined }],
+    ['a missing current version', { current: undefined }],
+  ])('refuses a list with %s, rather than publish over it', async (_, missing) => {
+    global.fetch = vi.fn().mockResolvedValue(answer([{ ...row(second), ...missing }]));
+
+    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow('incomplete');
+  });
+
+  test('refuses a list in which a version stands twice', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(answer([row(second), { ...row(second), notes: { value: 'Anders.' } }]));
+
+    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow('incomplete');
+  });
+
+  test('throws without a dataset to ask, on an HTTP error and on an unusable answer', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 502 });
+
+    await expect(fetchRuleVersions({ dataset: 'RONL' }, SERVICE)).rejects.toThrow();
+    expect(global.fetch).not.toHaveBeenCalled();
+    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow('HTTP 502');
+
+    global.fetch.mockResolvedValue({ ok: true, json: async () => ({ success: false }) });
+    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow();
   });
 });
