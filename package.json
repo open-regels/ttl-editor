@@ -1,6 +1,6 @@
 {
   "name": "ttl-editor",
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "private": true,
   "dependencies": {
     "keycloak-js": "^23.0.7",
