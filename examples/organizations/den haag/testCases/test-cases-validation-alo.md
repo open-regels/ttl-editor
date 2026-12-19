@@ -423,7 +423,7 @@ They do **not** currently reach the published TTL. Verified against
 zero occurrences, and `grep -rn "knowledgeSource|authorityRequirement" src/`
 matches nothing — the application has no notion of DMN's legal-source layer.
 A missing capability rather than a defect, tracked as
-[ttl-editor#121](https://github.com/sgort/ttl-editor/issues/121) with a
+[ttl-editor#121](https://github.com/open-regels/ttl-editor/issues/121) with a
 suggested `prov:wasDerivedFrom` mapping. Preserving them in the DMN is still
 right: they are what any future support would read, and they are visible to
 anyone opening the model in a modeller.
