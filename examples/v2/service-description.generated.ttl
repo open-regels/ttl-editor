@@ -1,0 +1,107 @@
+@prefix cprmv:        <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#> .
+@prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
+@prefix cprmvp:       <https://standaarden.open-regels.nl/standards/cprmv/proposed#> .
+@prefix cpsv:         <http://purl.org/vocab/cpsv#> .
+@prefix cv:           <http://data.europa.eu/m8g/> .
+@prefix dct:          <http://purl.org/dc/terms/> .
+@prefix dcat:         <http://www.w3.org/ns/dcat#> .
+@prefix time:         <http://www.w3.org/2006/time#> .
+@prefix xsd:          <http://www.w3.org/2001/XMLSchema#> .
+@prefix top:          <https://identifier.overheid.nl/tooi/def/thes/top/> .
+@prefix lang:         <http://publications.europa.eu/resource/authority/language/> .
+@prefix chan:         <http://data.europa.eu/snb/com-channel/> .
+
+# --- The service catalog version a publish creates (written by the publish step).
+
+<https://cprmv.open-regels.nl/rules/SC_pv24_2026-03-01_1>
+    a cprmv:ServiceCatalog ;
+    cprmv:id "SC_pv24_2026-03-01_1" ;
+    cprmv:hasMethod cprmvmethods:cpsv-editor ;
+    cprmv:isOutputOf <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/dienstencatalogus/> ;
+    cprmv:validFrom "2026-03-01"^^xsd:date ;
+    cprmv:publishedOn "2026-02-16"^^xsd:date ;
+    cprmv:hasPart ( <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/> ) .
+
+# --- The service description: plain CPSV-AP.
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/>
+    a cpsv:PublicService ;
+    dct:identifier "flevoland-thuisbatterij" ;
+    dct:title "Subsidie thuisbatterij"@nl ,
+              "Home battery subsidy"@en ;
+    dct:description "Subsidie voor de aanschaf van een thuisbatterij bij zonnepanelen."@nl ,
+                    "Subsidy towards a home battery for households with solar panels."@en ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cv:thematicArea top:c_124eaf3a ,
+                    top:c_d363776f ;
+    dcat:keyword "thuisbatterij"@nl ,
+                 "zonnepanelen"@nl ,
+                 "energieopslag"@nl ,
+                 "home battery"@en ;
+    dct:hasPart <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/contractbeheer> ,
+                <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering> ,
+                <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning> ;
+    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> ;
+    dct:language lang:NLD ,
+                 lang:ENG .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/contractbeheer>
+    a cpsv:PublicService ;
+    dct:type cprmvp:ContractManagementProcess ;
+    dct:identifier "flevoland-thuisbatterij-contractbeheer" ;
+    dct:title "Subsidie thuisbatterij: contractbeheer"@nl ;
+    dct:description "Vaststellen en onderhouden van de regels van de subsidie: de regeling, het beslismodel en de uitleg."@nl ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cpsv:produces <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> ,
+                  <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
+                  <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
+    cprmvp:follows <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering>
+    a cpsv:PublicService ;
+    dct:type cprmvp:ExecutionProcess ;
+    dct:identifier "flevoland-thuisbatterij-uitvoering" ;
+    dct:title "Subsidie thuisbatterij: uitvoering"@nl ;
+    dct:description "Behandelen van aanvragen en afgeven van de subsidiebeschikking."@nl ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cpsv:produces <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/output/beschikking> ;
+    cprmvp:follows <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> ,
+                   <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
+                   <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
+    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web> ,
+                  <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/pra> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/output/beschikking>
+    a cv:Output ;
+    dct:identifier "beschikking" ;
+    dct:title "Subsidiebeschikking thuisbatterij"@nl ;
+    dct:conformsTo <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web>
+    a cv:Channel ;
+    dct:identifier "web" ;
+    dct:type chan:b37115f83e ;
+    dct:description "Aanvragen via het subsidieloket van de provincie."@nl ;
+    cv:ownedBy <https://identifier.overheid.nl/tooi/id/provincie/pv24> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/pra>
+    a cv:Channel ;
+    dct:identifier "pra" ;
+    dct:type chan:c_8106f76d ;
+    dct:description "Persoonlijke Regelingen Assistent: check en uitleg op het eigen apparaat."@nl .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning>
+    a cpsv:PublicService ;
+    dct:type cprmvp:SupportProcess ;
+    dct:identifier "flevoland-thuisbatterij-ondersteuning" ;
+    dct:title "Subsidie thuisbatterij: ondersteuning"@nl ;
+    dct:description "Vragen, incidenten, wijzigingen en risico's rond de subsidie."@nl ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon>
+    a cv:Channel ;
+    dct:identifier "telefoon" ;
+    dct:type chan:c05134f579 ;
+    dct:description "Provinciaal informatiepunt, telefonisch."@nl ;
+    cv:openingHours [ a time:TemporalEntity ; dct:description "ma–vr 09:00–17:00"@nl ] .

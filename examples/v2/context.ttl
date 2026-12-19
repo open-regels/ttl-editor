@@ -1,0 +1,44 @@
+@prefix cv:    <http://data.europa.eu/m8g/> .
+@prefix dct:   <http://purl.org/dc/terms/> .
+@prefix eli:   <http://data.europa.eu/eli/ontology#> .
+@prefix org:   <http://www.w3.org/ns/org#> .
+@prefix skos:  <http://www.w3.org/2004/02/skos/core#> .
+@prefix top:   <https://identifier.overheid.nl/tooi/def/thes/top/> .
+@prefix lang:  <http://publications.europa.eu/resource/authority/language/> .
+@prefix chan:  <http://data.europa.eu/snb/com-channel/> .
+
+# What the example points at but does not describe: the types its publishers give these
+# resources (TOOI, the EU authority tables, CVDR, the CPRMV API). Validation only.
+#
+# CPSV-AP 3.2.0 checks the class of every value it references (sh:class), and a service
+# description deliberately leaves organisations, code lists and rulesets to their own
+# sources. The editor would get these types from the same sources when it looks them up.
+# This file is never part of a published service description.
+
+<https://identifier.overheid.nl/tooi/id/provincie/pv24>            # TOOI, via ROO
+    a cv:PublicOrganisation , org:Organization ;
+    skos:prefLabel "Provincie Flevoland"@nl ;
+    dct:spatial <http://publications.europa.eu/resource/authority/country/NLD> .   # in place of the province's own area
+
+top:c_124eaf3a a skos:Concept .                                 # TOOI TOP list: wonen
+top:c_d363776f a skos:Concept .                                 # TOOI TOP list: economie
+
+lang:NLD a dct:LinguisticSystem , skos:Concept .                # EU language table
+lang:ENG a dct:LinguisticSystem , skos:Concept .
+
+<http://publications.europa.eu/resource/authority/country/NLD> a dct:Location .   # EU country table
+
+chan:b37115f83e a skos:Concept .                                # Europass channel table: Web
+chan:c05134f579 a skos:Concept .                                # Phone
+chan:c_8106f76d a skos:Concept .                                # Other
+
+<https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> a eli:LegalResource .   # CVDR
+
+# The rulesets the contract management process produces. A cprmv:RuleSet is a cv:Output
+# (CPRMV 0.4.4); the CPRMV API returns the rest of their metadata.
+<https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1>
+    a cv:Output ; dct:identifier "DMN1.3_PLACEHOLDER_2026-03-01_1" ; dct:title "Beslismodel subsidie thuisbatterij"@nl .
+<https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1>
+    a cv:Output ; dct:identifier "EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1" ; dct:title "Uitleg subsidie thuisbatterij"@nl .
+<https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1>
+    a cv:Output ; dct:identifier "EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1" ; dct:title "Explanation home battery subsidy"@en .

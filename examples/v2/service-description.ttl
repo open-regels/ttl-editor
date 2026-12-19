@@ -1,0 +1,129 @@
+# Example service description for the CPSV editor (v2): Subsidie thuisbatterij, Provincie Flevoland.
+# See PLAN.md, section 6.2, and README.md in this folder for how it is validated.
+# The ruleset ids are placeholders, and the TOOI organisation code pv24 is still to be checked.
+
+@prefix cprmv:        <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#> .
+@prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
+@prefix cprmvp:       <https://standaarden.open-regels.nl/standards/cprmv/proposed#> .  # PROPOSED terms
+@prefix cpsv:         <http://purl.org/vocab/cpsv#> .
+@prefix cv:           <http://data.europa.eu/m8g/> .
+@prefix dct:          <http://purl.org/dc/terms/> .
+@prefix dcat:         <http://www.w3.org/ns/dcat#> .
+@prefix time:         <http://www.w3.org/2006/time#> .
+@prefix xsd:          <http://www.w3.org/2001/XMLSchema#> .
+@prefix top:          <https://identifier.overheid.nl/tooi/def/thes/top/> .
+@prefix lang:         <http://publications.europa.eu/resource/authority/language/> .
+@prefix chan:         <http://data.europa.eu/snb/com-channel/> .
+
+# --- The service catalog of Provincie Flevoland: a CPRMV ruleset, one version of it.
+#     Written by the publish step, not by hand. Immutable once published.
+#     CPRMV 0.4.4 core SHACL for a RuleSet: id, validFrom, isOutputOf, hasMethod.
+
+<https://cprmv.open-regels.nl/rules/SC_pv24_2026-03-01_1>
+    a cprmv:ServiceCatalog ;                       # a RuleSet whose method is of kind cprmv:ServiceRegister
+    cprmv:id "SC_pv24_2026-03-01_1" ;              # id format follows CPRMV: {source}{id}_{date}_{index}
+    cprmv:hasMethod cprmvmethods:cpsv-editor ;     # PROPOSED method (6.1)
+    cprmv:isOutputOf <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/dienstencatalogus/> ;  # D11
+    cprmv:validFrom "2026-03-01"^^xsd:date ;
+    cprmv:publishedOn "2026-02-16"^^xsd:date ;
+    cprmv:hasPart (                                # PROPOSED: a cpsv:PublicService as a part (6.1)
+        <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/>
+        # … the organisation's other services, unchanged from the previous version
+    ) .
+
+# --- The service description: one entry of the catalog, plain CPSV-AP.
+#     This is what the editor edits, downloads and imports (plus a few derived lines, marked).
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/>   # IRI pattern: open decision D1
+    a cpsv:PublicService ;
+    dct:identifier "flevoland-thuisbatterij" ;
+    dct:title "Subsidie thuisbatterij"@nl , "Home battery subsidy"@en ;
+    dct:description "Subsidie voor de aanschaf van een thuisbatterij bij zonnepanelen."@nl ,
+                    "Subsidy towards a home battery for households with solar panels."@en ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;  # TOOI, picked via ROO
+    cv:thematicArea top:c_124eaf3a ,               # wonen    (TOOI TOP list, as the PRA uses)
+                    top:c_d363776f ;               # economie
+    dcat:keyword "thuisbatterij"@nl , "zonnepanelen"@nl , "energieopslag"@nl ,
+                 "home battery"@en ;
+    # the USM processes, as sub-services (D2). No dct:isPartOf back: in CPSV-AP 3.2.0 a
+    # service is part of a dcat:Dataset only.
+    dct:hasPart <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/contractbeheer> ,
+                <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering> ,
+                <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning> ;
+    # derived on publish from the attached rulesets, never typed in:
+    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> ;
+    dct:language lang:NLD , lang:ENG .
+    # no dct:requires here: no attached ruleset is the output of another service.
+    # (AOW example: attaching the SVB's AOW-age model would add
+    #  dct:requires <…SVB AOW service…> automatically.)
+
+# --- USM process 1: contract management. Produces the rulesets this service owns.
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/contractbeheer>
+    a cpsv:PublicService ;
+    dct:type cprmvp:ContractManagementProcess ;    # PROPOSED concept
+    dct:identifier "flevoland-thuisbatterij-contractbeheer" ;
+    dct:title "Subsidie thuisbatterij: contractbeheer"@nl ;
+    dct:description "Vaststellen en onderhouden van de regels van de subsidie: de regeling, het beslismodel en de uitleg."@nl ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cpsv:produces                                  # each of these says cprmv:isOutputOf this process
+        <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> ,          # decision model (logic → operable)
+        <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
+        <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
+    cprmvp:follows                                 # the regulation it executes as contract management
+        <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1> .            # natural echelon
+
+# --- USM process 2: execution. Follows published rulesets; delivers through channels.
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering>
+    a cpsv:PublicService ;
+    dct:type cprmvp:ExecutionProcess ;
+    dct:identifier "flevoland-thuisbatterij-uitvoering" ;
+    dct:title "Subsidie thuisbatterij: uitvoering"@nl ;
+    dct:description "Behandelen van aanvragen en afgeven van de subsidiebeschikking."@nl ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cprmvp:follows
+        <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> ,
+        <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
+        <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
+    cpsv:produces <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/output/beschikking> ;
+    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web> ,
+                  <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/pra> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/output/beschikking>
+    a cv:Output ;
+    dct:identifier "beschikking" ;
+    dct:title "Subsidiebeschikking thuisbatterij"@nl ;
+    dct:conformsTo <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> .  # the template decision
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web>
+    a cv:Channel ;
+    dct:identifier "web" ;
+    dct:type chan:b37115f83e ;                     # "Web", Europass channel table
+    dct:description "Aanvragen via het subsidieloket van de provincie."@nl ;
+    cv:ownedBy <https://identifier.overheid.nl/tooi/id/provincie/pv24> .
+    # plus the application URL (property to settle: D5)
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/pra>
+    a cv:Channel ;
+    dct:identifier "pra" ;
+    dct:type chan:c_8106f76d ;                     # "Other", as the CPRMV API's own API channel uses
+    dct:description "Persoonlijke Regelingen Assistent: check en uitleg op het eigen apparaat."@nl .
+
+# --- USM process 3: support (incident, change and risk management, bundled)
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning>
+    a cpsv:PublicService ;
+    dct:type cprmvp:SupportProcess ;
+    dct:identifier "flevoland-thuisbatterij-ondersteuning" ;
+    dct:title "Subsidie thuisbatterij: ondersteuning"@nl ;
+    dct:description "Vragen, incidenten, wijzigingen en risico's rond de subsidie."@nl ;
+    cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
+    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon>
+    a cv:Channel ;
+    dct:identifier "telefoon" ;
+    dct:type chan:c05134f579 ;                     # "Phone"
+    dct:description "Provinciaal informatiepunt, telefonisch."@nl ;
+    cv:openingHours [ a time:TemporalEntity ; dct:description "ma–vr 09:00–17:00"@nl ] .

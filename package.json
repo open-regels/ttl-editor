@@ -32,6 +32,8 @@
     "test:p5:watch": "vitest PreviewPanel PublishDialog ServiceTab CostSection OutputSection OrganizationTab LegalTab RulesTab ParametersTab ConceptsTab CPRMVTab ChangelogTab IKnowMappingTab VendorTab LockedAction SignInMenu accessible-names no-eager-tabs",
     "test:p6": "vitest run DMNTab",
     "test:p6:watch": "vitest DMNTab",
+    "test:p7": "vitest run src/v2/",
+    "test:p7:watch": "vitest src/v2/",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
