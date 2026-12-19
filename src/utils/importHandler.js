@@ -2,6 +2,7 @@
 
 import { getConfig } from '../config';
 import parseTTLEnhanced from '../parseTTL.enhanced';
+import { EMPTY_RULE_VERSIONS } from './ruleVersions';
 
 /**
  * Parse and normalize TTL content for the editor
@@ -11,6 +12,8 @@ import parseTTLEnhanced from '../parseTTL.enhanced';
  */
 export const parseTTL = (ttlContent) => {
   const parsed = parseTTLEnhanced(ttlContent);
+  const ruleVersions = parsed.ruleVersions ?? EMPTY_RULE_VERSIONS;
+  const currentVersion = ruleVersions.versions.find((v) => v.number === ruleVersions.current);
 
   return {
     service: {
@@ -80,6 +83,13 @@ export const parseTTL = (ttlContent) => {
         certifiedAt: parsed.vendorService?.certification?.certifiedAt || '',
         certificationNote: parsed.vendorService?.certification?.certificationNote || '',
       },
+    },
+
+    ruleVersions: {
+      current: ruleVersions.current,
+      versions: ruleVersions.versions,
+      notes: currentVersion?.notes ?? '',
+      example: currentVersion?.example ?? false,
     },
 
     // Pass through DMN preservation fields (Option 3)

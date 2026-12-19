@@ -233,6 +233,29 @@ describe('parseTTL', () => {
   });
 });
 
+describe('parseTTL and the version list', () => {
+  const version = { number: '2026.2', notes: 'Nieuw.', example: true };
+  const earlier = { number: '2026.1', notes: 'Oud.', example: false };
+
+  test('takes the notes and the example mark from the current version', () => {
+    const list = { current: '2026.2', versions: [version, earlier] };
+    parseTTLEnhanced.mockReturnValue({ ruleVersions: list });
+
+    expect(parseTTL('').ruleVersions).toEqual({ ...list, notes: 'Nieuw.', example: true });
+  });
+
+  test('a file without versions gives an empty state', () => {
+    parseTTLEnhanced.mockReturnValue({});
+
+    expect(parseTTL('').ruleVersions).toEqual({
+      current: null,
+      versions: [],
+      notes: '',
+      example: false,
+    });
+  });
+});
+
 describe('validateTTLFile', () => {
   test('rejects a missing file', () => {
     expect(validateTTLFile(null)).toEqual({ valid: false, error: 'No file selected' });

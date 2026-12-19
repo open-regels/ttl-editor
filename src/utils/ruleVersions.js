@@ -8,6 +8,9 @@
 // so the publication and the deployed DMN cannot name different versions.
 
 import { extractPrimaryDecisionKey } from './dmnHelpers';
+import { endsStatement, escapeTTLString } from './ttlHelpers';
+
+const ADMS_STATUS = 'http://purl.org/adms/status/';
 
 // Part of an IRI and of a Turtle literal, hence the narrow set.
 const VERSION_NUMBER = /^[0-9A-Za-z][0-9A-Za-z.-]{0,30}$/;
@@ -117,4 +120,97 @@ export const mergeRuleVersions = (list, own, today) => {
     current: number,
     versions: [version, ...list.versions.filter((other) => other.number !== number)],
   };
+};
+
+const versionUri = (serviceUri, number) => `${serviceUri}/versions/${number}`;
+
+/**
+ * The lines about the versions in the service's own statement. One object per
+ * line, because the editor's parser reads a file line by line.
+ * @param {string} serviceUri
+ * @param {RuleVersionList} list
+ * @returns {string}
+ */
+export const versionPredicates = (serviceUri, { current, versions }) =>
+  [
+    `    dcat:hasCurrentVersion <${versionUri(serviceUri, current)}> ;\n`,
+    ...versions.map(({ number }) => `    dcat:hasVersion <${versionUri(serviceUri, number)}> ;\n`),
+  ].join('');
+
+/**
+ * One statement per version. Typed dcat:Resource and not cprmv:DecisionModel:
+ * the Linked Data Explorer lists every decision model as a decision of its own.
+ * @param {string} serviceUri
+ * @param {RuleVersionList} list
+ * @returns {string}
+ */
+export const versionBlocks = (serviceUri, { versions }) =>
+  versions
+    .map((version) => {
+      const properties = [
+        `dcat:version "${version.number}"`,
+        version.previous && `dcat:previousVersion <${versionUri(serviceUri, version.previous)}>`,
+        `dct:issued "${version.issued}"^^xsd:date`,
+        version.notes && `adms:versionNotes "${escapeTTLString(version.notes)}"@nl`,
+        `adms:status <${ADMS_STATUS}${version.example ? 'UnderDevelopment' : 'Completed'}>`,
+        `dct:identifier "${escapeTTLString(version.decisionKey)}"`,
+        `cprmv:deploymentId "${escapeTTLString(version.deploymentId)}"`,
+      ].filter(Boolean);
+      const subject = versionUri(serviceUri, version.number);
+      return `<${subject}> a dcat:Resource ;\n    ${properties.join(' ;\n    ')} .\n\n`;
+    })
+    .join('');
+
+const VERSION_SUBJECT = /^<[^>]+\/versions\/([^>/]+)>\s+a\s+dcat:Resource\b/;
+const CURRENT_VERSION = /^dcat:hasCurrentVersion\s+<[^>]+\/versions\/([^>/]+)>/;
+
+const ESCAPES = { n: '\n', r: '\r', t: '\t' };
+// In one pass, so that an escaped backslash before an "n" stays a backslash.
+const unescapeLiteral = (text) => text.replace(/\\(.)/g, (_, char) => ESCAPES[char] ?? char);
+
+const readVersionBlock = (number, lines) => {
+  const literal = (predicate) => {
+    const line = lines.find((l) => l.startsWith(`${predicate} "`));
+    return unescapeLiteral(line?.match(/"((?:[^"\\]|\\.)*)"/)?.[1] ?? '');
+  };
+  const line = (predicate) => lines.find((l) => l.startsWith(`${predicate} <`)) ?? '';
+  return {
+    number,
+    deploymentId: literal('cprmv:deploymentId'),
+    decisionKey: literal('dct:identifier'),
+    issued: literal('dct:issued'),
+    notes: literal('adms:versionNotes'),
+    example: line('adms:status').includes(`${ADMS_STATUS}UnderDevelopment>`),
+    previous: line('dcat:previousVersion').match(/\/versions\/([^>/]+)>/)?.[1] ?? null,
+  };
+};
+
+/**
+ * Take the version statements out of a file this editor wrote. The parser gets
+ * the rest, so they can never end up in the DMN it preserves.
+ * @param {string} ttl
+ * @returns {{ttl: string, list: RuleVersionList}}
+ */
+export const splitRuleVersions = (ttl) => {
+  const rest = [];
+  const list = { current: null, versions: [] };
+  let block = null;
+
+  for (const raw of ttl.split('\n')) {
+    const line = raw.trim();
+    const number = block ? null : line.match(VERSION_SUBJECT)?.[1];
+    if (number) block = { number, lines: [] };
+
+    if (block) {
+      block.lines.push(line);
+      if (endsStatement(line)) {
+        list.versions.push(readVersionBlock(block.number, block.lines));
+        block = null;
+      }
+    } else {
+      list.current = line.match(CURRENT_VERSION)?.[1] ?? list.current;
+      rest.push(raw);
+    }
+  }
+  return { ttl: rest.join('\n'), list };
 };

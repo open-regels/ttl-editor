@@ -14,6 +14,7 @@ import {
   sanitizeRuleIdPath,
   TTL_NAMESPACES,
 } from './index';
+import { versionBlocks, versionPredicates } from './ruleVersions';
 
 // Base namespace for the editor's own NL-SBB concept URIs.
 const CONCEPT_NS = 'https://regels.overheid.nl/concepts/';
@@ -85,6 +86,12 @@ export class TTLGenerator {
       ? state.cprmvVersion
       : DEFAULT_CPRMV_VERSION;
 
+    // Only with 0.4.1: an application reads cprmv:deploymentId in that namespace.
+    this.ruleVersionList =
+      this.cprmvVersion === DEFAULT_CPRMV_VERSION && state.ruleVersionList?.versions.length > 0
+        ? state.ruleVersionList
+        : null;
+
     // Compute service URI once
     const sanitizedIdentifier =
       sanitizeServiceIdentifier(this.service.identifier) || 'unknown-service';
@@ -106,6 +113,12 @@ export class TTLGenerator {
     if (this.service.identifier) {
       ttl += this.generateSectionHeader('Public Service');
       ttl += this.generateServiceSection();
+    }
+
+    // Rule Versions section
+    if (this.service.identifier && this.ruleVersionList) {
+      ttl += this.generateSectionHeader('Rule Versions');
+      ttl += versionBlocks(this.serviceUri, this.ruleVersionList);
     }
 
     // Cost section
@@ -191,7 +204,13 @@ export class TTLGenerator {
     // Bind the cprmv: prefix to the selected target version's namespace; all
     // other prefixes are stable.
     const ns = CPRMV_TTL_NAMESPACE[this.cprmvVersion] || CPRMV_TTL_NAMESPACE[DEFAULT_CPRMV_VERSION];
-    return TTL_NAMESPACES.replace(/@prefix cprmv: <[^>]*> \./, `@prefix cprmv: <${ns}> .`);
+    const namespaces = TTL_NAMESPACES.replace(
+      /@prefix cprmv: <[^>]*> \./,
+      `@prefix cprmv: <${ns}> .`
+    );
+    return this.ruleVersionList
+      ? `${namespaces}@prefix adms: <http://www.w3.org/ns/adms#> .\n`
+      : namespaces;
   }
 
   /**
@@ -328,6 +347,10 @@ export class TTLGenerator {
     // DMN reference
     if (this.hasDMN()) {
       ttl += `    cprmv:hasDecisionModel <${this.serviceUri}/dmn> ;\n`;
+    }
+
+    if (this.ruleVersionList) {
+      ttl += versionPredicates(this.serviceUri, this.ruleVersionList);
     }
 
     // Close statement
