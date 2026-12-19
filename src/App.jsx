@@ -164,7 +164,6 @@ function App() {
     setConcepts
   );
 
-  // Helper to build state object for TTL generator
   // The version that the DMN in the editor is, from its version tag
   const ownVersion = useMemo(() => ownRuleVersion(dmnData, ruleVersions), [dmnData, ruleVersions]);
 
@@ -179,6 +178,7 @@ function App() {
     }
   };
 
+  // Helper to build state object for TTL generator
   const buildStateForTTL = (ruleVersionList = draftRuleVersionList()) => ({
     ruleVersionList,
     service, // ← Use destructured variable

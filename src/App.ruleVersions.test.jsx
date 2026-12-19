@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import { setAuthState } from './testing/authState';
 import { validateForm } from './utils';
-import { fetchRuleVersions, splitRuleVersions } from './utils/ruleVersions';
+import {
+  DamagedVersionListError,
+  fetchRuleVersions,
+  splitRuleVersions,
+} from './utils/ruleVersions';
 import { publishToTriplyDB } from './utils/triplydbHelper';
 import { generateTTL } from './utils/ttlGenerator';
 
@@ -167,6 +171,15 @@ describe('publishing a version of the rules', () => {
     expect(
       await screen.findAllByText(/could not be read, so nothing was published/)
     ).not.toHaveLength(0);
+    expect(publishToTriplyDB).not.toHaveBeenCalled();
+  });
+
+  test('stops for a damaged list, also when the file has no version', async () => {
+    fetchRuleVersions.mockRejectedValue(new DamagedVersionListError());
+    await importFile(fileWith());
+    await publish();
+
+    expect(await screen.findAllByText(/holds a damaged version list/)).not.toHaveLength(0);
     expect(publishToTriplyDB).not.toHaveBeenCalled();
   });
 

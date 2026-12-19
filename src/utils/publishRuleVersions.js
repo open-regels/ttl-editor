@@ -1,7 +1,12 @@
 // What happens to the version list when a service is published. A publish replaces
 // the service's whole graph, so every version that is not sent along is gone.
 
-import { fetchRuleVersions, mergeRuleVersions, todayIso } from './ruleVersions';
+import {
+  DamagedVersionListError,
+  fetchRuleVersions,
+  mergeRuleVersions,
+  todayIso,
+} from './ruleVersions';
 
 /**
  * The list to publish, given what the dataset holds now. Reads the dataset for
@@ -18,6 +23,7 @@ export const prepareRuleVersions = async ({ config, serviceUri, own, state, cprm
   try {
     published = await fetchRuleVersions(config, serviceUri);
   } catch (error) {
+    if (error instanceof DamagedVersionListError) throw error;
     console.warn('Published versions not read:', error);
     if (own || state.versions.length > 0) {
       throw new Error(

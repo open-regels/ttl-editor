@@ -347,8 +347,8 @@ describe('clearing the file', () => {
 
 describe('the version of the rules', () => {
   const versionProps = (number) => ({
-    ownVersion: { number, deploymentId: 'dep-1' },
-    ruleVersions: { current: null, versions: [], notes: '', example: false },
+    ownVersion: { number, deploymentId: 'dep-1', notes: '', example: false },
+    ruleVersions: { current: null, versions: [], draft: null },
     setRuleVersions: vi.fn(),
   });
   const renderWithVersion = (dmnData) => {
@@ -381,6 +381,22 @@ describe('the version of the rules', () => {
 
     expect(setDmnData).toHaveBeenCalled();
     expect(setRuleVersions).not.toHaveBeenCalled();
+  });
+});
+
+describe('clearing the imported DMN', () => {
+  test('does not bring back the file that was open before the import', async () => {
+    mockBackend();
+    const { rerender, props } = renderTab();
+    await uploadDmn(withDecision, 'old.dmn');
+
+    const imported = { ...defaultDmnData, isImported: true, importedDmnBlocks: '<x> a <y> .' };
+    rerender(<DMNTab {...props} dmnData={imported} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Imported DMN Data' }));
+    rerender(<DMNTab {...props} />);
+
+    expect(screen.queryByText('old.dmn')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Choose a file')).toBeInTheDocument();
   });
 });
 

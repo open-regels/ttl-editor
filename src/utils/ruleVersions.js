@@ -22,12 +22,12 @@ const VERSION_NUMBER = /^[0-9A-Za-z][0-9A-Za-z.-]{0,30}$/;
  *   notes: string, example: boolean, previous: string|null}} RuleVersion
  *   `issued` is YYYY-MM-DD; `example` marks a version that is not for real use.
  * @typedef {{current: string|null, versions: RuleVersion[]}} RuleVersionList
- * @typedef {RuleVersionList & {notes: string, example: boolean}} RuleVersionsState
- *   the list, with what the user fills in for the version being edited
+ * @typedef {RuleVersionList & {draft: {number: string, notes: string, example: boolean}|null}}
+ *   RuleVersionsState the list, with what the user filled in and for which version
  */
 
 /** @type {RuleVersionsState} */
-export const EMPTY_RULE_VERSIONS = { current: null, versions: [], notes: '', example: false };
+export const EMPTY_RULE_VERSIONS = { current: null, versions: [], draft: null };
 
 /** Today in the user's own time zone, as YYYY-MM-DD. */
 export const todayIso = () => new Date().toLocaleDateString('sv-SE');
@@ -57,13 +57,20 @@ export const readVersionTag = (dmnXml) => {
  * @param {RuleVersionsState} state
  */
 export const ownRuleVersion = (dmnData, state) => {
-  const filledIn = { notes: state.notes, example: state.example };
+  // By number, so that the texts of one version never end up on another.
+  const filledIn = (number) => {
+    const source =
+      state.draft?.number === number
+        ? state.draft
+        : state.versions.find((version) => version.number === number);
+    return { notes: source?.notes ?? '', example: source?.example ?? false };
+  };
 
   if (dmnData.isImported && dmnData.importedDmnBlocks) {
     const record = state.versions.find((version) => version.number === state.current);
     if (!record) return null;
     const { number, deploymentId, decisionKey } = record;
-    return { number, deploymentId, decisionKey, tenant: null, ...filledIn };
+    return { number, deploymentId, decisionKey, tenant: null, ...filledIn(number) };
   }
 
   const number = readVersionTag(dmnData.content);
@@ -71,9 +78,10 @@ export const ownRuleVersion = (dmnData, state) => {
   return {
     number,
     deploymentId: dmnData.deploymentId,
-    decisionKey: dmnData.decisionKey || extractPrimaryDecisionKey(dmnData.content),
+    // The decision with the tag. The one chosen on the tab can be any other.
+    decisionKey: extractPrimaryDecisionKey(dmnData.content),
     tenant: dmnData.deploymentTenant ?? null,
-    ...filledIn,
+    ...filledIn(number),
   };
 };
 
@@ -239,6 +247,15 @@ SELECT ?current ?version ?number ?deploymentId ?decisionKey ?issued ?notes ?stat
 }
 `.trim();
 
+/** A list that was read, but that cannot be relied on. Trying again does not help. */
+export class DamagedVersionListError extends Error {
+  constructor() {
+    super(
+      'The dataset holds a damaged version list for this service, or more than one, so nothing was published. Check the graphs of this service in TriplyDB.'
+    );
+  }
+}
+
 const numberOf = (versionIri) => versionIri?.split('/versions/')[1] ?? null;
 
 /**
@@ -248,7 +265,8 @@ const numberOf = (versionIri) => versionIri?.split('/versions/')[1] ?? null;
  * @param {{baseUrl?: string, account?: string, dataset?: string}} config
  * @param {string} serviceUri
  * @returns {Promise<RuleVersionList>} empty for a service without versions
- * @throws {Error} when the list cannot be read or is incomplete
+ * @throws {DamagedVersionListError} when the list is incomplete or stands there twice
+ * @throws {Error} when the list cannot be read
  */
 export const fetchRuleVersions = async (config, serviceUri) => {
   const endpoint = buildDatasetSparqlUrl(config);
@@ -281,12 +299,13 @@ export const fetchRuleVersions = async (config, serviceUri) => {
     previous: numberOf(row.previous?.value),
   }));
 
-  // One row per version: a property with two values gives a version twice.
+  // One row per version. A property with two values, or a second graph with a
+  // list of this service, gives a version twice.
   const complete =
     versions.every((v) => v.number && v.deploymentId && v.decisionKey && v.issued) &&
     new Set(versions.map((v) => v.number)).size === versions.length &&
     versions.some((v) => v.number === current);
-  if (!complete) throw new Error('The list of published versions is incomplete');
+  if (!complete) throw new DamagedVersionListError();
 
   return {
     current,

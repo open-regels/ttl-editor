@@ -1,4 +1,5 @@
 import {
+  DamagedVersionListError,
   EMPTY_RULE_VERSIONS,
   fetchRuleVersions,
   mergeRuleVersions,
@@ -85,7 +86,8 @@ describe('ownRuleVersion', () => {
     isImported: false,
     importedDmnBlocks: null,
   };
-  const state = { current: '2026.1', versions: [first], notes: 'Nieuw.', example: false };
+  const draft = { number: '2026.2', notes: 'Nieuw.', example: true };
+  const state = { current: '2026.1', versions: [first], draft };
 
   test('takes an uploaded DMN from its tag and its own deployment', () => {
     expect(ownRuleVersion(uploaded, state)).toEqual({
@@ -94,12 +96,33 @@ describe('ownRuleVersion', () => {
       decisionKey: 'prognose',
       tenant: null,
       notes: 'Nieuw.',
+      example: true,
+    });
+  });
+
+  test('names the decision that has the tag, whatever was chosen to evaluate', () => {
+    expect(ownRuleVersion({ ...uploaded, decisionKey: 'parameters' }, state).decisionKey).toBe(
+      'prognose'
+    );
+  });
+
+  test('a new number starts without the notes and the example mark of another version', () => {
+    const otherDraft = { number: '2026.1', notes: 'Over 2026.1.', example: true };
+
+    expect(ownRuleVersion(uploaded, { ...state, draft: otherDraft })).toMatchObject({
+      number: '2026.2',
+      notes: '',
       example: false,
     });
   });
 
-  test('falls back to the entry decision when no key was chosen', () => {
-    expect(ownRuleVersion({ ...uploaded, decisionKey: '' }, state).decisionKey).toBe('prognose');
+  test('a number from the list starts with its own record', () => {
+    const list = { current: '2026.2', versions: [second, first], draft: null };
+
+    expect(ownRuleVersion(uploaded, list)).toMatchObject({
+      notes: 'Tweede versie.',
+      example: false,
+    });
   });
 
   test('carries the tenant of a test deployment', () => {
@@ -116,8 +139,8 @@ describe('ownRuleVersion', () => {
       deploymentId: 'dep-1',
       decisionKey: 'prognose',
       tenant: null,
-      notes: 'Nieuw.',
-      example: false,
+      notes: 'Eerste versie.',
+      example: true,
     });
   });
 
@@ -282,7 +305,7 @@ describe('fetchRuleVersions', () => {
   ])('refuses a list with %s, rather than publish over it', async (_, missing) => {
     global.fetch = vi.fn().mockResolvedValue(answer([{ ...row(second), ...missing }]));
 
-    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow('incomplete');
+    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow(DamagedVersionListError);
   });
 
   test('refuses a list in which a version stands twice', async () => {
@@ -290,7 +313,7 @@ describe('fetchRuleVersions', () => {
       .fn()
       .mockResolvedValue(answer([row(second), { ...row(second), notes: { value: 'Anders.' } }]));
 
-    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow('incomplete');
+    await expect(fetchRuleVersions(config, SERVICE)).rejects.toThrow(DamagedVersionListError);
   });
 
   test('throws without a dataset to ask, on an HTTP error and on an unusable answer', async () => {

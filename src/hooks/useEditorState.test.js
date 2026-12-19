@@ -127,7 +127,7 @@ describe('useEditorState — clearAllData', () => {
       result.current.setTemporalRules([{ id: 1, identifier: 'r1' }]);
       result.current.setRonlAnalysis('https://regels.overheid.nl/termen/analysis');
       result.current.setDmnData((prev) => ({ ...prev, isImported: true, fileName: 'x.dmn' }));
-      result.current.setRuleVersions((prev) => ({ ...prev, current: '2026.1', notes: 'x' }));
+      result.current.setRuleVersions((prev) => ({ ...prev, current: '2026.1' }));
     });
 
     expect(result.current.service.identifier).toBe('svc');

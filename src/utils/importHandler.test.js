@@ -238,13 +238,6 @@ describe('the version list', () => {
   const version = { number: '2026.2', notes: 'Nieuw.', example: true };
   const earlier = { number: '2026.1', notes: 'Oud.', example: false };
 
-  test('takes the notes and the example mark from the current version', () => {
-    const list = { current: '2026.2', versions: [version, earlier] };
-    parseTTLEnhanced.mockReturnValue({ ruleVersions: list });
-
-    expect(parseTTL('').ruleVersions).toEqual({ ...list, notes: 'Nieuw.', example: true });
-  });
-
   test('an import replaces the versions of the previous document', () => {
     const list = { current: '2026.2', versions: [version, earlier] };
     parseTTLEnhanced.mockReturnValue({ ruleVersions: list });
@@ -252,11 +245,7 @@ describe('the version list', () => {
 
     applyImportedData(parseTTL(''), setters);
 
-    expect(setters.setRuleVersions).toHaveBeenCalledWith({
-      ...list,
-      notes: 'Nieuw.',
-      example: true,
-    });
+    expect(setters.setRuleVersions).toHaveBeenCalledWith({ ...list, draft: null });
   });
 
   test('a file without versions gives an empty state', () => {
@@ -265,8 +254,7 @@ describe('the version list', () => {
     expect(parseTTL('').ruleVersions).toEqual({
       current: null,
       versions: [],
-      notes: '',
-      example: false,
+      draft: null,
     });
   });
 });

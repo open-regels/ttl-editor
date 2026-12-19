@@ -10,14 +10,14 @@ import RuleVersionSection from './RuleVersionSection';
  * user's to fill in.
  */
 
-const own = { number: '2026.2', deploymentId: 'dep-2' };
+const own = { number: '2026.2', deploymentId: 'dep-2', notes: 'Oud.', example: false };
 const first = { number: '2026.1', issued: '2027-01-02', notes: 'Eerste versie.', example: true };
 
 const Harness = ({ initial = EMPTY_RULE_VERSIONS, onChange = () => {}, ...props }) => {
   const [ruleVersions, setRuleVersions] = useState(initial);
   return (
     <RuleVersionSection
-      ownVersion={own}
+      ownVersion={{ ...own, ...ruleVersions.draft }}
       ruleVersions={ruleVersions}
       setRuleVersions={(next) => {
         setRuleVersions(next);
@@ -49,13 +49,13 @@ describe('RuleVersionSection', () => {
     render(<Harness onChange={onChange} />);
 
     expect(screen.getByRole('heading', { name: 'Version 2026.2' })).toBeInTheDocument();
+    expect(screen.getByLabelText('What changed')).toHaveValue('Oud.');
     fireEvent.change(screen.getByLabelText('What changed'), { target: { value: 'Nieuw.' } });
     fireEvent.click(screen.getByLabelText('Example, not for real use'));
 
     expect(onChange).toHaveBeenLastCalledWith({
       ...EMPTY_RULE_VERSIONS,
-      notes: 'Nieuw.',
-      example: true,
+      draft: { number: '2026.2', notes: 'Nieuw.', example: true },
     });
   });
 

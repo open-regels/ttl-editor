@@ -12,8 +12,6 @@ import { EMPTY_RULE_VERSIONS } from './ruleVersions';
  */
 export const parseTTL = (ttlContent) => {
   const parsed = parseTTLEnhanced(ttlContent);
-  const ruleVersions = parsed.ruleVersions ?? EMPTY_RULE_VERSIONS;
-  const currentVersion = ruleVersions.versions.find((v) => v.number === ruleVersions.current);
 
   return {
     service: {
@@ -85,12 +83,7 @@ export const parseTTL = (ttlContent) => {
       },
     },
 
-    ruleVersions: {
-      current: ruleVersions.current,
-      versions: ruleVersions.versions,
-      notes: currentVersion?.notes ?? '',
-      example: currentVersion?.example ?? false,
-    },
+    ruleVersions: { ...EMPTY_RULE_VERSIONS, ...parsed.ruleVersions },
 
     // Pass through DMN preservation fields (Option 3)
     hasDmnData: parsed.hasDmnData || false,

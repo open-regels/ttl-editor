@@ -161,6 +161,26 @@ const DMNTab = ({
     />
   );
 
+  // Empties the tab. The concepts go along: they were generated from this DMN, and
+  // would otherwise be published with a service that no longer has it.
+  const handleClearFile = () => {
+    setUploadedFile(null);
+    setTestResponse(null);
+    setDeploymentStatus(null);
+    setError(null);
+    setTestBody('');
+    setDecisions([]);
+    setIntermediateResults([]);
+    setTestCases([]);
+    setTestCaseResults([]);
+    setTestCasesFileName('');
+    setApiConfig((prev) => ({ ...prev, decisionKey: '' }));
+    setValidationResult(null);
+    setIsValidating(false);
+    setDmnData({ ...EMPTY_DMN_DATA });
+    setConcepts([]);
+  };
+
   // Check if DMN was imported - show notice instead of normal UI
   if (dmnData.isImported) {
     return (
@@ -200,14 +220,7 @@ const DMNTab = ({
                 Rules, Parameters) and the DMN data will remain unchanged in your exports.
               </p>
               <button
-                onClick={() => {
-                  setDmnData({ ...EMPTY_DMN_DATA });
-                  // The concepts were generated from the DMN this TTL carried,
-                  // so they go with it -- otherwise the Concepts tab keeps
-                  // describing inputs and outputs the service no longer has,
-                  // and they republish straight into the next export.
-                  setConcepts([]);
-                }}
+                onClick={handleClearFile}
                 className="mt-4 px-4 py-2 bg-white border border-blue-300 text-blue-700 rounded-md text-sm font-medium hover:bg-blue-50 transition-colors"
               >
                 Clear Imported DMN Data
@@ -1128,24 +1141,6 @@ const DMNTab = ({
     }
 
     setIsRunningTestCases(false);
-  };
-
-  const handleClearFile = () => {
-    setUploadedFile(null);
-    setTestResponse(null);
-    setDeploymentStatus(null);
-    setError(null);
-    setTestBody('');
-    setDecisions([]);
-    setIntermediateResults([]);
-    setTestCases([]);
-    setTestCaseResults([]);
-    setTestCasesFileName('');
-    setApiConfig((prev) => ({ ...prev, decisionKey: '' }));
-    setValidationResult(null);
-    setIsValidating(false);
-    setDmnData({ ...EMPTY_DMN_DATA });
-    setConcepts([]);
   };
 
   const formatJSON = (obj) => JSON.stringify(obj, null, 2);

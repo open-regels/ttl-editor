@@ -14,11 +14,14 @@ const RuleVersionSection = ({ ownVersion, hasDmnFile = false, ruleVersions, setR
     );
   }
 
-  const others = ruleVersions.versions.filter((version) => version.number !== ownVersion.number);
+  const { number, notes, example } = ownVersion;
+  const update = (change) =>
+    setRuleVersions({ ...ruleVersions, draft: { number, notes, example, ...change } });
+  const others = ruleVersions.versions.filter((version) => version.number !== number);
 
   return (
     <div className="bg-white border border-gray-300 rounded-lg p-4">
-      <h4 className="font-semibold text-gray-800">Version {ownVersion.number}</h4>
+      <h4 className="font-semibold text-gray-800">Version {number}</h4>
       <p className="text-sm text-gray-600 mt-1">
         This number comes from the DMN. Publishing makes this version the current one; versions
         published before stay in the list.
@@ -33,8 +36,8 @@ const RuleVersionSection = ({ ownVersion, hasDmnFile = false, ruleVersions, setR
       <textarea
         id="rule-version-notes"
         rows={2}
-        value={ruleVersions.notes}
-        onChange={(e) => setRuleVersions({ ...ruleVersions, notes: e.target.value })}
+        value={notes}
+        onChange={(e) => update({ notes: e.target.value })}
         className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
       />
 
@@ -45,8 +48,8 @@ const RuleVersionSection = ({ ownVersion, hasDmnFile = false, ruleVersions, setR
         <input
           id="rule-version-example"
           type="checkbox"
-          checked={ruleVersions.example}
-          onChange={(e) => setRuleVersions({ ...ruleVersions, example: e.target.checked })}
+          checked={example}
+          onChange={(e) => update({ example: e.target.checked })}
         />
         Example, not for real use
       </label>
@@ -55,10 +58,10 @@ const RuleVersionSection = ({ ownVersion, hasDmnFile = false, ruleVersions, setR
         <>
           <h5 className="text-sm font-medium text-gray-700 mt-4">Other versions in this file</h5>
           <ul className="list-disc list-inside text-sm text-gray-600 mt-1">
-            {others.map(({ number, issued, example }) => (
-              <li key={number}>
-                {number}, published on {issued}
-                {example && ' (example)'}
+            {others.map((other) => (
+              <li key={other.number}>
+                {other.number}, published on {other.issued}
+                {other.example && ' (example)'}
               </li>
             ))}
           </ul>
