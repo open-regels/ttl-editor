@@ -17,6 +17,23 @@ export function escapeTTLString(str) {
 }
 
 /**
+ * Whether a line ends its statement: with string literals and IRIs blanked out,
+ * and a trailing comment dropped, the last character is the full stop. Looking at
+ * the whole line instead dropped an entity whose closing literal contains ";" and
+ * closed one early on `<https://x.nl/a> ,` (#258).
+ * @param {string} line
+ * @returns {boolean}
+ */
+export const endsStatement = (line) =>
+  /\.$/.test(
+    line
+      .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+      .replace(/<[^>\s]*>/g, '<>')
+      .replace(/#.*$/, '')
+      .trimEnd()
+  );
+
+/**
  * Encode URI components for TTL URIs
  * Currently handles spaces, can be extended for other characters
  * @param {string} str - Input string to encode

@@ -3,6 +3,8 @@
 
 import { detectEntityType, validatePrefixes } from './config/vocabularies.config.js';
 import { CPRMV_RULE_BASE } from './utils/constants';
+import { splitRuleVersions } from './utils/ruleVersions';
+import { endsStatement } from './utils/ttlHelpers';
 
 /**
  * Is this subject a CPRMV policy rule, as opposed to one of the other
@@ -26,7 +28,8 @@ function isCprmvPolicyRule(subject) {
  */
 export const parseTTLEnhanced = (ttlContent) => {
   try {
-    const lines = ttlContent.split('\n');
+    const { ttl, list: ruleVersions } = splitRuleVersions(ttlContent);
+    const lines = ttl.split('\n');
 
     // Initialize result structure with proper property names
     const parsed = {
@@ -94,6 +97,9 @@ export const parseTTLEnhanced = (ttlContent) => {
         type: '',
       },
 
+      // Every published version of the rules, read before the lines below are
+      ruleVersions,
+
       // DMN preservation for Option 3
       importedDmnBlocks: null, // Raw TTL blocks (string)
       hasDmnData: false, // Detection flag
@@ -160,20 +166,6 @@ export const parseTTLEnhanced = (ttlContent) => {
       const match = line.match(/^[A-Za-z][\w.-]*:([A-Za-z][\w-]*)\s+(.*)$/);
       return match && localNames.includes(match[1]) ? match[2] : null;
     };
-
-    // Whether this line ends its statement: with string literals and IRIs
-    // blanked out, and a trailing comment dropped, the last character is the
-    // full stop. Looking at the whole line instead dropped an entity whose
-    // closing literal contains ";" and closed one early on `<https://x.nl/a> ,`
-    // (#258).
-    const endsStatement = (line) =>
-      /\.$/.test(
-        line
-          .replace(/"(?:[^"\\]|\\.)*"/g, '""')
-          .replace(/<[^>\s]*>/g, '<>')
-          .replace(/#.*$/, '')
-          .trimEnd()
-      );
 
     // Helper function to unescape TTL strings
     const unescapeTTLString = (str) => {

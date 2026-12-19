@@ -14,6 +14,7 @@ import {
   sanitizeRuleIdPath,
   TTL_NAMESPACES,
 } from './index';
+import { versionBlocks, versionPredicates } from './ruleVersions';
 
 // Base namespace for the editor's own NL-SBB concept URIs.
 const CONCEPT_NS = 'https://regels.overheid.nl/concepts/';
@@ -32,6 +33,19 @@ const sanitizeExactMatchIri = (uri) => {
   const s = sanitizeIri(uri);
   if (!s.startsWith(CONCEPT_NS)) return s;
   return CONCEPT_NS + s.slice(CONCEPT_NS.length).replace(/-/g, '_');
+};
+
+/**
+ * An example value as a Turtle literal. A decision can give a context or a list;
+ * those are written as their JSON text, because Turtle has no literal for them.
+ *
+ * @param {unknown} value
+ * @returns {string|number|boolean}
+ */
+const turtleValue = (value) => {
+  if (typeof value === 'string') return `"${escapeTTLString(value)}"`;
+  if (typeof value === 'object') return `"${escapeTTLString(JSON.stringify(value))}"`;
+  return value;
 };
 
 /**
@@ -72,6 +86,12 @@ export class TTLGenerator {
       ? state.cprmvVersion
       : DEFAULT_CPRMV_VERSION;
 
+    // Only with 0.4.1: an application reads cprmv:deploymentId in that namespace.
+    this.ruleVersionList =
+      this.cprmvVersion === DEFAULT_CPRMV_VERSION && state.ruleVersionList?.versions.length > 0
+        ? state.ruleVersionList
+        : null;
+
     // Compute service URI once
     const sanitizedIdentifier =
       sanitizeServiceIdentifier(this.service.identifier) || 'unknown-service';
@@ -93,6 +113,12 @@ export class TTLGenerator {
     if (this.service.identifier) {
       ttl += this.generateSectionHeader('Public Service');
       ttl += this.generateServiceSection();
+    }
+
+    // Rule Versions section
+    if (this.service.identifier && this.ruleVersionList) {
+      ttl += this.generateSectionHeader('Rule Versions');
+      ttl += versionBlocks(this.serviceUri, this.ruleVersionList);
     }
 
     // Cost section
@@ -178,7 +204,13 @@ export class TTLGenerator {
     // Bind the cprmv: prefix to the selected target version's namespace; all
     // other prefixes are stable.
     const ns = CPRMV_TTL_NAMESPACE[this.cprmvVersion] || CPRMV_TTL_NAMESPACE[DEFAULT_CPRMV_VERSION];
-    return TTL_NAMESPACES.replace(/@prefix cprmv: <[^>]*> \./, `@prefix cprmv: <${ns}> .`);
+    const namespaces = TTL_NAMESPACES.replace(
+      /@prefix cprmv: <[^>]*> \./,
+      `@prefix cprmv: <${ns}> .`
+    );
+    return this.ruleVersionList
+      ? `${namespaces}@prefix adms: <http://www.w3.org/ns/adms#> .\n`
+      : namespaces;
   }
 
   /**
@@ -315,6 +347,10 @@ export class TTLGenerator {
     // DMN reference
     if (this.hasDMN()) {
       ttl += `    cprmv:hasDecisionModel <${this.serviceUri}/dmn> ;\n`;
+    }
+
+    if (this.ruleVersionList) {
+      ttl += versionPredicates(this.serviceUri, this.ruleVersionList);
     }
 
     // Close statement
@@ -1199,11 +1235,7 @@ export class TTLGenerator {
           ttl += `    dct:title "${input.name}"@nl ;\n`;
           ttl += `    dct:type "${input.type}" ;\n`;
           if (input.exampleValue !== null && input.exampleValue !== undefined) {
-            const valueStr =
-              typeof input.exampleValue === 'string'
-                ? `"${escapeTTLString(input.exampleValue)}"`
-                : input.exampleValue;
-            ttl += `    schema:value ${valueStr} ;\n`;
+            ttl += `    schema:value ${turtleValue(input.exampleValue)} ;\n`;
           }
           ttl += `    cpsv:isRequiredBy <${dmnUri}> .\n\n`;
         });
@@ -1219,11 +1251,7 @@ export class TTLGenerator {
           ttl += `    dct:title "${output.name}"@nl ;\n`;
           ttl += `    dct:type "${output.type}" ;\n`;
           if (output.exampleValue !== null && output.exampleValue !== undefined) {
-            const valueStr =
-              typeof output.exampleValue === 'string'
-                ? `"${escapeTTLString(output.exampleValue)}"`
-                : output.exampleValue;
-            ttl += `    schema:value ${valueStr} ;\n`;
+            ttl += `    schema:value ${turtleValue(output.exampleValue)} ;\n`;
           }
           ttl += `    cpsv:produces <${dmnUri}> .\n\n`;
         });
