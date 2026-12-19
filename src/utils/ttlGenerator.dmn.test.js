@@ -167,3 +167,40 @@ describe('the two DMN sources', () => {
     expect(dmnOf({ ...bareDmn, fileName: '', content: '' })).toBeFalsy();
   });
 });
+
+/**
+ * A decision can give a context or a list. Written with a template literal it
+ * became `schema:value [object Object]`, which no Turtle parser reads, so the
+ * whole file could not be published.
+ */
+describe('example values of an uploaded model', () => {
+  const outputValue = (value) =>
+    dmnOf({ ...deployedDmn, lastTestResult: [{ uitkomst: { type: 'Object', value } }] });
+
+  test('an object output is written as a JSON string', () => {
+    const ttl = outputValue({ status: 'INDICATIEF', zegt: 'a "b"' });
+
+    expect(ttl).toContain(
+      String.raw`schema:value "{\"status\":\"INDICATIEF\",\"zegt\":\"a \\\"b\\\"\"}" ;`
+    );
+    expect(ttl).not.toContain('[object Object]');
+  });
+
+  test('an array output is written as a JSON string', () => {
+    expect(outputValue([1, 2])).toContain('schema:value "[1,2]" ;');
+  });
+
+  test('a number output stays a number', () => {
+    expect(outputValue(12.5)).toContain('schema:value 12.5 ;');
+  });
+
+  test('an object input is written as a JSON string', () => {
+    const testBody = JSON.stringify({
+      variables: { persoon: { type: 'Json', value: { partner: true } } },
+    });
+
+    expect(dmnOf({ ...deployedDmn, testBody })).toContain(
+      String.raw`schema:value "{\"partner\":true}" ;`
+    );
+  });
+});

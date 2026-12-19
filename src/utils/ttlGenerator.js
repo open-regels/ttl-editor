@@ -35,6 +35,19 @@ const sanitizeExactMatchIri = (uri) => {
 };
 
 /**
+ * An example value as a Turtle literal. A decision can give a context or a list;
+ * those are written as their JSON text, because Turtle has no literal for them.
+ *
+ * @param {unknown} value
+ * @returns {string|number|boolean}
+ */
+const turtleValue = (value) => {
+  if (typeof value === 'string') return `"${escapeTTLString(value)}"`;
+  if (typeof value === 'object') return `"${escapeTTLString(JSON.stringify(value))}"`;
+  return value;
+};
+
+/**
  * TTL Generator Class
  * Generates complete TTL documents from editor state
  */
@@ -1199,11 +1212,7 @@ export class TTLGenerator {
           ttl += `    dct:title "${input.name}"@nl ;\n`;
           ttl += `    dct:type "${input.type}" ;\n`;
           if (input.exampleValue !== null && input.exampleValue !== undefined) {
-            const valueStr =
-              typeof input.exampleValue === 'string'
-                ? `"${escapeTTLString(input.exampleValue)}"`
-                : input.exampleValue;
-            ttl += `    schema:value ${valueStr} ;\n`;
+            ttl += `    schema:value ${turtleValue(input.exampleValue)} ;\n`;
           }
           ttl += `    cpsv:isRequiredBy <${dmnUri}> .\n\n`;
         });
@@ -1219,11 +1228,7 @@ export class TTLGenerator {
           ttl += `    dct:title "${output.name}"@nl ;\n`;
           ttl += `    dct:type "${output.type}" ;\n`;
           if (output.exampleValue !== null && output.exampleValue !== undefined) {
-            const valueStr =
-              typeof output.exampleValue === 'string'
-                ? `"${escapeTTLString(output.exampleValue)}"`
-                : output.exampleValue;
-            ttl += `    schema:value ${valueStr} ;\n`;
+            ttl += `    schema:value ${turtleValue(output.exampleValue)} ;\n`;
           }
           ttl += `    cpsv:produces <${dmnUri}> .\n\n`;
         });
