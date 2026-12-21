@@ -40,6 +40,46 @@
       "outcome": "keep",
       "followUp": 275,
       "status": "assessed"
+    },
+    {
+      "name": "fflate",
+      "manifest": "(root)",
+      "field": "dependencies",
+      "added": {
+        "date": "2026-12-21",
+        "pr": 337
+      },
+      "assessed": {
+        "date": "2026-12-21",
+        "version": "0.8.4"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "0.8.4 was released on 7 December 2026, the repository (101arrowz/fflate) is not archived and the package is not deprecated."
+        },
+        "maintainers": {
+          "holds": false,
+          "why": "One npm maintainer, and the repository is owned by a user: a bus factor of one. It stays because it is small, self-contained and widely used; if it stopped, the one function we use (zipSync) can be replaced by JSZip or by a store-only zip writer of our own (headers and CRC-32, no compression), without changing its caller."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": false,
+          "why": "A 0.x package, so a minor may break: the caret range ^0.8.4 already keeps it below 0.9.0, and a move to 0.9 is to be treated as a major. Releases come with a CHANGELOG.md; 0.8.4 carries no npm provenance."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "No dependencies and no install script. It is imported only by the v2 prototype (src/v2/package.js), which is loaded on its own at /?v2, so the current editor's bundle does not carry it."
+        },
+        "needed": {
+          "holds": true,
+          "why": "The v2 prototype downloads the service model package as a zip built in the browser (PLAN.md, 4.6); no existing dependency writes zip files, and a writer of our own would need its own CRC-32 and format tests for a feature fflate already covers."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
     }
   ],
   "cooldownOverrides": []
