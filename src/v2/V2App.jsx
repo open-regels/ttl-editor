@@ -261,7 +261,7 @@ function AboutDialog({ onClose }) {
       <div className="text-sm text-gray-700 space-y-3">
         <p>
           This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
-          CPRMV 0.4.4 (PLAN.md in the repository), at phase 4. It shows how the new editor would
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 4b. It shows how the new editor would
           look and work, and the service model package it would write.
         </p>
         <p>
@@ -279,10 +279,16 @@ function AboutDialog({ onClose }) {
           when a newer version is in effect. The example&apos;s regulation is the real one.
         </p>
         <p>
+          Phase 4b added the publisher modules: a ruleset that does not exist yet is published with
+          the module for its CPRMV method, a link to its own application, or for a DMN, the
+          IOU&apos;s Operaton through the Linked Data Explorer&apos;s backend. Publishing for real
+          needs an author&apos;s sign-in; drafting needs none.
+        </p>
+        <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
           yet (the decision model and the PRA&apos;s explanations), and their rules, parameters and
-          concepts. Their ids carry _PLACEHOLDER. Nothing is saved or published. The Europass
-          channel types are real, as a copy.
+          concepts. Their ids carry _PLACEHOLDER. Nothing is saved, and only a DMN is published. The
+          Europass channel types are real, as a copy.
         </p>
         <p>
           With the example unchanged, the Turtle on the right is the same graph as
@@ -347,9 +353,9 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype (PLAN.md, phases 1 to 4). Organisations and themes are live, from TOOI and ROO,
+          Prototype (PLAN.md, phases 1 to 4b). Organisations and themes are live, from TOOI and ROO,
           and rulesets from the CPRMV API where it has them; the rest is fixture data. Nothing is
-          saved or published.
+          saved, and only a DMN is published.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>

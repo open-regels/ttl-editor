@@ -10,6 +10,7 @@ import {
   loadMethods,
   lookUpRuleset,
   newerVersion,
+  publicationMethods,
   resetMethods,
   resetVersions,
   rulesetFromAnswer,
@@ -196,6 +197,63 @@ describe('a ruleset from the API', () => {
   });
 });
 
+describe('publication methods', () => {
+  test('instances whose chain reaches a publication method, with their chains and formats', () => {
+    const methods = publicationMethods(answers.publicationMethods);
+    expect(methods.map((m) => m.id)).toEqual([
+      'repository-overheid-nl-bwb',
+      'repository-overheid-nl-cvdr',
+      'dso',
+      'operaton.open-regels.nl',
+      'roo-uri',
+    ]);
+    expect(methods.find((m) => m.id === 'operaton.open-regels.nl')).toMatchObject({
+      label: 'Operaton as repository at open-regels.nl IOU showcase environment',
+      locationFormat:
+        'https://operaton.open-regels.nl/engine-rest/deployment/{deploymentid}/resources/{resourceid}/data',
+      idFormat: 'DMN1.3_{deploymentid}R{resourceid}_{date}_{index}',
+      chain: expect.arrayContaining([
+        'operaton.open-regels.nl',
+        'iou-operaton',
+        'operaton',
+        'core-web',
+        'dmn13',
+      ]),
+    });
+  });
+
+  test('an instance whose chain reaches no publication method is left out; a cycle ends', () => {
+    const C = 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#';
+    const M = 'https://cprmv.open-regels.nl/0.4.4/methods/';
+    const graph = [
+      {
+        '@id': `${M}a`,
+        '@type': [`${M}b`],
+        'https://cprmv.open-regels.nl/0.4.4/serve-api/repository-publication-location-format': [
+          { '@value': 'https://x/{id}' },
+        ],
+      },
+      {
+        '@id': `${M}b`,
+        '@type': [`${M}a`],
+        [`${C}methodKind`]: [{ '@id': `${C}ExecutionMethod` }],
+      },
+    ];
+    expect(publicationMethods(graph)).toEqual([]);
+    graph[1][`${C}methodKind`] = [{ '@id': `${C}PublicationMethod` }];
+    expect(publicationMethods(graph)).toEqual([
+      {
+        id: 'a',
+        iri: `${M}a`,
+        label: 'a',
+        chain: ['a', 'b'],
+        locationFormat: 'https://x/{id}',
+        idFormat: null,
+      },
+    ]);
+  });
+});
+
 describe('looking up a ruleset', () => {
   test('by id, from /rules', async () => {
     const fetchImpl = api(async () => json(answers.cvdr));
@@ -226,6 +284,17 @@ describe('looking up a ruleset', () => {
     const r = await lookUpRuleset('jci1.31:c:BWBR0015703&artikel=20&o=a.', { fetchImpl });
     expect(fetchImpl).toHaveBeenCalledWith(`${apiBase()}/rules/BWBR0015703_2026-12-21_latest`);
     expect(r.id).toBe('BWBR0015703_2026-07-01_0');
+  });
+
+  test('a decision model is a kind of ruleset', async () => {
+    const dmn = {
+      ...answers.cvdr,
+      'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#type':
+        'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#DecisionModel',
+    };
+    expect(
+      (await lookUpRuleset('CVDR750157_1', { fetchImpl: api(async () => json(dmn)) })).id
+    ).toBe('CVDR750157_1');
   });
 
   test('without /methods, the ruleset still comes, without an echelon', async () => {

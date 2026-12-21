@@ -1,5 +1,5 @@
 {
-  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, and the /methods nodes the tests need.",
+  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, the /methods nodes the tests need, and (publicationMethods) the method instances of five publication methods with every node their types reach.",
   "cvdr": {
     "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "CVDR750157_1",
@@ -278,6 +278,467 @@
       "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
         {
           "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ]
+    }
+  ],
+  "publicationMethods": [
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/operaton.open-regels.nl",
+      "@type": ["https://cprmv.open-regels.nl/0.4.4/methods/iou-operaton"],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/publication-id-format": [
+        {
+          "@value": "DMN1.3_{deploymentid}R{resourceid}_{date}_{index}"
+        }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/repository-publication-location-format": [
+        {
+          "@value": "https://operaton.open-regels.nl/engine-rest/deployment/{deploymentid}/resources/{resourceid}/data"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "operaton.open-regels.nl"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "Operaton as repository at open-regels.nl IOU showcase environment"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/iou-operaton",
+      "@type": ["https://cprmv.open-regels.nl/0.4.4/methods/operaton"],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/publication-id-format": [
+        {
+          "@value": "DMN1.3_{deploymentid}R{resourceid}_{date}_{index}"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "iou-operaton"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "Operaton as repository in an IOU environment"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/operaton",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-web",
+        "https://cprmv.open-regels.nl/0.4.4/methods/dmn13",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "Operaton"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "Operaton"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#ExecutionMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/serve-api/core-web",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "core.web"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CPRMV API - Generic Web Publication Method"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#PublicationMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+      "@type": ["http://www.w3.org/2002/07/owl#Class"]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#PublicationMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/dmn13",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "en",
+          "@value": "dmn13"
+        },
+        {
+          "@language": "nl",
+          "@value": "dmn13"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "DMN 1.3 on operaton.open-regels.nl (experimental)"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "core.xml"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CPRMV API - Generic XML Serialisation Method"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SerialisationMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SerialisationMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#LogicEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#ExecutionMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/roo-uri",
+      "@type": [
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-api",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-json"
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/publication-id-format": [
+        {
+          "@value": "ROOURI{uri}_{date}_{index}"
+        }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/repository-publication-location-format": [
+        {
+          "@value": "https://api-organisaties.overheid.nl/v1/overheidsorganisaties/{uri}"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "en",
+          "@value": "roo-uri"
+        },
+        {
+          "@language": "nl",
+          "@value": "roo-uri"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "Register van OverheidsOrganisaties - Dutch register for public organisations - By URI"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OrganisationRegister"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/serve-api/core-api",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-web"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "core.api"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CPRMV API - Generic API Publication Method"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/serve-api/core-json",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "core.json"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CPRMV API - Generic JSON Serialisation Method"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SerialisationMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OrganisationRegister",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/repository-overheid-nl-cvdr",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/frbr-sru",
+        "https://cprmv.open-regels.nl/0.4.4/methods/cvdr"
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/publication-id-format": [
+        {
+          "@value": "CVD{rulesetid}_{index}"
+        }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/repository-publication-location-format": [
+        {
+          "@value": "https://repository.officiele-overheidspublicaties.nl/cvdr/CVD{rulesetid}/{index}/xml/CVD{rulesetid}_{index}.xml"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "repository.overheid.nl-cvdr"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CVDR publicaties op repository.overheid.nl (NL)"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/frbr-sru",
+      "@type": ["https://cprmv.open-regels.nl/0.4.4/serve-api/core-web"],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "FRBR SRU"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "FRBR SRU"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/cvdr",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "cvdr"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CVDR (NL)"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#AnalysisMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#AnalysisMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#NaturalEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SemanticEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OntologicEchelon"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/dso",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-api",
+        "https://cprmv.open-regels.nl/0.4.4/methods/sttr"
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/publication-id-format": [
+        {
+          "@value": "DSO_{rulesetid}_{date}_{index}"
+        }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/repository-publication-location-format": [
+        {
+          "@value": "https://service.omgevingswet.overheid.nl/publiek/toepasbare-regels/api/toepasbareregelsuitvoerengegevens/v1/toepasbareRegels/{rulesetid}/sttrBestand"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "dso"
+        },
+        {
+          "@language": "en",
+          "@value": "dso"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "DSO"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/sttr",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "en",
+          "@value": "sttr"
+        },
+        {
+          "@language": "nl",
+          "@value": "sttr"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "STTR"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/repository-overheid-nl-bwb",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/frbr-sru",
+        "https://cprmv.open-regels.nl/0.4.4/methods/bwb"
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/publication-id-format": [
+        {
+          "@value": "BWB{rulesetid}_{date}_{index}"
+        }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/repository-publication-location-format": [
+        {
+          "@value": "https://repository.officiele-overheidspublicaties.nl/bwb/BWB{rulesetid}/{date}_{index}/xml/BWB{rulesetid}_{date}_{index}.xml"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "repository.overheid.nl-bwb"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "BWB publicaties op repository.overheid.nl (NL)"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/bwb",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "bwb"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "BWB (NL)"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#AnalysisMethod"
         }
       ]
     }

@@ -128,6 +128,54 @@ export function describeMethod(graph, name) {
   };
 }
 
+/**
+ * The publication methods among the method instances of /methods (PLAN.md, 4.7), as the CPRMV
+ * API finds them: an instance's types (`a`) are followed to the methods it is built on, and it
+ * is a publication method when one of them has cprmv:methodKind cprmv:PublicationMethod.
+ * Modules and the generic core methods are left out: they are not used directly.
+ * Each: { id, iri, label, chain (the local names of the instance and every type it reaches),
+ * locationFormat, idFormat }.
+ */
+export function publicationMethods(graph) {
+  const byId = new Map(graph.map((node) => [node['@id'], node]));
+  const values = (node, name) =>
+    Object.entries(node ?? {})
+      .filter(([k]) => localName(k) === name)
+      .flatMap(([, v]) => v)
+      .map((v) => (typeof v === 'object' ? (v['@id'] ?? v['@value']) : v));
+  const chainOf = (iri, seen = new Set()) => {
+    if (seen.has(iri)) return [];
+    seen.add(iri);
+    return [iri, ...(byId.get(iri)?.['@type'] ?? []).flatMap((t) => chainOf(t, seen))];
+  };
+  const isKind = (iri, kind) =>
+    values(byId.get(iri), 'methodKind').some((k) => localName(k) === kind);
+  return graph
+    .filter((node) => {
+      const types = (node['@type'] ?? []).map(localName);
+      return (
+        node['@id']?.includes('/methods/') &&
+        !types.includes('module') &&
+        values(node, 'repository-publication-location-format').length > 0
+      );
+    })
+    .map((node) => {
+      const chain = chainOf(node['@id']);
+      return {
+        id: localName(node['@id']),
+        iri: node['@id'],
+        label: values(node, 'label')[0] ?? localName(node['@id']),
+        chain: chain.map(localName),
+        locationFormat: values(node, 'repository-publication-location-format')[0],
+        idFormat: values(node, 'publication-id-format')[0] ?? null,
+        publication: chain.some((iri) => isKind(iri, 'PublicationMethod')),
+      };
+    })
+    .filter((m) => m.publication)
+    .map(({ publication: _, ...m }) => m)
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 // ------------------------------------------------------------------ rulesets
 
 /**
@@ -206,7 +254,8 @@ async function answerOf(response, what) {
 async function rulesetAnswer(url, what, fetchImpl) {
   const response = await fetchImpl(url);
   const body = await answerOf(response, what);
-  if (localName(entry(body, 'type') ?? '') === 'RuleSet') return body;
+  // A ruleset, or a kind of one (a DMN is a cprmv:DecisionModel); a part is a cprmv:Rule.
+  if (localName(entry(body, 'type') ?? '') !== 'Rule') return body;
   const path = /\/rules\/([^?#]+)/.exec(response.url ?? '')?.[1];
   const ruleset = path && decodeURIComponent(path).split(',')[0];
   if (ruleset && ruleset !== what)

@@ -18,6 +18,7 @@ import {
 } from '../model';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
+import PublishRuleset from './PublishRuleset';
 
 const kindOf = (r) => methodOf(r).kind;
 const shortLabel = (r) => (r.language ? `${kindOf(r)} (${r.language})` : kindOf(r));
@@ -197,6 +198,11 @@ function RulesetRow({ attachment, draft, update, onRemove }) {
             {r.source === 'cprmv' && (
               <Badge color="green" title="Described by the CPRMV API">
                 CPRMV API
+              </Badge>
+            )}
+            {r.testDeploy && (
+              <Badge color="amber" title={`Deployed to ${r.testDeploy.tenantId}`}>
+                test deploy: removed after {r.testDeploy.ttlHours} hours
               </Badge>
             )}
             {method.proposed && <Badge color="amber">method proposed</Badge>}
@@ -538,12 +544,7 @@ export default function RulesetsTab({ draft, update }) {
       })}
       <AddRuleset draft={draft} update={update} />
       <Outputs draft={draft} update={update} />
-      <p className="text-sm text-gray-500">
-        <button type="button" className={secondaryButton} disabled title="Phase 4">
-          Create a new ruleset with an instrument…
-        </button>{' '}
-        Not in the prototype: picking an instrument to create a ruleset that does not exist yet.
-      </p>
+      <PublishRuleset draft={draft} update={update} />
     </div>
   );
 }

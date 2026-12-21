@@ -2,7 +2,7 @@
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
 review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0 to 4 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+Phases 0 to 4b are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
 merged into `acc` together, later.
 
 Inputs:
@@ -375,7 +375,7 @@ This view reads from the attached rulesets through the CPRMV API. It shows:
 
 - **rules per ruleset,** with the legal source text next to it. Where a rule
   `cprmv:isBasedOn` a rule in another ruleset (the decision model's `recht-op-subsidie` on
-  the regulation's `artikel-2`), that link is shown per rule. Many published rulesets do
+  the regulation's `Artikel 10.`), that link is shown per rule. Many published rulesets do
   not state these links yet; such rules are marked "no source given" rather than guessed;
 - **parameters** (inputs, outputs, fixed values) across all rulesets, grouped by process.
   Rules connect through shared parameters, and a process model names its decision models
@@ -454,7 +454,9 @@ the editor has a publisher module per kind of CPRMV publication method.
   that, the CPRMV API would have nothing to fetch.
 
 - **The Operaton module**, for every instance whose chain passes through
-  `cprmvmethods:operaton`:
+  `cprmvmethods:iou-operaton`, Operaton as repository in an IOU environment. Publishing
+  through the LDE backend is what makes it IOU-specific; an Operaton outside the IOU would
+  get a module of its own, for `cprmvmethods:operaton`:
   - The instance says where its server is: `cprmv-serve:repository-publication-location-format`
     (`https://operaton.open-regels.nl/engine-rest/deployment/{deploymentid}/resources/{resourceid}/data`).
     The editor offers only the instances whose server it can actually reach.
@@ -471,7 +473,7 @@ the editor has a publisher module per kind of CPRMV publication method.
     form.
   - Testing, evaluating and extracting rules stay out (D10).
 - **Kept apart.** The modules are separate from the editor's tabs, in their own folder
-  (`src/publishers/`), each declaring the method types it serves. The tabs only ask "which
+  (`src/v2/publishers/`), each declaring the method types it serves. The tabs only ask "which
   modules can publish a ruleset of this kind" and receive an id back. In the IOU the
   editor is configured with the `open-regels.nl` methods; elsewhere, with other instances.
 - **Channel publisher modules.** The same pattern, one level up: a module that publishes a
@@ -520,7 +522,7 @@ Review of the phase 1 prototype, 18 December 2026:
 | P2  | Rulesets of other services are referenced, and included only on request; reuse means a local variant, for which the reusing authority is responsible                            | principle 5, 4.2, 6.3                        |
 | P3  | Show every file of the package, not only the service description                                                                                                                | principle 9, 4.6                             |
 | P4  | Publish hands the package to the IOU: the LDE first; the package's final home is not decided                                                                                    | 4.5, D13                                     |
-| P5  | Show `isBasedOn` between rules, such as `recht-op-subsidie` on `artikel-2`                                                                                                      | 4.4                                          |
+| P5  | Show `isBasedOn` between rules, such as `recht-op-subsidie` on `Artikel 10.`                                                                                                    | 4.4                                          |
 
 Further feedback, 21 December 2026:
 
@@ -961,7 +963,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0 to 4 are done.
+Phases 0 to 4b are done.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1138,6 +1140,32 @@ Phases 0 to 4 are done.
 - The Operaton module: reachable instances only; upload, check and publish through the
   LDE backend; the minted id attached as the new ruleset.
 - It ports the publishing half of today's DMN tab, which phase 8 removes.
+- **Done.** The Rulesets tab has "Publish a new ruleset", with the modules in
+  `src/v2/publishers/`:
+  - The publication methods are the CPRMV API's: `/methods` is read, each instance's types
+    are followed, and an instance is offered when its chain reaches a publication method and
+    a module serves a type in it. That gives BWB, CVDR and DSO (STTR), with a link to their
+    own application, and `operaton.open-regels.nl`. Registers such as `roo-uri` are
+    publication methods too, but no module serves them.
+  - **The Operaton module serves `iou-operaton`**, "Operaton as repository in an IOU
+    environment", not every `operaton`: publishing through the LDE backend is what is
+    IOU-specific. A plain Operaton would get a module of its own. The LDE backend deploys
+    to its own Operaton only, so the module is offered only when that is the instance's
+    server (`/v1/dmns/process/deploy-target`) and the server answers. The LDE repository
+    is not changed.
+  - **Upload** a DMN file, **check** it (`/v1/dmns/validate`; errors stop it, warnings do
+    not), and **publish** it (`/v1/dmns/deploy`). Publishing for real needs an author's
+    sign-in, v1's Keycloak sign-in, asked only here: drafting stays anonymous (principle
+    7). Signed out, it is the test deploy where the tier offers one (ACC, localhost), and
+    the attached ruleset says it is removed after 48 hours.
+  - The id is minted by the instance's `publication-id-format`,
+    `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`: the resource id is read from
+    Operaton, whose REST API a browser may read. The CPRMV API describes the published DMN
+    (a `cprmv:DecisionModel`), and it is attached: contract management produces it,
+    execution follows it. Its title is the file's name, and its owner the chosen
+    organisation, since the API gives neither (section 7, item 6).
+  - Not done: testing and evaluating stay with Operaton and the LDE (D10); the id on the
+    decision key waits for CPRMV (section 7, item 10).
 
 **Phase 5: Insight tab**
 
