@@ -1,8 +1,9 @@
 # PLAN: from "TTL editor" to a CPSV editor that follows CPRMV
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
-review of the phase 1 prototype (section 5, P1–P5). Phase 0 is on `feat/cpsv-v2-example`,
-phase 1 on `feat/cpsv-v2-prototype`.
+review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
+Phases 0 and 1 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+merged into `acc` together, later.
 
 Inputs:
 
@@ -843,7 +844,8 @@ The editor depends on these. Each becomes an issue in its repository, written in
    fallback.
 10. **A key-based id for DMNs in Operaton.** Support `DMN1.3_{decisionkey}_{date}_{index}`
     next to the deployment-based id, and prefer it: it survives a redeploy, and it is how
-    the LDE refers to DMNs. The ROADMAP lists it for 0.4.4, but no issue tracks it yet. To
+    the LDE refers to DMNs. The ROADMAP lists it for 0.4.4; it is tracked in
+    open-regels/cprmv#81. To
     settle with it: which version a date selects, the tenant a key is unique in, and
     telling the two forms apart (the method splits on `R`, which keys often contain).
 11. **The metadata the editor and the LDE rely on**, already on the 0.4.4 ROADMAP and not
@@ -935,21 +937,19 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 ## 9. Phases
 
-Each phase is a reviewable batch with its own pull request to `acc`. Before phase 1 a
-feature branch is created. Nothing starts before the current QA work has landed.
+Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
+(pull request #337), and merged into `acc` together once the plan is far enough along.
+Phases 0 and 1 are done.
 
 **Phase 0: decide and propose (no code)**
 
 - Settle D1–D14. D1 is settled in the meeting with the TOOI owners.
 - Open the CPRMV issues of section 7, and the LDE and PRA follow-ups.
-- **Done** (branch `feat/cpsv-v2-example`): section 6.2 is `examples/v2/service-description.ttl`,
+- **Done:** section 6.2 is `examples/v2/service-description.ttl`,
   with the proposals in `cprmvp.ttl` and their shapes in `cprmvp.shacl.ttl`.
-  `examples/v2/validate.sh` runs the three validations; see `examples/v2/README.md`.
+  `examples/v2/validate.sh` runs the validations; see `examples/v2/README.md`.
   Validation changed the example in two places: no `dct:isPartOf` from a process back to its
   service, and an identifier and description on every process.
-- Was: turn section 6.2 into `examples/v2/service-description.ttl`. Validate it with CPRMV's own rdflib and pySHACL setup, against the CPRMV
-  0.4.4 core SHACL and the CPSV-AP 3.2.0 shapes, and write the `cprmvp:` proposals as a
-  small Turtle file with their own SHACL.
 
 **Phase 1: a click-through prototype**
 
@@ -958,7 +958,7 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - It produces exactly the 6.2 file.
 - This is what convinces: the colleague can click through it and diff its output against
   today's.
-- **Done** (branch `feat/cpsv-v2-prototype`): the prototype opens at `/?v2`, next to the
+- **Done:** the prototype opens at `/?v2`, next to the
   current editor, with no configuration and no sign-in. It lives in `src/v2/` and is loaded
   only there.
   - Its output for the example is kept in `examples/v2/service-description.generated.ttl`.
@@ -969,8 +969,8 @@ feature branch is created. Nothing starts before the current QA work has landed.
     fixtures.
   - The channel types filled two gaps in the example: Web is `chan:b37115f83e`, Phone is
     `chan:c05134f579`.
-  - Not in the prototype: creating a ruleset with an instrument, the local variant of a
-    reused ruleset, SHACL in the browser, and publishing.
+  - Not in the prototype: creating a ruleset with an instrument, SHACL in the browser, and
+    publishing.
 - **Done, from the review of the prototype** (P1–P5):
   - The package panel (4.6) shows every file of 6.3, and downloads `service-model.zip`,
     built in the browser with `fflate`. A choice includes none, the direct, or all of the
