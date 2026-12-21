@@ -15,6 +15,7 @@ import {
   rememberRuleset,
   resolveRuleset,
   rulesetsOf,
+  serviceIri,
 } from '../model';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
@@ -275,6 +276,11 @@ function AddRuleset({ draft, update }) {
       (ruleset) => {
         setLookup({ query: text, status: 'found', ruleset });
         setSelected(ruleset.id);
+        // The output of this very service: contract management produces it, so it is in the package.
+        if (ruleset.outputOf && ruleset.outputOf === serviceIri(draft)) {
+          setProcess('contractManagement');
+          setRole('produces');
+        }
       },
       (error) => setLookup({ query: text, status: 'failed', error })
     );

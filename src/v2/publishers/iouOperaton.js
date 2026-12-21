@@ -12,6 +12,7 @@
 
 import { getConfig } from '../../config';
 import { authHeaders } from '../../utils/auth';
+import { extractPrimaryDecisionKey } from '../../utils/dmnHelpers';
 import { getProblemDetail } from '../../utils/problem';
 
 export const IOU_OPERATON = {
@@ -134,3 +135,56 @@ export async function resourceOf(engine, deploymentId, fetchImpl = fetch) {
  */
 export const mintId = (format, values) =>
   format.replace(/\{(\w+)\}/g, (whole, key) => String(values[key] ?? whole));
+
+/**
+ * The decisions of the DMN being published, from the file itself: { decisions, primary }. Each
+ * decision is { key, name, root }; a root is a decision no other decision requires. `primary` is
+ * the key v1's DMN tab and the LDE would use (utils/dmnHelpers.js): the first root, skipping p_*
+ * constants. Any decision key names the whole model in the CPRMV API, so which one does is the
+ * publisher's choice (open-regels/cprmv#101); the author can pick another.
+ */
+export function decisionKeys(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const elements = [...doc.getElementsByTagNameNS('*', 'decision')];
+  const required = new Set(
+    elements.flatMap((d) =>
+      [...d.getElementsByTagNameNS('*', 'requiredDecision')].map((r) =>
+        (r.getAttribute('href') ?? '').replace(/^#/, '')
+      )
+    )
+  );
+  const decisions = elements
+    .map((d) => ({
+      key: d.getAttribute('id') ?? '',
+      name: d.getAttribute('name') || null,
+      root: !required.has(d.getAttribute('id')),
+    }))
+    .filter((d) => d.key);
+  return { decisions, primary: decisions.length ? extractPrimaryDecisionKey(xml) || null : null };
+}
+
+/**
+ * The CPRMV id of a published DMN by its decision key, as the instance's key-id-format writes it
+ * (DMN1.3_{key}_{date}_{index}): the deployment's date and the decision's version in Operaton.
+ * Null where the instance has no key format, so the deployment-based id is used instead.
+ */
+export async function keyedId(instance, engine, { deploymentId, key }, fetchImpl = fetch) {
+  if (!instance.keyIdFormat || !key) return null;
+  const [definitions, deployment] = await Promise.all(
+    [
+      `${engine}/decision-definition?deploymentId=${encodeURIComponent(deploymentId)}&key=${encodeURIComponent(key)}`,
+      `${engine}/deployment/${encodeURIComponent(deploymentId)}`,
+    ].map(async (url) => {
+      const response = await fetchImpl(url);
+      if (!response.ok) throw new Error(`Operaton answered ${response.status}`);
+      return response.json();
+    })
+  );
+  const definition = definitions.find((d) => d.key === key);
+  if (!definition) throw new Error(`deployment ${deploymentId} holds no decision ${key}`);
+  return mintId(instance.keyIdFormat, {
+    key,
+    date: String(deployment.deploymentTime).slice(0, 10),
+    index: definition.version,
+  });
+}

@@ -487,6 +487,27 @@ describe('RulesetsTab', () => {
       });
     });
 
+    test('the output of this very service is preselected as produced, so it goes in the package', async () => {
+      const own = {
+        ...rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1'),
+        id: 'DMN1.3_RechtOpSubsidieThuisbatterij_2026-12-16_27',
+        lineage: 'DMN1.3_RechtOpSubsidieThuisbatterij',
+        title: 'Recht op subsidie',
+        owner: null,
+        source: 'cprmv',
+      };
+      lookUpRuleset.mockResolvedValueOnce(own);
+      renderTab(RulesetsTab, (d) => (d.rulesets = []));
+      fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: own.id } });
+      fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+      await screen.findByText(`The CPRMV API describes ${own.id}, valid from 2026-03-01.`);
+      fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+      expect(draftNow().rulesets).toEqual([
+        { id: own.id, process: 'contractManagement', role: 'produces' },
+      ]);
+      expect(draftNow().variants).toEqual([]);
+    });
+
     test('a look-up the API cannot answer says why, and the Enter key looks up too', async () => {
       renderTab(RulesetsTab);
       const input = screen.getByLabelText('Ruleset');

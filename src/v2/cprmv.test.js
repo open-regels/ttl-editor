@@ -332,6 +332,7 @@ describe('publication methods', () => {
       locationFormat:
         'https://operaton.open-regels.nl/engine-rest/deployment/{deploymentid}/resources/{resourceid}/data',
       idFormat: 'DMN1.3_{deploymentid}R{resourceid}_{date}_{index}',
+      keyIdFormat: 'DMN1.3_{key}_{date}_{index}',
       chain: expect.arrayContaining([
         'operaton.open-regels.nl',
         'iou-operaton',
@@ -369,6 +370,7 @@ describe('publication methods', () => {
         chain: ['a', 'b'],
         locationFormat: 'https://x/{id}',
         idFormat: null,
+        keyIdFormat: null,
       },
     ]);
   });

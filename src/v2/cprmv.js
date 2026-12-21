@@ -215,6 +215,8 @@ export function publicationMethods(graph) {
         chain: chain.map(localName),
         locationFormat: values(node, 'repository-publication-location-format')[0],
         idFormat: values(node, 'publication-id-format')[0] ?? null,
+        // the id built on a decision key, which survives a redeploy (open-regels/cprmv#81)
+        keyIdFormat: values(node, 'key-id-format')[0] ?? null,
         publication: chain.some((iri) => isKind(iri, 'PublicationMethod')),
       };
     })

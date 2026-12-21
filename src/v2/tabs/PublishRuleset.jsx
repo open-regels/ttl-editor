@@ -10,6 +10,8 @@ import {
   backendUrl,
   checkDmn,
   cockpitOf,
+  decisionKeys,
+  keyedId,
   mintId,
   publishDmn,
   readiness,
@@ -100,6 +102,8 @@ function OperatonPanel({ instance, draft, update }) {
   const [file, setFile] = useState(null);
   const [check, setCheck] = useState(null);
   const [step, setStep] = useState(null);
+  // The decision whose key names the model in the CPRMV API (open-regels/cprmv#101).
+  const [key, setKey] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -122,7 +126,10 @@ function OperatonPanel({ instance, draft, update }) {
   const choose = async (event) => {
     const chosen = event.target.files?.[0];
     if (!chosen) return;
-    setFile({ name: chosen.name, xml: await chosen.text() });
+    const xml = await chosen.text();
+    const keys = decisionKeys(xml);
+    setFile({ name: chosen.name, xml, decisions: keys.decisions });
+    setKey(keys.primary);
     setCheck(null);
     setStep(null);
   };
@@ -145,13 +152,18 @@ function OperatonPanel({ instance, draft, update }) {
         { xml: file.xml, filename: file.name },
         { author: isAuthor }
       );
-      const resourceId = await resourceOf(ready.engine, deploymentId);
-      id = mintId(instance.idFormat, {
-        deploymentid: deploymentId,
-        resourceid: resourceId,
-        date: today(),
-        index: 1,
-      });
+      // An author's deploy is named by its decision key, which survives a redeploy. A test
+      // deploy keeps the deployment-based id: its tenant repeats keys of the real decisions.
+      id = isAuthor ? await keyedId(instance, ready.engine, { deploymentId, key }) : null;
+      if (!id) {
+        const resourceId = await resourceOf(ready.engine, deploymentId);
+        id = mintId(instance.idFormat, {
+          deploymentid: deploymentId,
+          resourceid: resourceId,
+          date: today(),
+          index: 1,
+        });
+      }
     } catch (error) {
       setStep({ status: 'failed', error: `It could not be published: ${error.message}.` });
       return;
@@ -209,6 +221,37 @@ function OperatonPanel({ instance, draft, update }) {
           />
         </label>
         {file && <span className="font-mono text-xs">{file.name}</span>}
+      </div>
+      {file?.decisions?.length > 0 && isAuthor && instance.keyIdFormat && (
+        <div className="text-xs text-gray-700">
+          <label htmlFor="v2-publish-key" className="block font-medium mb-1">
+            Name it by the decision
+          </label>
+          <select
+            id="v2-publish-key"
+            className="px-2 py-1 border border-gray-300 rounded"
+            value={key ?? ''}
+            onChange={(e) => setKey(e.target.value)}
+          >
+            {[...file.decisions]
+              .sort((a, b) => Number(b.root) - Number(a.root))
+              .map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.name ? `${d.name} (${d.key})` : d.key}
+                  {d.root ? ', a root decision' : ''}
+                </option>
+              ))}
+          </select>
+          <p className="text-gray-500 mt-1">
+            Any decision&apos;s key names the whole model; this one gives its CPRMV id,{' '}
+            <span className="font-mono">
+              {mintId(instance.keyIdFormat, { key: key ?? '{key}' })}
+            </span>
+            , the date and version as Operaton gives them.
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className={secondaryButton}

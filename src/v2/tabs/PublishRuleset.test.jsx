@@ -7,7 +7,7 @@ import { signIn } from '../../utils/auth';
 import { loadMethods, lookUpRuleset } from '../cprmv';
 import { rulesetById } from '../fixtures/registry';
 import { exampleDraft } from '../model';
-import { checkDmn, publishDmn, readiness, resourceOf } from '../publishers/iouOperaton';
+import { checkDmn, keyedId, publishDmn, readiness, resourceOf } from '../publishers/iouOperaton';
 import PublishRuleset from './PublishRuleset';
 import RulesetsTab from './RulesetsTab';
 
@@ -18,6 +18,7 @@ vi.mock('../publishers/iouOperaton', async (importOriginal) => ({
   checkDmn: vi.fn(),
   publishDmn: vi.fn(),
   resourceOf: vi.fn(),
+  keyedId: vi.fn(),
 }));
 
 const ENGINE = 'https://operaton.open-regels.nl/engine-rest';
@@ -59,10 +60,58 @@ beforeEach(() => {
   checkDmn.mockResolvedValue({ valid: true, summary: { errors: 0, warnings: 0 } });
   publishDmn.mockResolvedValue({ deploymentId: 'd1', tenantId: null });
   resourceOf.mockResolvedValue('r1');
+  // no key format, or no key: the deployment-based id
+  keyedId.mockResolvedValue(null);
 });
 afterEach(() => setAuthState(AUTHOR));
 
+const TWO_ROOTS = `<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/">
+  <decision id="constanten" name="Constanten"/>
+  <decision id="hoogte" name="Hoogte"><informationRequirement><requiredDecision href="#constanten"/></informationRequirement></decision>
+  <decision id="recht" name="Recht"/>
+</definitions>`;
+
 describe('publishing a new ruleset', () => {
+  test('an author names the model by a decision key: v1\u2019s root by default, or another', async () => {
+    const id = 'DMN1.3_recht_2026-12-21_3';
+    keyedId.mockResolvedValueOnce(id);
+    lookUpRuleset.mockImplementationOnce(async () => ({
+      ...structuredClone(rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1')),
+      id,
+      source: 'cprmv',
+    }));
+    renderPanel((d) => (d.rulesets = []));
+    await choose('Operaton in the IOU');
+    fireEvent.change(await screen.findByLabelText('DMN file'), {
+      target: { files: [new File([TWO_ROOTS], 'model.dmn')] },
+    });
+    const key = await screen.findByLabelText('Name it by the decision');
+    expect(key).toHaveValue('hoogte');
+    expect(
+      within(key)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual([
+      'Hoogte (hoogte), a root decision',
+      'Recht (recht), a root decision',
+      'Constanten (constanten)',
+    ]);
+    expect(screen.getByText('DMN1.3_hoogte_{date}_{index}')).toBeInTheDocument();
+    fireEvent.change(key, { target: { value: 'recht' } });
+    expect(screen.getByText('DMN1.3_recht_{date}_{index}')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await screen.findByText('The check finds no errors.');
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText(/Published as/)).toHaveTextContent(`Published as ${id},`);
+    expect(keyedId).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'operaton.open-regels.nl' }),
+      ENGINE,
+      { deploymentId: 'd1', key: 'recht' }
+    );
+    expect(resourceOf).not.toHaveBeenCalled();
+    expect(draftNow().rulesets[0]).toEqual({ id, process: 'contractManagement', role: 'produces' });
+  });
+
   test('offers the CPRMV API’s publication methods that a module serves', async () => {
     renderPanel();
     expect(await screen.findAllByRole('radio')).toHaveLength(4);

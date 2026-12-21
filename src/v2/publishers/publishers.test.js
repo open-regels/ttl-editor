@@ -8,7 +8,9 @@ import {
   backendUrl,
   checkDmn,
   cockpitOf,
+  decisionKeys,
   engineOf,
+  keyedId,
   mintId,
   publishDmn,
   readiness,
@@ -243,5 +245,62 @@ describe('the IOU Operaton module', () => {
     await expect(
       resourceOf(ENGINE, 'd1', answering({ '/resources': json({}, 404) }))
     ).rejects.toThrow('Operaton answered 404');
+  });
+});
+
+describe('naming a DMN by a decision key', () => {
+  const xml = `<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/">
+    <decision id="p_tarief"/>
+    <decision id="hoogte" name="Hoogte"><informationRequirement><requiredDecision href="#recht"/></informationRequirement></decision>
+    <decision id="recht"/>
+  </definitions>`;
+
+  test('the decisions, their roots, and the key v1 would use', () => {
+    expect(decisionKeys(xml)).toEqual({
+      decisions: [
+        { key: 'p_tarief', name: null, root: true },
+        { key: 'hoogte', name: 'Hoogte', root: true },
+        { key: 'recht', name: null, root: false },
+      ],
+      primary: 'hoogte',
+    });
+    expect(decisionKeys('<definitions/>')).toEqual({ decisions: [], primary: null });
+  });
+
+  const instance = { keyIdFormat: 'DMN1.3_{key}_{date}_{index}' };
+  const answers = (definitions, deployment = { deploymentTime: '2026-12-21T10:00:00.000+0000' }) =>
+    vi.fn(async (url) => ({
+      ok: true,
+      json: async () => (url.includes('decision-definition') ? definitions : deployment),
+    }));
+
+  test('the id from the deployment date and the decision\u2019s version in Operaton', async () => {
+    const fetchImpl = answers([{ key: 'recht', version: 27 }]);
+    expect(
+      await keyedId(
+        instance,
+        'https://e/engine-rest',
+        { deploymentId: 'd 1', key: 'recht' },
+        fetchImpl
+      )
+    ).toBe('DMN1.3_recht_2026-12-21_27');
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://e/engine-rest/decision-definition?deploymentId=d%201&key=recht'
+    );
+    expect(fetchImpl).toHaveBeenCalledWith('https://e/engine-rest/deployment/d%201');
+  });
+
+  test('none without a key format or a key; an error when Operaton does not know it', async () => {
+    const fetchImpl = answers([]);
+    expect(await keyedId({}, 'e', { deploymentId: 'd', key: 'k' }, fetchImpl)).toBeNull();
+    expect(await keyedId(instance, 'e', { deploymentId: 'd', key: null }, fetchImpl)).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    await expect(
+      keyedId(instance, 'e', { deploymentId: 'd', key: 'k' }, fetchImpl)
+    ).rejects.toThrow('deployment d holds no decision k');
+    const failing = vi.fn(async () => ({ ok: false, status: 500 }));
+    await expect(keyedId(instance, 'e', { deploymentId: 'd', key: 'k' }, failing)).rejects.toThrow(
+      'Operaton answered 500'
+    );
   });
 });

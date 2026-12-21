@@ -475,9 +475,8 @@ the editor has a publisher module per kind of CPRMV publication method.
     Today that is `iou-operaton`'s `cprmv-serve:publication-id-format`,
     `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`: two generated ids that change
     with every redeploy. The preferred form is an id built on the **decision key** the DMN
-    is deployed with, as the LDE already refers to DMNs. That needs the Operaton method in
-    CPRMV to support it (section 7, item 10); until it does, the editor mints the current
-    form.
+    is deployed with, as the LDE already refers to DMNs. CPRMV now gives it as
+    `cprmv-serve:key-id-format`, `DMN1.3_{key}_{date}_{index}` (section 7, item 10).
   - Testing, evaluating and extracting rules stay out (D10).
 - **Kept apart.** The modules are separate from the editor's tabs, in their own folder
   (`src/v2/publishers/`), each declaring the method types it serves. The tabs only ask "which
@@ -886,9 +885,11 @@ The editor depends on these. Each becomes an issue in its repository, written in
 10. **A key-based id for DMNs in Operaton.** Support `DMN1.3_{decisionkey}_{date}_{index}`
     next to the deployment-based id, and prefer it: it survives a redeploy, and it is how
     the LDE refers to DMNs. The ROADMAP lists it for 0.4.4; it is tracked in
-    open-regels/cprmv#81. To
-    settle with it: which version a date selects, the tenant a key is unique in, and
-    telling the two forms apart (the method splits on `R`, which keys often contain).
+    open-regels/cprmv#81. **Done in CPRMV** as `cprmv-serve:key-id-format`: the date is the
+    deployment's, the index the decision's version in Operaton. Any decision key of a model
+    names the whole model, each under an id of its own, so which key names it is the
+    publisher's choice; the API could tell that such ids are one ruleset (#101). Still open:
+    the tenant a key is unique in, which matters for test deploys.
 11. **The metadata the editor and the LDE rely on**, already on the 0.4.4 ROADMAP and not
     working yet: `cprmv:isBasedOn` from a DMN's knowledge sources, and `cprmv:isOutputOf`
     always naming a service with the right competent authority. The Rulesets tab's
@@ -1180,14 +1181,19 @@ Phases 0 to 5 are done.
     sign-in, v1's Keycloak sign-in, asked only here: drafting stays anonymous (principle
     7). Signed out, it is the test deploy where the tier offers one (ACC, localhost), and
     the attached ruleset says it is removed after 48 hours.
-  - The id is minted by the instance's `publication-id-format`,
-    `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`: the resource id is read from
-    Operaton, whose REST API a browser may read. The CPRMV API describes the published DMN
+  - An author's deploy is named by a **decision key**, by the instance's `key-id-format`,
+    `DMN1.3_{key}_{date}_{index}`, with the deployment's date and the decision's version
+    read from Operaton, whose REST API a browser may read. The key is the author's choice
+    from the file's decisions, roots first; the default is the one v1's DMN tab and the LDE
+    use (the first root decision, skipping `p_*` constants). A test deploy, and an instance
+    without a key format, get the `publication-id-format`,
+    `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`: its tenant repeats the keys of the
+    real decisions. A deployment-based id has no versions, so the Rulesets tab does not
+    ask for a newer one. The CPRMV API describes the published DMN
     (a `cprmv:DecisionModel`), and it is attached: contract management produces it,
     execution follows it. Its title is the file's name, and its owner the chosen
     organisation, since the API gives neither (section 7, item 6).
-  - Not done: testing and evaluating stay with Operaton and the LDE (D10); the id on the
-    decision key waits for CPRMV (section 7, item 10).
+  - Not done: testing and evaluating stay with Operaton and the LDE (D10).
 
 **Phase 5: Insight tab**
 

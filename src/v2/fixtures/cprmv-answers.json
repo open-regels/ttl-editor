@@ -306,6 +306,11 @@
         {
           "@value": "Operaton as repository at open-regels.nl IOU showcase environment"
         }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/key-id-format": [
+        {
+          "@value": "DMN1.3_{key}_{date}_{index}"
+        }
       ]
     },
     {
@@ -325,6 +330,11 @@
       "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
         {
           "@value": "Operaton as repository in an IOU environment"
+        }
+      ],
+      "https://cprmv.open-regels.nl/0.4.4/serve-api/key-id-format": [
+        {
+          "@value": "DMN1.3_{key}_{date}_{index}"
         }
       ]
     },
