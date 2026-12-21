@@ -38,6 +38,8 @@ The new editor:
 - **edits** only the CPSV-AP facts about the service;
 - **attaches** published rulesets by reference, sorted by USM process and echelon;
 - **shows** what those rulesets contain, read-only;
+- **publishes a new ruleset** where no other tool does, through a publisher module for its
+  CPRMV publication method (4.7), and links to the existing tool where there is one;
 - **builds a service model package**: the service description together with the
   organisation's description (read-only, from the official register, plus a logo), the
   rulesets the service owns, and references to the rulesets of other services;
@@ -100,7 +102,7 @@ editor does not invent it on its own.
 | Rules                    | temporal rules                                                                                                                                                             | `cpsv:Rule, cprmv:TemporalRule`                     | **Remove** (no single rules)                                      |
 | Parameters               | parameter values                                                                                                                                                           | `cprmv:ParameterWaarde`                             | **Remove** (they live in rulesets; shown read-only)               |
 | Policy (CPRMV)           | flat rules imported from a saved JSON file of the CPRMV API                                                                                                                | `cprmv:RuleSet` + `cprmv:Rule` with non-0.4.4 terms | **Replace** with a live reference                                 |
-| DMN                      | upload, validate, deploy to Operaton, test, extract rules                                                                                                                  | `cprmv:DecisionModel` + many non-0.4.4 terms        | **Remove from the editor** (another instrument publishes the DMN) |
+| DMN                      | upload, validate, deploy to Operaton, test, extract rules                                                                                                                  | `cprmv:DecisionModel` + many non-0.4.4 terms        | **Becomes the Operaton publisher module** (4.7); test moves (D10) |
 | Concepts                 | labels for DMN inputs and outputs                                                                                                                                          | `skos:Concept` in `…/schemes/dmn-variables`         | **Becomes read-only insight**                                     |
 | Vendor (+ iKnow mapping) | vendor service, certification                                                                                                                                              | `ronl:VendorService`                                | **Remove** (instruments catalogue)                                |
 | Changelog                | release notes, roadmap                                                                                                                                                     | none                                                | **Move** to an "About" entry                                      |
@@ -304,12 +306,13 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
 - **A ruleset that does not exist yet** (contract management):
   1. Pick the instrument to create it with, from the catalogue.
   2. The editor opens or links to that tool.
-  3. If the tool cannot publish, the editor can publish the ruleset together with the
-     service.
+  3. If there is no tool that publishes it, a **publisher module** of the editor does
+     (4.7): for a DMN, upload it and publish it to an Operaton the editor can reach. The
+     publication mints the ruleset's CPRMV id, which the service then references.
   4. Until then the ruleset is listed as a **draft**, and its metadata can be edited.
 - **Not here:**
   - single rules;
-  - DMN deployment or testing (they belong to the DMN instrument, Operaton, and the LDE);
+  - DMN testing and evaluation (they belong to the LDE);
   - editing a published ruleset's metadata.
 
 ### 4.3 Channels
@@ -388,6 +391,52 @@ the draft as it is edited. **Download** gives the package as a zip, built in the
 (`fflate`). An option chooses how much of the other services' rulesets to include
 (6.3).
 
+### 4.7 Ruleset publisher modules
+
+Rulesets are published by their own tools, and the editor references what they publish.
+For some there is no established tool yet, a DMN decision model above all. In the IOU, the
+user then wants to upload the DMN, publish it in the IOU's Operaton (and so in the Linked
+Data Explorer), and get back the identifier the service can reference. The editor offers
+that through **publisher modules**: just as the CPRMV API has a method module per method,
+the editor has a publisher module per kind of CPRMV publication method.
+
+- **Which methods.** The editor reads the CPRMV methods (`/methods`) and follows each
+  method instance's types (`a`), as the CPRMV API does. An instance is a publication
+  method when a type in that chain has `cprmv:methodKind cprmv:PublicationMethod`. In
+  0.4.4 such an instance combines a format with a place to fetch it from:
+
+  | Instance                      | Format (type)            | Publication (type)                           | Publisher module                                       |
+  | ----------------------------- | ------------------------ | -------------------------------------------- | ------------------------------------------------------ |
+  | `repository-overheid-nl-bwb`  | `bwb`                    | `frbr-sru`                                   | a link to the existing application for BWB             |
+  | `repository-overheid-nl-cvdr` | `cvdr`                   | `frbr-sru`                                   | a link to the existing application for CVDR            |
+  | `dso`                         | `sttr`                   | `core-api`                                   | a link to the existing application for STTR            |
+  | `operaton.open-regels.nl`     | `dmn13` (via `operaton`) | `core-web` (via `iou-operaton` → `operaton`) | **Operaton**: upload, check and publish a DMN 1.3 file |
+
+  `operaton` itself has the method kind `ExecutionMethod`; it is a publication method
+  because it is also `a cprmv-serve:core-web`, whose kind is `PublicationMethod`. Without
+  that, the CPRMV API would have nothing to fetch.
+
+- **The Operaton module**, for every instance whose chain passes through
+  `cprmvmethods:operaton`:
+  - The instance says where its server is: `cprmv-serve:repository-publication-location-format`
+    (`https://operaton.open-regels.nl/engine-rest/deployment/{deploymentid}/resources/{resourceid}/data`).
+    The editor offers only the instances whose server it can actually reach.
+  - It offers what the current DMN tab does to publish: **upload** a DMN file, **check**
+    it (the LDE backend's `/v1/dmns/validate`) and **publish** it (`/v1/dmns/deploy`,
+    through the LDE backend, as now). It links to the server's admin pages for anything
+    more.
+  - The publication mints the CPRMV id with `iou-operaton`'s
+    `cprmv-serve:publication-id-format`, `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`,
+    and the ruleset is attached under that id.
+  - Testing, evaluating and extracting rules stay out (D10).
+- **Kept apart.** The modules are separate from the editor's tabs, in their own folder
+  (`src/publishers/`), each declaring the method types it serves. The tabs only ask "which
+  modules can publish a ruleset of this kind" and receive an id back. In the IOU the
+  editor is configured with the `open-regels.nl` methods; elsewhere, with other instances.
+- **Who may publish.** Publishing a ruleset acts for the competent authority, as
+  publishing a service does: it needs the identity of principle 7 (today the Keycloak role
+  `lde-author`, D7). The test deploy that ACC offers to anyone stays an ACC-only aid.
+
 ---
 
 ## 5. Feedback, point by point
@@ -426,6 +475,12 @@ Review of the phase 1 prototype, 18 December 2026:
 | P3  | Show every file of the package, not only the service description                                                                                                                | principle 9, 4.6                             |
 | P4  | Publish hands the package to the IOU: the LDE first; the package's final home is not decided                                                                                    | 4.5, D13                                     |
 | P5  | Show `isBasedOn` between rules, such as `recht-op-subsidie` on `artikel-2`                                                                                                      | 4.4                                          |
+
+Further feedback, 21 December 2026:
+
+| #   | Feedback                                                                                                                                                                                          | Plan               |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| P6  | Rulesets with no established publication tool, such as a DMN: upload and publish it in the IOU's Operaton from the editor, through a publisher module per CPRMV publication method, kept separate | 4.7, D10, phase 4b |
 
 ---
 
@@ -745,7 +800,9 @@ The editor depends on these. Each becomes an issue in its repository, written in
 
 **Linked Data Explorer:** index the service-description repository into its knowledge
 graph, replacing the TriplyDB per-service graphs. The chain composer reads binding
-rulesets.
+rulesets. For the Operaton publisher module (4.7): the deploy endpoint returns the
+deployment and resource ids, so the editor can mint the CPRMV id, and a newly published
+DMN is fetchable through the CPRMV API's `operaton.open-regels.nl` method.
 
 **PRA:**
 
@@ -774,7 +831,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 | D7  | **Who may publish, and how**                             | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                         |
 | D8  | **Number of USM processes in the UI**                    | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                     |
 | D9  | **Rollout**                                              | replace in place; or a v2 next to v1 at a separate path until it can do everything users need                                                                                                                                                                                          | v2 next to v1: the current editor keeps working while v2 grows                                                                                                                                                                                                                                                      |
-| D10 | **DMN deploy and test** (today in the DMN tab)           | drop it; or move it to the LDE or a separate tool                                                                                                                                                                                                                                      | move it (the LDE already has DMN tooling); not part of the CPSV editor                                                                                                                                                                                                                                              |
+| D10 | **DMN deploy and test** (today in the DMN tab)           | drop it; or move it to the LDE or a separate tool; or keep publishing, as a separate publisher module                                                                                                                                                                                  | **revised 21 December 2026:** upload, check and publish become the Operaton publisher module (4.7), separate from the tabs; testing, evaluating and extracting rules move to the LDE, which already has DMN tooling                                                                                                 |
 | D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                      |
 | D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | not decided. Phase 7 starts with the LDE, which the current editor already publishes to (description and logo); the package's home follows from D4                                                                                                                                                                  |
 
@@ -872,6 +929,14 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - A local variant for every reused ruleset.
 - Check for one version per reference date.
 
+**Phase 4b: ruleset publisher modules**
+
+- The selection of publication methods from `/methods` by their type chains (4.7).
+- Link-out modules for BWB, CVDR and STTR.
+- The Operaton module: reachable instances only; upload, check and publish through the
+  LDE backend; the minted id attached as the new ruleset.
+- It ports the publishing half of today's DMN tab, which phase 8 removes.
+
 **Phase 5: Insight tab**
 
 - Rules, parameters and concepts from the attached rulesets.
@@ -924,7 +989,8 @@ feature branch is created. Nothing starts before the current QA work has landed.
   fixtures and a backend proxy. The editor's timing follows CPRMV's 0.4.5 roadmap
   (Q1 2027).
 - **Users lose features they use.**
-  - DMN deploy and test, and the iKnow import, move rather than vanish (D10).
+  - DMN publishing stays, as the Operaton publisher module; DMN testing and the iKnow
+    import move rather than vanish (D10).
   - Cost and temporal rules are dropped deliberately. Say so in the release notes.
 - **D1 stays open for a long time.** The editor is built so that the IRI pattern is one
   configuration value, and drafts can be re-keyed before their first publish.
