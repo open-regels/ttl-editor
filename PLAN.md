@@ -944,7 +944,7 @@ Phases 0, 1 and 2 are done.
 
 **Phase 0: decide and propose (no code)**
 
-- Settle D1–D14. D1 is settled in the meeting with the TOOI owners.
+- Settle D1–D15. D1 is settled in the meeting with the TOOI owners.
 - Open the CPRMV issues of section 7, and the LDE and PRA follow-ups.
 - **Done:** section 6.2 is `examples/v2/service-description.ttl`,
   with the proposals in `cprmvp.ttl` and their shapes in `cprmvp.shacl.ttl`.
