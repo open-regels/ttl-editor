@@ -224,8 +224,9 @@ They are rewritten as part of phase 8, not patched before then.
 
 ### 4.1 Service
 
-- **Organisation:** a search field backed by the CPRMV API's ROO method; until that API
-  allows it, by TOOI and ROO directly (phase 3). A choice stores
+- **Organisation:** a search field backed by the CPRMV API's ROO method. Until that API
+  has a search, the search runs on TOOI, and the description comes from its `roo-uri`
+  method (phases 3 and 4). A choice stores
   the **TOOI IRI** (for example `https://identifier.overheid.nl/tooi/id/provincie/pv24`).
   - The organisation's description is taken from ROO and shown **read-only**: name, type,
     homepage, and whatever else ROO provides. The package gets it as a CPOV
@@ -828,6 +829,11 @@ The editor depends on these. Each becomes an issue in its repository, written in
    type. Today there is only the whole catalogue (heavy) or a lookup by code or URI. For
    the package, the lookup also returns the organisation as a CPOV
    `cv:PublicOrganisation`, with whatever more ROO provides.
+   - **Since #93 the editor describes the organisation through `roo-uri`**, the record a
+     browser can no longer get from ROO itself (see phase 3). Still missing, asked in #80:
+     the search; the contact details, so the website, which the editor still reads from
+     ROO's `/contact`; the CPOV form; and an id that does not need the URI encoded twice
+     (`/rules/ROOURIhttps%253A%252F…`).
    - **A logo suggestion**: given an organisation's homepage, propose its logo (the icons
      and logo images the page declares). A browser cannot fetch other sites, so this runs
      on a server: here or in the LDE backend.
@@ -1070,9 +1076,11 @@ Phases 0 to 4 are done.
     does not know, the search hit is enough, without a homepage. The government level
     follows from the kind of organisation in the TOOI IRI.
     Since 21 December 2026 ROO refuses its main record (403) to every request that
-    carries an `Origin` header, so to every browser, while `/contact` still answers. The
-    editor treats that refusal as "not known": the search hit gives the name, `/contact`
-    the homepage. To be reported to KOOP.
+    carries an `Origin` header, so to every browser, while `/contact` still answers
+    (a report to KOOP is drafted). The CPRMV API fetches it server-side, so since its CORS headers
+    (#93) the editor reads the record through the API's `roo-uri` method instead, and
+    only the website still comes from ROO's `/contact`. An organisation neither knows is
+    described by its search hit.
   - The draft now holds the organisation itself, as ROO describes it, not only its IRI, and
     Open reads it back from `organisation.ttl`.
   - The TOP list is loaded from the resolver once per session, with a copy in the editor

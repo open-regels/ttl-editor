@@ -271,7 +271,7 @@ function AboutDialog({ onClose }) {
         </p>
         <p>
           Phase 3 made the Service tab live: the organisation is searched in TOOI and described by
-          ROO, and the themes are the TOOI TOP list from its resolver.
+          ROO, now through the CPRMV API, and the themes are the TOOI TOP list from its resolver.
         </p>
         <p>
           Phase 4 made the Rulesets tab live: a ruleset is added by its CPRMV id or a reference, and

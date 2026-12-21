@@ -147,7 +147,7 @@ function LogoField({ draft, update }) {
 
 /**
  * The search: TOOI by name or code while the user types, then ROO's description of the
- * organisation chosen (organisations.js). Each search waits for a pause in the typing and
+ * organisation chosen, through the CPRMV API (organisations.js). Each search waits for a pause in the typing and
  * replaces the one before it.
  */
 function OrganisationSearch({ onChoose }) {
@@ -244,7 +244,7 @@ function OrganisationPicker({ draft, update }) {
   return (
     <Section
       title="Organisation"
-      hint="Searched in TOOI and described by ROO, live; through the CPRMV API once it allows it (open-regels/cprmv#80). The TOOI identifier is stored. Read-only: the CPSV editor is not a CPOV editor."
+      hint="Searched in TOOI, and described by ROO through the CPRMV API, live. The TOOI identifier is stored. Read-only: the CPSV editor is not a CPOV editor."
     >
       {org ? (
         <div className="p-4 rounded-lg border border-gray-200 bg-gray-50">

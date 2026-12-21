@@ -1,12 +1,15 @@
 // The competent authority, live (PLAN.md, 4.1 and phase 3): searched by name or code, and
 // described as the register of public organisations (ROO) describes it.
 //
-// PLAN.md routes this through the CPRMV API's ROO method. That API has no CORS and no search
-// yet (open-regels/cprmv#80), so until it does the editor asks the sources behind it, both of
-// which a browser may call:
+// PLAN.md routes this through the CPRMV API, whose register methods can serve other kinds of
+// service organisations, and other countries, later. Its ROO method by URI (roo-uri) gives the
+// organisation's record, and a browser may call it since open-regels/cprmv#93. What the API does
+// not serve yet comes from the sources behind it (open-regels/cprmv#80):
 // - the search: TOOI's SPARQL endpoint, which holds every TOOI organisation;
-// - the description: ROO's own API, api-organisaties.overheid.nl, by TOOI URI (no key needed).
+// - the website: ROO's own API, /contact, by TOOI URI (no key needed).
 // Only this module knows where an organisation comes from.
+
+import { apiBase } from './cprmv';
 
 export const TOOI_SPARQL = 'https://standaarden.overheid.nl/tooi/sparql';
 export const ROO_API = 'https://api-organisaties.overheid.nl/v1/overheidsorganisaties';
@@ -109,24 +112,61 @@ function homepageOf(contact) {
 }
 
 /**
- * The organisation as the draft holds it, from a search hit and what ROO adds:
+ * The CPRMV API's ruleset id for an organisation's ROO record: roo-uri's format
+ * ROOURI{uri}_{date}_{index}, without date and index (the record as it is today). The URI goes
+ * in encoded, and the id is encoded again as a path segment.
+ */
+export const rooUriId = (iri) => `ROOURI${encodeURIComponent(iri)}`;
+
+/** The record's fields, which roo-uri gives as rules: { label: 'provincie Flevoland', … }. */
+function recordOf(answer) {
+  const local = (iri) => iri.split(/[#/]/).pop();
+  const entry = (o, name) => Object.entries(o ?? {}).find(([k]) => local(k) === name)?.[1];
+  return Object.fromEntries(
+    Object.entries(entry(answer, 'hasPart') ?? {})
+      .map(([key, rule]) => [entry(rule, 'id') ?? key, entry(rule, 'definition')])
+      .filter(([, value]) => typeof value === 'string')
+  );
+}
+
+/** The record from the CPRMV API, or null where neither it nor ROO knows the organisation. */
+async function rooRecord(iri, { signal, fetchImpl }) {
+  const url = `${apiBase()}/rules/${encodeURIComponent(rooUriId(iri))}`;
+  const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    // not JSON: the status says enough
+  }
+  // ROO's own "not known" comes back as an error of the API: {"error": "HTTP Error 404: …"}.
+  if (response.status === 404 || /\b40[34]\b/.test(body?.error ?? '')) return null;
+  if (!response.ok || body?.error)
+    throw new Error(`the CPRMV API answered ${body?.error ?? response.status}`);
+  return recordOf(body);
+}
+
+/**
+ * The organisation as the draft holds it, from a search hit and what the register adds:
  * { iri, code, name, type, slug, homepage, spatial }. ROO does not hold every TOOI
- * organisation; for one it does not know, the hit is enough, without a homepage. The same
- * holds for a part ROO refuses (403): since 21 December 2026 it refuses its main record to
- * every request with an Origin header, so to every browser, while /contact still answers.
+ * organisation; for one it does not know, the hit is enough, without a homepage.
  * Jurisdiction: ROO gives the country; the organisation's own territory joins once the
  * register provides it (PLAN.md, 4.1).
  */
 export async function describeOrganisation(hit, { signal, fetchImpl = fetch } = {}) {
-  const base = `${ROO_API}/${encodeURIComponent(hit.iri)}`;
-  const get = async (url) => {
+  const contactOf = async () => {
+    const url = `${ROO_API}/${encodeURIComponent(hit.iri)}/contact`;
     const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal });
-    // Not known (404) or refused (403): the search hit stands in for what is missing.
+    // Not known (404), or refused (403, as ROO refuses its main record to browsers since 21
+    // December 2026): the organisation is described without a website.
     if (response.status === 404 || response.status === 403) return null;
     if (!response.ok) throw new Error(`ROO answered ${response.status}`);
     return response.json();
   };
-  const [details, contact] = await Promise.all([get(base), get(`${base}/contact`)]);
+  const [details, contact] = await Promise.all([
+    rooRecord(hit.iri, { signal, fetchImpl }),
+    contactOf(),
+  ]);
   const name = details?.label ? asName(details.label) : hit.name;
   const short = details?.voorkeursnaamExclSoort ?? details?.officieleNaamExclSoort;
   return {

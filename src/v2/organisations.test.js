@@ -1,8 +1,10 @@
+import { apiBase } from './cprmv';
 import {
   describeOrganisation,
   governmentLevel,
   partsOfIri,
   ROO_API,
+  rooUriId,
   searchOrganisations,
   searchQuery,
   slugOf,
@@ -87,22 +89,39 @@ describe('the organisation description', () => {
     name: 'Gemeente Utrecht',
     slug: 'utrecht',
   };
+  const C = 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#';
+  /** The record as the CPRMV API's roo-uri method gives it: ROO's fields as rules. */
+  const record = (fields) =>
+    json({
+      [`${C}type`]: `${C}RuleSet`,
+      [`${C}hasPart`]: {
+        ...Object.fromEntries(
+          Object.entries(fields).map(([id, definition]) => [
+            id,
+            { [`${C}type`]: `${C}Rule`, [`${C}id`]: id, [`${C}definition`]: definition },
+          ])
+        ),
+        // a field that is a list is a rule with parts, and is not read
+        owmsId: { [`${C}id`]: 'owmsId', [`${C}hasPart`]: {} },
+      },
+    });
   const answering = (details, contact) =>
     vi.fn(async (url) => (url.endsWith('/contact') ? contact : details));
+  const websites = json({
+    internetadressen: [
+      { url: 'https://www.utrecht.nl/en', label: 'english' },
+      { url: 'https://www.utrecht.nl', label: 'algemeen' },
+    ],
+  });
 
-  test('takes the name and the general website from ROO, by TOOI IRI', async () => {
+  test('the record from the CPRMV API (roo-uri), the general website from ROO', async () => {
     const fetchImpl = answering(
-      json({
+      record({
         label: 'gemeente Utrecht',
         organisatiecode: 'gm0344',
         voorkeursnaamExclSoort: 'Utrecht',
       }),
-      json({
-        internetadressen: [
-          { url: 'https://www.utrecht.nl/en', label: 'english' },
-          { url: 'https://www.utrecht.nl', label: 'algemeen' },
-        ],
-      })
+      websites
     );
     expect(await describeOrganisation(hit, { fetchImpl })).toEqual({
       iri: GM0344,
@@ -114,57 +133,71 @@ describe('the organisation description', () => {
       spatial: ['http://publications.europa.eu/resource/authority/country/NLD'],
     });
     expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
-      `${ROO_API}/${encodeURIComponent(GM0344)}`,
+      `${apiBase()}/rules/ROOURIhttps%253A%252F%252Fidentifier.overheid.nl%252Ftooi%252Fid%252Fgemeente%252Fgm0344`,
       `${ROO_API}/${encodeURIComponent(GM0344)}/contact`,
     ]);
+  });
+
+  test('the id is the URI, encoded, after ROOURI', () => {
+    expect(rooUriId(GM0344)).toBe(
+      'ROOURIhttps%3A%2F%2Fidentifier.overheid.nl%2Ftooi%2Fid%2Fgemeente%2Fgm0344'
+    );
   });
 
   test('falls back to the first website, and to the official name', async () => {
     const org = await describeOrganisation(hit, {
       fetchImpl: answering(
-        json({ label: 'gemeente Utrecht', officieleNaamExclSoort: "'s-Hertogenbosch" }),
+        record({ label: 'gemeente Utrecht', officieleNaamExclSoort: "'s-Hertogenbosch" }),
         json({ internetadressen: [{ url: 'https://example.nl', label: 'other' }] })
       ),
     });
     expect(org).toMatchObject({ homepage: 'https://example.nl', slug: 's-hertogenbosch' });
   });
 
-  test('an organisation ROO does not know is described by the search hit alone', async () => {
+  test.each([
+    ['the API says 404', json({}, 404)],
+    ['ROO says 404 through the API', json({ error: 'HTTP Error 404: Not Found' }, 502)],
+    ['ROO refuses through the API', json({ error: 'HTTP Error 403: Forbidden' }, 502)],
+  ])('an organisation the register does not give (%s) is the search hit', async (_, details) => {
     const org = await describeOrganisation(hit, {
-      fetchImpl: answering(json({}, 404), json({}, 404)),
+      fetchImpl: answering(details, json({}, 404)),
     });
     expect(org).toMatchObject({ name: 'Gemeente Utrecht', code: 'gm0344', homepage: null });
   });
 
-  test('a record ROO refuses (403) is the search hit, with the homepage from /contact', async () => {
+  test('a website ROO refuses (403) is left out', async () => {
     const org = await describeOrganisation(hit, {
-      fetchImpl: answering(
-        json({}, 403),
-        json({ internetadressen: [{ url: 'https://www.utrecht.nl', label: 'algemeen' }] })
-      ),
+      fetchImpl: answering(record({ label: 'gemeente Utrecht' }), json({}, 403)),
     });
-    expect(org).toEqual({
-      iri: GM0344,
-      code: 'gm0344',
-      name: 'Gemeente Utrecht',
-      type: 'gemeente',
-      slug: 'utrecht',
-      homepage: 'https://www.utrecht.nl',
-      spatial: ['http://publications.europa.eu/resource/authority/country/NLD'],
-    });
+    expect(org).toMatchObject({ name: 'Gemeente Utrecht', homepage: null });
   });
 
   test('ROO without websites gives no homepage', async () => {
     const org = await describeOrganisation(hit, {
-      fetchImpl: answering(json({ label: 'gemeente Utrecht' }), json({})),
+      fetchImpl: answering(record({ label: 'gemeente Utrecht' }), json({})),
     });
     expect(org.homepage).toBeNull();
   });
 
-  test('says when ROO fails', async () => {
+  test.each([
+    ['the API fails', json({ error: 'boom' }, 500), json({}), 'the CPRMV API answered boom'],
+    [
+      'the API fails without JSON',
+      {
+        ok: false,
+        status: 503,
+        json: async () => {
+          throw new SyntaxError('x');
+        },
+      },
+      json({}),
+      'the CPRMV API answered 503',
+    ],
+    ['ROO fails', record({ label: 'x' }), json({}, 500), 'ROO answered 500'],
+  ])('says when %s', async (_, details, contact, message) => {
     await expect(
-      describeOrganisation(hit, { fetchImpl: answering(json({}, 500), json({})) })
-    ).rejects.toThrow('ROO answered 500');
+      describeOrganisation(hit, { fetchImpl: answering(details, contact) })
+    ).rejects.toThrow(message);
   });
 });
 

@@ -100,7 +100,8 @@ afterEach(async () => {
 });
 
 /**
- * No test reaches TOOI or ROO (the v2 Service tab, PLAN.md phase 3).
+ * No test reaches TOOI, ROO or the CPRMV API for an organisation (the v2 Service tab, PLAN.md
+ * phase 3).
  *
  * The organisation search and description answer from the fixture organisations, and the
  * TOP list is the editor's own copy, so a test sees the same answers on every machine and
