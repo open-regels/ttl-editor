@@ -2,6 +2,7 @@
 @prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
 @prefix cprmvp:       <https://standaarden.open-regels.nl/standards/cprmv/proposed#> .
 @prefix cpsv:         <http://purl.org/vocab/cpsv#> .
+@prefix cv:           <http://data.europa.eu/m8g/> .
 @prefix dct:          <http://purl.org/dc/terms/> .
 @prefix owl:          <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:         <http://www.w3.org/2000/01/rdf-schema#> .
@@ -61,6 +62,66 @@ cprmvp:RiskManagement
     a skos:Concept ; skos:inScheme cprmvp:UsmProcesses ;
     skos:broader cprmvp:SupportProcess ;
     skos:prefLabel "Risk management"@en , "Risicobeheer"@nl .
+
+# --- Channels (decisions D5 and D15).
+#     The PRA, a PA and an API have no Europass channel type of their own. Their channel keeps
+#     the Europass type "Other" (c_8106f76d) as its one dct:type (CPSV-AP allows one), and
+#     says which with cprmvp:channelType, so any reader can find the services a PRA or a PA
+#     can answer for.
+
+cprmvp:ChannelTypes
+    a skos:ConceptScheme ;
+    rdfs:label "Channel types the Europass table has no type for"@en .
+
+cprmvp:PraChannel
+    a skos:Concept ; skos:inScheme cprmvp:ChannelTypes ;
+    skos:prefLabel "Personal Regulations Assistant"@en , "Persoonlijke Regelingen Assistent"@nl ;
+    skos:definition "An assistant on the user's device that can answer for many services, from their published rulesets."@en .
+
+cprmvp:PaChannel
+    a skos:Concept ; skos:inScheme cprmvp:ChannelTypes ;
+    skos:prefLabel "Personal Assistant"@en , "Persoonlijke Assistent"@nl ;
+    skos:definition "A hosted assistant for one service, following the published versions of its rulesets."@en .
+
+cprmvp:ApiChannel
+    a skos:Concept ; skos:inScheme cprmvp:ChannelTypes ;
+    skos:prefLabel "API"@en , "API"@nl .
+
+#     CPSV-AP 3.2.0 gives a cv:Channel no phone, URL or address; a cv:ContactPoint has them,
+#     and hangs from the service (cv:contactPoint). This links a channel to its own.
+
+cprmvp:channelType
+    a owl:ObjectProperty ;
+    rdfs:label "channel type"@en ;
+    rdfs:comment "Which channel this is, where its Europass type is \"Other\"."@en ;
+    rdfs:domain cv:Channel ;
+    rdfs:range skos:Concept .
+
+cprmvp:contactPoint
+    a owl:ObjectProperty ;
+    rdfs:label "contact point"@en ;
+    rdfs:comment "The contact point that gives this channel's details: its page, phone, e-mail, address and opening hours."@en ;
+    rdfs:domain cv:Channel ;
+    rdfs:range cv:ContactPoint .
+
+cprmvp:accessType
+    a owl:ObjectProperty ;
+    rdfs:label "access type"@en ;
+    rdfs:comment "How an API channel is accessed."@en ;
+    rdfs:domain cv:Channel ;
+    rdfs:range skos:Concept .
+
+cprmvp:AccessTypes
+    a skos:ConceptScheme ;
+    rdfs:label "Access types of an API channel"@en .
+
+cprmvp:OpenAccess
+    a skos:Concept ; skos:inScheme cprmvp:AccessTypes ;
+    skos:prefLabel "Open (fair use)"@en .
+
+cprmvp:IamRequired
+    a skos:Concept ; skos:inScheme cprmvp:AccessTypes ;
+    skos:prefLabel "IAM required"@en .
 
 # --- A process operates under a ruleset (open decision D3).
 #     cpsv:follows has the range cpsv:Rule, and a CPRMV ruleset is not a cpsv:Rule.

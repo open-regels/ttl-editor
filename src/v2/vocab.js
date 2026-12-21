@@ -19,6 +19,7 @@ export const NS = {
   chan: 'http://data.europa.eu/snb/com-channel/',
   skos: 'http://www.w3.org/2004/02/skos/core#',
   foaf: 'http://xmlns.com/foaf/0.1/',
+  locn: 'http://www.w3.org/ns/locn#',
   prov: 'http://www.w3.org/ns/prov#',
   rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
   org: 'http://www.w3.org/ns/org#',
@@ -65,8 +66,11 @@ export const ECHELONS = [
 ];
 
 /**
- * Europass channel types that fit a public service. `pra` is the editor's own
- * channel type: in the Turtle it is "Other", as the CPRMV API's own channel is.
+ * Europass channel types that fit a public service. The PRA, a PA and an API have no Europass
+ * type of their own: in the Turtle they are "Other", as the CPRMV API's own channel is, and
+ * cprmvp:channelType, a cprmvp: concept (`concept`), says which (decision D15): CPSV-AP allows
+ * a channel one dct:type. `fields` are the
+ * details a channel of the type has; they go on its cv:ContactPoint (decision D5).
  */
 export const CHANNEL_TYPES = [
   { key: 'web', code: 'b37115f83e', label: 'Web', fields: ['url'] },
@@ -82,11 +86,39 @@ export const CHANNEL_TYPES = [
   { key: 'app', code: 'c_297a6085', label: 'Mobile app', fields: ['url'] },
   { key: 'chatbot', code: 'c_bac887be', label: 'Chatbot', fields: ['url'] },
   { key: 'video', code: 'c_2a9bfda3', label: 'Video call', fields: ['url', 'openingHours'] },
-  { key: 'pra', code: 'c_8106f76d', label: 'PRA (Personal Regulations Assistant)', fields: [] },
+  {
+    key: 'api',
+    code: 'c_8106f76d',
+    concept: 'ApiChannel',
+    label: 'API',
+    fields: ['url', 'accessType'],
+  },
+  {
+    key: 'pra',
+    code: 'c_8106f76d',
+    concept: 'PraChannel',
+    label: 'PRA (Personal Regulations Assistant)',
+    fields: [],
+  },
+  {
+    key: 'pa',
+    code: 'c_8106f76d',
+    concept: 'PaChannel',
+    label: 'PA (Persoonlijke Assistent, for this service only)',
+    fields: ['url'],
+  },
   { key: 'other', code: 'c_8106f76d', label: 'Other', fields: [] },
 ];
 
 export const channelTypeByKey = (key) => CHANNEL_TYPES.find((c) => c.key === key);
+
+/** How an API channel is accessed (PLAN.md, 4.3): v1's accessType, as cprmvp: concepts. */
+export const ACCESS_TYPES = [
+  { key: 'open', concept: 'OpenAccess', label: 'Open (fair use)' },
+  { key: 'iam', concept: 'IamRequired', label: 'IAM required' },
+];
+
+export const accessTypeByKey = (key) => ACCESS_TYPES.find((a) => a.key === key);
 
 /** ISO 639 codes the EU language table uses, for the languages rulesets come in. */
 export const LANGUAGES = {

@@ -5,6 +5,7 @@
 
 import { methodOf } from './fixtures/registry';
 import { attachedRulesetIds, isForeign, organisationOf, resolveRuleset, rulesetsOf } from './model';
+import { webAddress } from './serialize';
 import { LANGUAGES, PROCESSES } from './vocab';
 
 const finding = (level, tab, message) => ({ level, tab, message });
@@ -73,29 +74,62 @@ function publishedInExecution(draft) {
     );
 }
 
-/** The PRA channel needs a decision model and an explanation per offered language. */
-function praReadiness(draft) {
-  const usesPra = draft.processes.execution.channels.some((c) => c.type === 'pra');
-  if (!usesPra) return [];
+/**
+ * Readiness of the assistants (PLAN.md, 4.3). The PRA and a PA both need a decision model in
+ * execution and an explanation in every language the service is offered in. The PRA may also
+ * use a Q&A model and a binding. A PA, hosted for this service alone, also needs its address,
+ * and reads the published versions of its rules from the CPRMV API, so each ruleset it
+ * follows must be one the API knows. Messages start with "PRA channel: " or "PA channel: ".
+ */
+function assistantReadiness(draft, type) {
+  const channels = draft.processes.execution.channels.filter((c) => c.type === type);
+  if (channels.length === 0) return [];
+  const label = type === 'pra' ? 'PRA channel' : 'PA channel';
   const followed = rulesetsOf(draft, 'execution').map(({ id }) => resolveRuleset(draft, id));
+  const kind = (r) => methodOf(r)?.kind;
   const out = [];
-  if (!followed.some((r) => methodOf(r).kind === 'Decision model'))
-    out.push(finding('error', 'channels', 'PRA channel: execution follows no decision model.'));
+  const add = (level, message) => out.push(finding(level, 'channels', `${label}: ${message}`));
+  if (!followed.some((r) => kind(r) === 'Decision model'))
+    add('error', 'execution follows no decision model.');
   const offered = Object.keys(draft.title).filter((l) => draft.title[l]?.trim());
   for (const lang of offered) {
-    if (!followed.some((r) => methodOf(r).kind === 'Explanation' && r.language === lang))
-      out.push(
-        finding(
-          'error',
-          'channels',
-          `PRA channel: no explanation in ${LANGUAGES[lang].label}, while the service has a title in it.`
-        )
+    if (!followed.some((r) => kind(r) === 'Explanation' && r.language === lang))
+      add(
+        'error',
+        `no explanation in ${LANGUAGES[lang].label}, while the service has a title in it.`
       );
   }
-  if (!followed.some((r) => methodOf(r).kind === 'Q&A model'))
-    out.push(
-      finding('info', 'channels', 'PRA channel: a Q&A model is optional, and not attached.')
+  if (type === 'pra') {
+    if (!followed.some((r) => kind(r) === 'Q&A model'))
+      add('info', 'a Q&A model is optional, and not attached.');
+    if (!followed.some((r) => r.echelon === 'Ontologic'))
+      add('info', 'a binding (ontologic echelon) is optional, and not attached.');
+    return out;
+  }
+  for (const c of channels.filter((c) => !c.url?.trim()))
+    add('error', `${c.id} has no address: give the address of the PA.`);
+  // a draft this service produces is published with it (principle 3 says so)
+  for (const r of followed.filter((r) => r.status === 'published' && r.source !== 'cprmv'))
+    add(
+      'error',
+      `the CPRMV API does not know ${r.id}, so the PA cannot read its published versions.`
     );
+  return out;
+}
+
+/** A URL the Turtle cannot hold: only http and https addresses are written (decision D5). */
+function addresses(draft) {
+  const out = [];
+  for (const process of PROCESSES)
+    for (const c of draft.processes[process.key].channels)
+      if (c.url?.trim() && !webAddress(c.url))
+        out.push(
+          finding(
+            'error',
+            'channels',
+            `${process.label}: the address of channel ${c.id} is not a web address (http or https), so it is left out.`
+          )
+        );
   return out;
 }
 
@@ -151,7 +185,9 @@ export function runChecks(draft) {
     ...required(draft),
     ...oneVersionPerDate(draft),
     ...publishedInExecution(draft),
-    ...praReadiness(draft),
+    ...assistantReadiness(draft, 'pra'),
+    ...assistantReadiness(draft, 'pa'),
+    ...addresses(draft),
     ...coverage(draft),
     ...reuseThroughVariants(draft),
     ...logo(draft),

@@ -600,6 +600,47 @@ describe('ChannelsTab', () => {
     expect(draftNow().processes.execution.channels.map((c) => c.id)).toEqual(['pra']);
   });
 
+  test('an API channel has a base URL and an access type', () => {
+    renderTab(ChannelsTab);
+    fireEvent.change(screen.getAllByLabelText('Type (Europass channel types)')[0], {
+      target: { value: 'api' },
+    });
+    fireEvent.change(screen.getByLabelText('Base URL'), {
+      target: { value: 'https://api.example.org' },
+    });
+    expect(screen.getByLabelText('Access')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Access'), { target: { value: 'iam' } });
+    expect(draftNow().processes.execution.channels[0]).toMatchObject({
+      type: 'api',
+      url: 'https://api.example.org',
+      accessType: 'iam',
+    });
+    fireEvent.change(screen.getByLabelText('Access'), { target: { value: '' } });
+    expect(draftNow().processes.execution.channels[0].accessType).toBeUndefined();
+  });
+
+  test('a PA channel: its address, where it comes from, and its readiness', () => {
+    renderTab(ChannelsTab, (d) => {
+      d.processes.execution.channels.push({ id: 'pa', type: 'pa', description: '' });
+    });
+    expect(
+      screen.getByText(/No channel publisher module is configured to generate a PA/)
+    ).toBeInTheDocument();
+    const block = screen.getByRole('region', { name: 'PA readiness' });
+    expect(
+      within(block).getByText('pa has no address: give the address of the PA.')
+    ).toBeInTheDocument();
+    expect(within(block).queryByText('Ready.')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Address of the PA'), {
+      target: { value: 'https://pa.example.org' },
+    });
+    expect(within(block).queryByText(/has no address/)).not.toBeInTheDocument();
+    // the PRA's block is there beside it, and ready
+    expect(
+      within(screen.getByRole('region', { name: 'PRA readiness' })).getByText('Ready.')
+    ).toBeInTheDocument();
+  });
+
   test('without an organisation a channel has no IRI yet', () => {
     renderTab(ChannelsTab, (d) => (d.organisation = null));
     expect(screen.queryByText(/kanaal\/web/)).not.toBeInTheDocument();

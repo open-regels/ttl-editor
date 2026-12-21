@@ -15,6 +15,8 @@
 @prefix top:          <https://identifier.overheid.nl/tooi/def/thes/top/> .
 @prefix lang:         <http://publications.europa.eu/resource/authority/language/> .
 @prefix chan:         <http://data.europa.eu/snb/com-channel/> .
+@prefix locn:         <http://www.w3.org/ns/locn#> .
+@prefix foaf:         <http://xmlns.com/foaf/0.1/> .
 
 # --- The service catalog of Provincie Flevoland: a CPRMV ruleset, one version of it.
 #     Written by the publish step, not by hand. Immutable once published.
@@ -103,12 +105,13 @@
     dct:type chan:b37115f83e ;                     # "Web", Europass channel table
     dct:description "Aanvragen via het subsidieloket van de provincie."@nl ;
     cv:ownedBy <https://identifier.overheid.nl/tooi/id/provincie/pv24> .
-    # plus the application URL (property to settle: D5)
+    # an application URL would go on its cv:ContactPoint as cv:contactPage (D5)
 
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/pra>
     a cv:Channel ;
     dct:identifier "pra" ;
     dct:type chan:c_8106f76d ;                     # "Other", as the CPRMV API's own API channel uses
+    cprmvp:channelType cprmvp:PraChannel ;         # PROPOSED: which "Other" (D15)
     dct:description "Persoonlijke Regelingen Assistent: check en uitleg op het eigen apparaat."@nl .
 
 # --- USM process 3: support (incident, change and risk management, bundled)
@@ -120,11 +123,21 @@
     dct:title "Subsidie thuisbatterij: ondersteuning"@nl ;
     dct:description "Vragen, incidenten, wijzigingen en risico's rond de subsidie."@nl ;
     cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
-    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon> .
+    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon> ;
+    # the channel's contact point, where a CPSV-AP reader (the PRA) looks for one
+    cv:contactPoint <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon/contactpunt> .
 
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon>
     a cv:Channel ;
     dct:identifier "telefoon" ;
     dct:type chan:c05134f579 ;                     # "Phone"
     dct:description "Provinciaal informatiepunt, telefonisch."@nl ;
+    cprmvp:contactPoint <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon/contactpunt> .  # PROPOSED (D5)
+
+# --- The channel's details: CPSV-AP 3.2.0 gives a channel no phone, URL or address, and a
+#     contact point cv:telephone, cv:email, cv:contactPage and cv:openingHours (D5).
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon/contactpunt>
+    a cv:ContactPoint ;
+    cv:telephone "0320-265265" ;
     cv:openingHours [ a time:TemporalEntity ; dct:description "ma–vr 09:00–17:00"@nl ] .

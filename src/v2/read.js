@@ -19,9 +19,8 @@ import {
 import { partsOfIri } from './organisations';
 import { PACKAGE_FOLDER } from './package';
 import { n, parseTurtle, rdf } from './rdf';
-import { D5_COMMENT, D5_FIELDS } from './serialize';
 import { serviceDescription } from './types';
-import { CHANNEL_TYPES, NS, PROCESSES } from './vocab';
+import { ACCESS_TYPES, CHANNEL_TYPES, NS, PROCESSES } from './vocab';
 
 /** Relative IRIs in the package (the logo, the manifest's <>) resolve against this. */
 const BASE = 'https://package.invalid/';
@@ -39,7 +38,7 @@ function graph(files, path, { required = true } = {}) {
     return null;
   }
   try {
-    return { quads: parseTurtle(file.content, BASE), text: file.content };
+    return { quads: parseTurtle(file.content, BASE) };
   } catch (error) {
     throw new PackageError(`${path} is not valid Turtle: ${error.message}`);
   }
@@ -62,41 +61,45 @@ function langText(quads, subject, predicate) {
 }
 
 /**
- * The channel type: the Europass code says it, except where two of the editor's types share
- * a code (the PRA and "Other" are both Europass "Other"). Then the channel's identifier
- * decides, which is how the editor names a PRA channel; anything else is "Other".
+ * The channel type: the Europass code says it, and where the editor's types share a code (the
+ * PRA, a PA, an API and "Other" are all Europass "Other"), its cprmvp:channelType (decision
+ * D15). "Other" without one is "Other".
  */
-function channelType(code, id) {
-  const types = CHANNEL_TYPES.filter((t) => t.code === code);
-  if (types.length === 0) throw new PackageError(`Unknown channel type chan:${code}.`);
-  if (types.length === 1) return types[0].key;
-  return (types.find((t) => t.key === id) ?? types.find((t) => t.key === 'other')).key;
+function channelType(quads, node) {
+  const code = local(value(quads, node, 'dct:type'), NS.chan);
+  const concepts = objects(quads, node, 'cprmvp:channelType').map((t) => local(t.value, NS.cprmvp));
+  const same = CHANNEL_TYPES.filter((t) => t.code === code);
+  if (same.length === 0) throw new PackageError(`Unknown channel type chan:${code}.`);
+  return (
+    same.find((t) => t.concept && concepts.includes(t.concept)) ??
+    same.find((t) => !t.concept && t.key === 'other') ??
+    same[0]
+  ).key;
 }
 
-/** The D5 channel details, from the comments serialize.js writes above each channel. */
-function d5Details(text) {
-  const details = {};
-  const pattern = new RegExp(`^# ${D5_COMMENT} <([^>]+)> (${D5_FIELDS.join('|')}) (.*)$`, 'gm');
-  for (const [, iri, field, json] of text.matchAll(pattern)) {
-    details[iri] = { ...details[iri], [field]: JSON.parse(json) };
-  }
-  return details;
-}
-
-function readChannel(quads, node, details) {
-  const id = value(quads, node, 'dct:identifier');
-  const hours = objects(quads, node, 'cv:openingHours')[0];
+/** A channel, with the details on its cv:ContactPoint (decision D5). */
+function readChannel(quads, node) {
+  const cp = objects(quads, node, 'cprmvp:contactPoint')[0];
+  const at = (subject, predicate) => (subject ? value(quads, subject, predicate) : undefined);
+  const first = (subject, predicate) => (subject ? objects(quads, subject, predicate)[0] : null);
+  const hours = first(cp, 'cv:openingHours');
+  const address = first(cp, 'locn:address');
+  const access = local(value(quads, node, 'cprmvp:accessType'), NS.cprmvp);
   return {
-    id,
-    type: channelType(local(value(quads, node, 'dct:type'), NS.chan), id),
+    id: value(quads, node, 'dct:identifier'),
+    type: channelType(quads, node),
     description: value(quads, node, 'dct:description'),
     ownedByOrganisation: objects(quads, node, 'cv:ownedBy').length > 0,
-    openingHours: hours ? value(quads, hours, 'dct:description') : undefined,
-    ...details[node.value],
+    url: first(cp, 'cv:contactPage')?.value,
+    phone: at(cp, 'cv:telephone'),
+    email: at(cp, 'cv:email'),
+    address: at(address, 'locn:fullAddress'),
+    openingHours: at(hours, 'dct:description'),
+    accessType: access ? ACCESS_TYPES.find((a) => a.concept === access)?.key : undefined,
   };
 }
 
-function readProcesses(quads, service, details) {
+function readProcesses(quads, service) {
   const processes = {};
   const rulesets = [];
   for (const node of objects(quads, service, 'dct:hasPart')) {
@@ -117,7 +120,7 @@ function readProcesses(quads, service, details) {
           title: value(quads, o, 'dct:title'),
           conformsTo: local(value(quads, o, 'dct:conformsTo'), RULES),
         })),
-      channels: objects(quads, node, 'cv:hasChannel').map((c) => readChannel(quads, c, details)),
+      channels: objects(quads, node, 'cv:hasChannel').map((c) => readChannel(quads, c)),
     };
   }
   return { processes, rulesets };
@@ -199,7 +202,7 @@ function readCatalog(files) {
  * image's content is base64). Throws a PackageError when the package cannot be read.
  */
 export function readPackage(files) {
-  const { quads, text } = graph(files, 'service-description.ttl');
+  const { quads } = graph(files, 'service-description.ttl');
   const service = quads
     .filter((q) => q.predicate.equals(rdf.type) && q.object.equals(n('cpsv:PublicService')))
     .map((q) => q.subject)
@@ -207,7 +210,7 @@ export function readPackage(files) {
   if (!service) throw new PackageError('service-description.ttl holds no cpsv:PublicService.');
 
   const authority = value(quads, service, 'cv:hasCompetentAuthority');
-  const { processes, rulesets } = readProcesses(quads, service, d5Details(text));
+  const { processes, rulesets } = readProcesses(quads, service);
   const produced = [...new Set(rulesets.filter((r) => r.role === 'produces').map((r) => r.id))];
   const draft = serviceDescription({
     organisation: authority ? readOrganisation(files, authority, service) : null,

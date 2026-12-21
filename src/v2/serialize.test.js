@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { attachRuleset, exampleDraft } from './model';
+import { attachRuleset, exampleDraft, processIri } from './model';
 import {
   catalogFile,
   catalogTurtle,
@@ -10,6 +10,7 @@ import {
   organisationFile,
   rulesetFile,
   serviceDescriptionFile as serviceTurtle,
+  webAddress,
 } from './serialize';
 
 // The generator's output for the example draft is kept next to the hand-written
@@ -68,14 +69,50 @@ describe('serviceTurtle', () => {
     expect(serviceTurtle(draft)).not.toContain('""@en');
   });
 
-  test('keeps channel details out of the graph until D5 is decided', () => {
+  test('writes the details of a channel on a contact point, which its process lists too (D5)', () => {
     const draft = exampleDraft();
-    draft.processes.execution.channels[0].url = 'https://example.org/loket';
+    Object.assign(draft.processes.execution.channels[0], {
+      url: ' https://example.org/loket ',
+      email: 'subsidies@example.org',
+      address: 'Visarenddreef 1, Lelystad',
+    });
+    const web = `${processIri(draft, 'execution')}/kanaal/web`;
     const turtle = serviceTurtle(draft);
-    expect(turtle).toContain(
-      '# D5, not yet in the graph: <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web> url "https://example.org/loket"'
+    expect(turtle).toContain(`cprmvp:contactPoint <${web}/contactpunt>`);
+    expect(turtle).toMatch(/cv:contactPoint <[^>]*uitvoering\/kanaal\/web\/contactpunt>/);
+    expect(turtle).toContain('cv:contactPage <https://example.org/loket>');
+    expect(turtle).toContain('<https://example.org/loket>\n    a foaf:Document');
+    expect(turtle).toContain('cv:email "subsidies@example.org"');
+    expect(turtle).toContain('locn:fullAddress "Visarenddreef 1, Lelystad"@nl');
+  });
+
+  test('leaves out an address that is not a web address, and a channel without details has no contact point', () => {
+    const draft = exampleDraft();
+    draft.processes.execution.channels[0].url = 'loket.example.org';
+    const turtle = serviceTurtle(draft);
+    expect(turtle).not.toContain('loket.example.org');
+    expect(turtle).not.toContain('kanaal/web/contactpunt');
+    expect(webAddress('ftp://example.org')).toBeNull();
+    expect(webAddress('http://example.org')).toBe('http://example.org/');
+  });
+
+  test('says which "Other" a PRA, PA or API channel is, and how an API is accessed (D15)', () => {
+    const draft = exampleDraft();
+    draft.processes.execution.channels.push(
+      { id: 'api', type: 'api', description: '', accessType: 'open' },
+      { id: 'pa', type: 'pa', description: '' },
+      { id: 'anders', type: 'other', description: '', accessType: 'open' }
     );
-    expect(turtle).not.toMatch(/^[^#\n].*example\.org\/loket/m);
+    const turtle = serviceTurtle(draft);
+    expect(turtle.match(/cprmvp:channelType cprmvp:\w+/g)).toEqual([
+      'cprmvp:channelType cprmvp:PraChannel',
+      'cprmvp:channelType cprmvp:ApiChannel',
+      'cprmvp:channelType cprmvp:PaChannel',
+    ]);
+    // an access type only where the type has one
+    expect(turtle.match(/cprmvp:accessType cprmvp:\w+/g)).toEqual([
+      'cprmvp:accessType cprmvp:OpenAccess',
+    ]);
   });
 });
 

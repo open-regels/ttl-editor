@@ -17,9 +17,10 @@ import { PROCESSES } from './vocab';
  * @typedef {{
  *   id: string, type: string, description?: string, ownedByOrganisation?: true,
  *   openingHours?: string, url?: string, phone?: string, email?: string, address?: string,
+ *   accessType?: 'open' | 'iam',
  * }} Channel
- *   A cv:Channel; type is a key of vocab.js CHANNEL_TYPES. url, phone, email and address wait
- *   for decision D5.
+ *   A cv:Channel; type is a key of vocab.js CHANNEL_TYPES. url, phone, email, address and
+ *   openingHours go on its cv:ContactPoint (decision D5); accessType is an API's.
  * @typedef {{ description: string, outputs: Output[], channels: Channel[] }} Process
  * @typedef {{ id: string, lineage: string, basedOn: string }} Variant
  *   A local variant of another service's ruleset (principle 5).
@@ -66,7 +67,15 @@ export const rulesetRef = ({ id, process, role }) => ({ id, process, role });
 export const output = ({ id, title, conformsTo }) =>
   optional({ id, title: text(title), conformsTo: conformsTo || undefined });
 
-const CHANNEL_DETAILS = ['description', 'openingHours', 'url', 'phone', 'email', 'address'];
+const CHANNEL_DETAILS = [
+  'description',
+  'openingHours',
+  'url',
+  'phone',
+  'email',
+  'address',
+  'accessType',
+];
 
 /** @returns {Channel} */
 export function channel(value) {

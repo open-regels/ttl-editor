@@ -10,6 +10,8 @@
 @prefix top:          <https://identifier.overheid.nl/tooi/def/thes/top/> .
 @prefix lang:         <http://publications.europa.eu/resource/authority/language/> .
 @prefix chan:         <http://data.europa.eu/snb/com-channel/> .
+@prefix locn:         <http://www.w3.org/ns/locn#> .
+@prefix foaf:         <http://xmlns.com/foaf/0.1/> .
 
 # --- The service catalog version a publish creates (written by the publish step).
 
@@ -88,6 +90,7 @@
     a cv:Channel ;
     dct:identifier "pra" ;
     dct:type chan:c_8106f76d ;
+    cprmvp:channelType cprmvp:PraChannel ;
     dct:description "Persoonlijke Regelingen Assistent: check en uitleg op het eigen apparaat."@nl .
 
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning>
@@ -97,11 +100,17 @@
     dct:title "Subsidie thuisbatterij: ondersteuning"@nl ;
     dct:description "Vragen, incidenten, wijzigingen en risico's rond de subsidie."@nl ;
     cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;
-    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon> .
+    cv:hasChannel <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon> ;
+    cv:contactPoint <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon/contactpunt> .
 
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon>
     a cv:Channel ;
     dct:identifier "telefoon" ;
     dct:type chan:c05134f579 ;
     dct:description "Provinciaal informatiepunt, telefonisch."@nl ;
+    cprmvp:contactPoint <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon/contactpunt> .
+
+<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning/kanaal/telefoon/contactpunt>
+    a cv:ContactPoint ;
+    cv:telephone "0320-265265" ;
     cv:openingHours [ a time:TemporalEntity ; dct:description "ma–vr 09:00–17:00"@nl ] .

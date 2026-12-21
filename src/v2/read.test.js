@@ -27,7 +27,9 @@ function fullDraft() {
   draft.keywords.push({ value: 'batterij, "thuis"', lang: 'nl' });
   const execution = draft.processes.execution;
   execution.outputs.push({ id: 'afwijzing', title: '', conformsTo: null });
-  execution.channels[0].url = 'https://example.org/loket?a=1&b="2"';
+  // as the Turtle holds it: a URL, normalised (serialize.js, webAddress)
+  execution.channels[0].url = 'https://example.org/loket?a=1&b=%222%22';
+  execution.channels[0].email = 'subsidies@example.org';
   execution.channels.push({
     id: 'post',
     type: 'postal',
@@ -36,6 +38,19 @@ function fullDraft() {
     ownedByOrganisation: false,
   });
   execution.channels.push({ id: 'balie', type: 'other', description: '' });
+  execution.channels.push({
+    id: 'api',
+    type: 'api',
+    description: '',
+    url: 'https://api.example.org/v1',
+    accessType: 'iam',
+  });
+  execution.channels.push({
+    id: 'assistent',
+    type: 'pa',
+    description: '',
+    url: 'https://pa.example.org/thuisbatterij',
+  });
   draft.processes.support.channels[0].phone = '+31 320 265 265';
   draft.catalog = { validFrom: '2026-04-01', publishedOn: '2026-03-15', index: 2 };
   return draft;
@@ -101,10 +116,17 @@ describe('readPackage', () => {
     expect(readPackage(files)).toEqual(serviceDescription(draft));
   });
 
-  test('tells a PRA channel from another "Other" channel by its identifier', () => {
+  test('tells the "Other" channels apart by their cprmvp:channelType, not their identifier', () => {
     const read = readPackage(packageFiles(fullDraft()));
     const types = read.processes.execution.channels.map((c) => `${c.id}:${c.type}`);
-    expect(types).toEqual(['web:web', 'pra:pra', 'post:postal', 'balie:other']);
+    expect(types).toEqual([
+      'web:web',
+      'pra:pra',
+      'post:postal',
+      'balie:other',
+      'api:api',
+      'assistent:pa',
+    ]);
   });
 
   describe('refuses what it cannot read', () => {

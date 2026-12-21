@@ -25,7 +25,7 @@ import {
   serviceIri,
 } from './model';
 import { lit, n, rdf, Triples, typed, writeTurtle } from './rdf';
-import { channelTypeByKey, LANGUAGES, PROCESSES } from './vocab';
+import { accessTypeByKey, channelTypeByKey, LANGUAGES, PROCESSES } from './vocab';
 
 const SERVICE_PREFIXES = [
   'cprmv',
@@ -40,11 +40,9 @@ const SERVICE_PREFIXES = [
   'top',
   'lang',
   'chan',
+  'locn',
+  'foaf',
 ];
-
-/** Channel details that wait for decision D5; written as comments, outside the graph. */
-export const D5_FIELDS = ['url', 'phone', 'email', 'address'];
-export const D5_COMMENT = 'D5, not yet in the graph:';
 
 /** Language-tagged literals for every non-empty language of a { nl, en } value. */
 const langStrings = (value) =>
@@ -138,6 +136,14 @@ export function processQuads(draft, process) {
       s,
       n('cv:hasChannel'),
       state.channels.map((c) => n(channelIri(draft, process.key, c.id)))
+    )
+    // the channels' contact points, where CPSV-AP readers (the PRA) look for them
+    .add(
+      s,
+      n('cv:contactPoint'),
+      state.channels
+        .filter(hasContactPoint)
+        .map((c) => n(contactPointIri(draft, process.key, c.id)))
     );
   for (const output of state.outputs) {
     const o = n(outputIri(draft, process.key, output.id));
@@ -149,34 +155,70 @@ export function processQuads(draft, process) {
   return t.quads;
 }
 
+/** A web address the Turtle can hold as an IRI: http or https only, normalised. */
+export function webAddress(text) {
+  try {
+    const url = new URL(text.trim());
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The details that go on a channel's contact point (decision D5). */
+const CONTACT_FIELDS = ['url', 'phone', 'email', 'address', 'openingHours'];
+const hasContactPoint = (channel) =>
+  CONTACT_FIELDS.some((f) => (f === 'url' ? webAddress(channel.url ?? '') : channel[f]?.trim()));
+export const contactPointIri = (draft, processKey, channelId) =>
+  `${channelIri(draft, processKey, channelId)}/contactpunt`;
+
+/**
+ * A channel, and its details as a cv:ContactPoint (decision D5): CPSV-AP 3.2.0 gives a channel
+ * no URL, phone or address, and a contact point cv:contactPage, cv:telephone, cv:email and
+ * cv:openingHours. An address is locn:address, as CPSV-AP has it on a service. The channel
+ * points to its contact point with cprmvp:contactPoint; the process lists it with cv:contactPoint.
+ */
 export function channelQuads(draft, processKey, channel) {
   const t = new Triples();
   const s = n(channelIri(draft, processKey, channel.id));
+  const type = channelTypeByKey(channel.type);
+  const access = type.fields.includes('accessType') && accessTypeByKey(channel.accessType);
   t.add(s, rdf.type, n('cv:Channel'))
     .add(s, n('dct:identifier'), lit(channel.id))
-    .add(s, n('dct:type'), n(`chan:${channelTypeByKey(channel.type).code}`))
+    .add(s, n('dct:type'), n(`chan:${type.code}`))
+    // CPSV-AP allows one dct:type, so which "Other" it is takes a property of its own (D15)
+    .add(s, n('cprmvp:channelType'), type.concept ? n(`cprmvp:${type.concept}`) : null)
     .add(s, n('dct:description'), channel.description ? lit(channel.description, 'nl') : null)
-    .add(s, n('cv:ownedBy'), channel.ownedByOrganisation ? n(organisationIri(draft)) : null);
-  if (channel.openingHours) {
+    .add(s, n('cv:ownedBy'), channel.ownedByOrganisation ? n(organisationIri(draft)) : null)
+    .add(s, n('cprmvp:accessType'), access ? n(`cprmvp:${access.concept}`) : null);
+  if (!hasContactPoint(channel)) return t.quads;
+  const cp = n(contactPointIri(draft, processKey, channel.id));
+  const page = channel.url ? webAddress(channel.url) : null;
+  t.add(s, n('cprmvp:contactPoint'), cp)
+    .add(cp, rdf.type, n('cv:ContactPoint'))
+    .add(cp, n('cv:contactPage'), page ? n(page) : null)
+    .add(cp, n('cv:telephone'), channel.phone?.trim() ? lit(channel.phone.trim()) : null)
+    .add(cp, n('cv:email'), channel.email?.trim() ? lit(channel.email.trim()) : null);
+  if (page) t.add(n(page), rdf.type, n('foaf:Document'));
+  if (channel.address?.trim())
     t.add(
-      s,
+      cp,
+      n('locn:address'),
+      t.blank([
+        [rdf.type, n('locn:Address')],
+        [n('locn:fullAddress'), lit(channel.address.trim(), 'nl')],
+      ])
+    );
+  if (channel.openingHours?.trim())
+    t.add(
+      cp,
       n('cv:openingHours'),
       t.blank([
         [rdf.type, n('time:TemporalEntity')],
-        [n('dct:description'), lit(channel.openingHours, 'nl')],
+        [n('dct:description'), lit(channel.openingHours.trim(), 'nl')],
       ])
     );
-  }
   return t.quads;
-}
-
-/** The comment that carries a channel's D5 details; read.js reads it back. */
-function d5Comment(draft, processKey, channel) {
-  const iri = channelIri(draft, processKey, channel.id);
-  const lines = D5_FIELDS.filter((f) => channel[f]).map(
-    (f) => `${D5_COMMENT} <${iri}> ${f} ${JSON.stringify(channel[f])}`
-  );
-  return lines.length ? lines.join('\n') : undefined;
 }
 
 /** The service description's sections: the service, then each process with its channels. */
@@ -187,10 +229,7 @@ function serviceSections(draft) {
   for (const process of PROCESSES) {
     sections.push({ quads: processQuads(draft, process) });
     for (const channel of draft.processes[process.key].channels)
-      sections.push({
-        comment: d5Comment(draft, process.key, channel),
-        quads: channelQuads(draft, process.key, channel),
-      });
+      sections.push({ quads: channelQuads(draft, process.key, channel) });
   }
   return sections;
 }

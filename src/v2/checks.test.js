@@ -16,6 +16,7 @@ describe('runChecks', () => {
     expect(messages(exampleDraft(), 'warning')).toEqual([]);
     expect(messages(exampleDraft(), 'info')).toEqual([
       'PRA channel: a Q&A model is optional, and not attached.',
+      'PRA channel: a binding (ontologic echelon) is optional, and not attached.',
       LOGO_NOTE,
     ]);
   });
@@ -83,6 +84,45 @@ describe('runChecks', () => {
     );
     draft.rulesets = draft.rulesets.filter((r) => r.process !== 'execution');
     expect(messages(draft).some((m) => m.startsWith('PRA channel'))).toBe(false);
+  });
+
+  test('a PA channel needs its address, and rulesets the CPRMV API knows', () => {
+    const draft = exampleDraft();
+    draft.processes.execution.channels.push({ id: 'pa', type: 'pa', description: '' });
+    const pa = messages(draft, 'error').filter((m) => m.startsWith('PA channel'));
+    expect(pa[0]).toBe('PA channel: pa has no address: give the address of the PA.');
+    // the example's fixtures are not in the API; its regulation is
+    expect(pa.slice(1).join('\n')).not.toContain('CVDR750157_1');
+    expect(
+      pa.slice(1).every((m) => m.includes('so the PA cannot read its published versions'))
+    ).toBe(true);
+    expect(pa.length).toBeGreaterThan(1);
+    // the PRA's optional parts are not asked of a PA
+    expect(messages(draft, 'info').some((m) => m.startsWith('PA channel'))).toBe(false);
+  });
+
+  test('a PA without a decision model or an explanation has the PRA\u2019s to-dos', () => {
+    const draft = exampleDraft();
+    draft.processes.execution.channels = [
+      { id: 'pa', type: 'pa', description: '', url: 'https://pa.example.org' },
+    ];
+    draft.rulesets = draft.rulesets.filter((r) => r.process !== 'execution');
+    expect(messages(draft, 'error').filter((m) => m.startsWith('PA channel'))).toEqual([
+      'PA channel: execution follows no decision model.',
+      'PA channel: no explanation in Dutch, while the service has a title in it.',
+      'PA channel: no explanation in English, while the service has a title in it.',
+    ]);
+  });
+
+  test('an address the Turtle cannot hold is an error on the Channels tab', () => {
+    const draft = exampleDraft();
+    draft.processes.execution.channels[0].url = 'loket.example.org';
+    expect(runChecks(draft).find((f) => f.tab === 'channels' && f.level === 'error')).toEqual({
+      level: 'error',
+      tab: 'channels',
+      message:
+        'Execution: the address of channel web is not a web address (http or https), so it is left out.',
+    });
   });
 
   test('names a missing legal source of the own organisation', () => {

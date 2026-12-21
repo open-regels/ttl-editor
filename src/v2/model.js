@@ -91,6 +91,7 @@ export function exampleDraft() {
             id: 'telefoon',
             type: 'phone',
             description: 'Provinciaal informatiepunt, telefonisch.',
+            phone: '0320-265265',
             openingHours: 'ma–vr 09:00–17:00',
           },
         ],

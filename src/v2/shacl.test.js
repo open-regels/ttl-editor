@@ -36,6 +36,27 @@ describe('validatePackage', () => {
     expect(run(results, 'cprmv').some((r) => r.known?.startsWith('A local variant'))).toBe(true);
   });
 
+  test('every kind of channel detail passes CPSV-AP and the proposals (D5, D15)', async () => {
+    const draft = exampleDraft();
+    Object.assign(draft.processes.execution.channels[0], {
+      url: 'https://example.org/loket',
+      email: 'subsidies@example.org',
+    });
+    draft.processes.execution.channels.push(
+      { id: 'post', type: 'postal', description: 'Per post.', address: 'Visarenddreef 1' },
+      {
+        id: 'api',
+        type: 'api',
+        description: '',
+        url: 'https://api.example.org',
+        accessType: 'iam',
+      },
+      { id: 'pa', type: 'pa', description: '', url: 'https://pa.example.org' }
+    );
+    const results = await validatePackage(draft, packageFiles(draft));
+    expect(open(results)).toEqual([]);
+  });
+
   test('says what is missing, and on which tab', async () => {
     const draft = exampleDraft();
     draft.description = { nl: '', en: '' };

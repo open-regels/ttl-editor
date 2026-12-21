@@ -2,7 +2,7 @@
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
 review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0 to 5 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+Phases 0 to 6 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
 merged into `acc` together, later.
 
 Inputs:
@@ -356,6 +356,7 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
   - for web: URL;
   - for phone: number;
   - for an API: base URL and access type (open or IAM).
+  - the details go on the channel's `cv:ContactPoint` (D5).
 - **The PRA is a built-in channel type.** Choosing it checks that the execution process
   has:
   - a decision model;
@@ -821,6 +822,9 @@ The editor depends on these. Each becomes an issue in its repository, written in
    - `follows`, or a RuleSet ↔ `cpsv:Rule` relation;
    - QA-model and explanation methods;
    - binding rulesets;
+   - the channel terms (D5, D15): `cprmvp:channelType` with `PraChannel`, `PaChannel` and
+     `ApiChannel`, `cprmvp:contactPoint` from a channel to its `cv:ContactPoint`, and
+     `cprmvp:accessType` with `OpenAccess` and `IamRequired`;
    - the `cpsv-editor` method;
    - `cpsv:PublicService` as a part of a `cprmv:ServiceCatalog` (the range of `hasPart`).
 2. A **stable ruleset IRI**: today the real identifier is the `cprmv:id` literal, and the
@@ -946,7 +950,9 @@ meet before then.
 
 - read `dcat:keyword` in the catalogue search;
 - read the TOOI organisation IRI;
-- read `cv:hasChannel` (the PRA channel);
+- read `cv:hasChannel`, and the PRA channel by its `cprmvp:channelType cprmvp:PraChannel`;
+- read the contact details from `cv:contactPoint` (`cv:telephone`, `cv:contactPage`,
+  `cv:openingHours`), which its own register proposal already uses;
 - move its `pra:` placeholder terms onto CPRMV proposals.
 
 **PA (`open-regels/pa`):** read the published versions of its service's rules from the
@@ -969,7 +975,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 | D3  | **Service → ruleset link**                               | `cprmvp:follows`, or `cpsv:follows` once CPRMV relates RuleSet to Rule                                                                                                                                                                                                                 | ask CPRMV                                                                                                                                                                                                                                                                                                           |
 | D4  | **The service register: where catalog versions live**    | (a) TriplyDB as now; (b) a git repository (the register), indexed by the LDE and read by a CPRMV method                                                                                                                                                                                | (b), in line with the rules registry. Proposed layout: one folder per catalog, with one `.ttl` per service plus `catalog.ttl`. Each publish is a commit that adds a new catalog version as a tag or a dated file. Two people publishing different services of the same organisation then merge as ordinary commits. |
 | D11 | **Catalog identity**                                     | the catalog's id format (`SC_{organisation code}_{date}_{index}`?); which service the catalog `isOutputOf` (SHACL requires one): the organisation's own "manage the service catalog" service, or the register's; addressing one service with a rule path (`{catalog id},{service id}`) | settle with CPRMV, together with the stable ruleset IRI (section 7, item 2)                                                                                                                                                                                                                                         |
-| D5  | **Channel details** (URL, address, accessType)           | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | check CPSV-AP 3.2.0 and the PRA's `contactPoints`                                                                                                                                                                                                                                                                   |
+| D5  | **Channel details** (URL, address, accessType)           | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | **Decided** (21 December 2026): a `cv:ContactPoint` per channel, on its process too (`cv:contactPoint`), linked from the channel by the proposal `cprmvp:contactPoint`; an address is `locn:address` (4.3, phase 6)                                                                                                 |
 | D6  | **Invalidation**                                         | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | ask CPRMV                                                                                                                                                                                                                                                                                                           |
 | D7  | **Who may publish, and how**                             | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                         |
 | D8  | **Number of USM processes in the UI**                    | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                     |
@@ -978,7 +984,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 | D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                      |
 | D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | not decided. Phase 7 starts with the LDE, which the current editor already publishes to (description and logo); the package's home follows from D4                                                                                                                                                                  |
 | D14 | **The LDE's role next to v2**                            | (a) the LDE backend is the editor's server, and the LDE indexes what the register and the CPRMV API publish; (b) the editor gets a backend of its own; (c) the LDE stays the store of record for service descriptions, as now                                                          | (a): the LDE backend already has the sign-in, the `lde-author` role, the test deploy on ACC, the TriplyDB token and the DMN proxy. A second backend would duplicate them. **Discuss with the LDE's owner first**, with the v2 prototype                                                                             |
-| D15 | **The PRA channel's type**                               | the Europass type "Other" (`c_8106f76d`), as now, told apart by its identifier `pra`; a CPRMV concept for it (`cprmvp:`, then CPRMV); a type in the PRA's own vocabulary                                                                                                               | a CPRMV concept: a reader of the description, not only this editor, can then find the services a PRA can answer for. **Settle with the PRA and CPRMV**, together with the `pra:` placeholder terms (section 7)                                                                                                      |
+| D15 | **The PRA channel's type**                               | the Europass type "Other" (`c_8106f76d`), as now, told apart by its identifier `pra`; a CPRMV concept for it (`cprmvp:`, then CPRMV); a type in the PRA's own vocabulary                                                                                                               | **Decided** (21 December 2026): a CPRMV concept, `cprmvp:PraChannel` (and `PaChannel`, `ApiChannel`), on the proposal property `cprmvp:channelType`; `dct:type` stays Europass "Other", since CPSV-AP allows a channel one. To settle with the PRA and CPRMV as a proposal (section 7, item 1)                      |
 
 ---
 
@@ -986,7 +992,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0 to 5 are done.
+Phases 0 to 6 are done.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1244,6 +1250,30 @@ Phases 0 to 5 are done.
 - The PRA channel and its readiness check.
 - The PA channel type, with its address; channel publisher modules where one is
   configured (4.7).
+
+- **Done.** Channels have the Europass types, and each channel's details are in the graph
+  (D5, D15 decided).
+  - **Details on a contact point.** CPSV-AP 3.2.0 gives a `cv:Channel` no URL, phone or
+    address, and a `cv:ContactPoint` `cv:contactPage`, `cv:telephone`, `cv:email` and
+    `cv:openingHours`. So each channel with details gets a contact point
+    (`…/kanaal/{id}/contactpunt`), which its process lists with `cv:contactPoint`, where a
+    CPSV-AP reader such as the PRA looks for one. The channel points to its own with the
+    proposal `cprmvp:contactPoint`. An address is `locn:address`, as CPSV-AP has it on a
+    service. Only http and https addresses are written; any other is an error on the tab.
+    The Turtle comments that held the details until now are gone.
+  - **Which "Other".** The PRA, a PA and an API keep the Europass type "Other" and say which
+    with `cprmvp:channelType` (`PraChannel`, `PaChannel`, `ApiChannel`): CPSV-AP allows a
+    channel one `dct:type`, which SHACL caught when it was a second one. The reader no
+    longer goes by the channel's identifier.
+  - **An API channel** has a base URL and an access type, `cprmvp:accessType` with
+    `OpenAccess` or `IamRequired` (v1's `accessType`).
+  - **Readiness** of the PRA: a decision model in execution and an explanation in each
+    offered language; a Q&A model and a binding are optional. A **PA** needs the same, its
+    address, and rulesets the CPRMV API knows, since it follows their published versions.
+  - **Channel publisher modules** (`src/v2/publishers/channels.js`): none is configured, as a
+    generic PA does not exist yet, so a PA channel takes the address of one that runs.
+  - The example's phone channel has the province's number, 0320-265265, as the PRA's
+    content has it.
 
 **Phase 7: Publish**
 
