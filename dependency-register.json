@@ -80,6 +80,86 @@
       },
       "outcome": "keep",
       "status": "assessed"
+    },
+    {
+      "name": "n3",
+      "manifest": "(root)",
+      "field": "dependencies",
+      "added": {
+        "date": "2026-12-21",
+        "pr": 337
+      },
+      "assessed": {
+        "date": "2026-12-21",
+        "version": "2.13.12"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "2.13.12 was released on 10 October 2026, the repository (rdfjs/N3.js) is active and the package is not deprecated."
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Two npm maintainers, and the repository belongs to the RDF/JS organisation, the W3C community group's home for JavaScript RDF libraries."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": true,
+          "why": "Semantic versioning on 2.x: the caret range ^2.13.12 takes minors and patches only. Releases are published with npm provenance."
+        },
+        "footprint": {
+          "holds": true,
+          "why": "Two dependencies (buffer, readable-stream), no install script. Imported only by the v2 prototype: its parser and writer in the /?v2 chunk, its store only in the chunk Check loads for SHACL (src/v2/rdfStore.js). The current editor's bundle does not carry it."
+        },
+        "needed": {
+          "holds": true,
+          "why": "Phase 2 of PLAN.md puts the v2 editor on an RDF core: every package file is written as quads and read back by Open, which needs a Turtle parser and writer. N3.js is the standard RDF/JS one, and its store is what the SHACL validator reads."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
+    },
+    {
+      "name": "rdf-validate-shacl",
+      "manifest": "(root)",
+      "field": "dependencies",
+      "added": {
+        "date": "2026-12-21",
+        "pr": 337
+      },
+      "assessed": {
+        "date": "2026-12-21",
+        "version": "0.7.0"
+      },
+      "criteria": {
+        "maintained": {
+          "holds": true,
+          "why": "0.7.0 was released on 17 November 2026, the repository (zazuko/rdf-validate-shacl) is active and the package is not deprecated."
+        },
+        "maintainers": {
+          "holds": true,
+          "why": "Two npm maintainers and a bot account, and the repository belongs to the company Zazuko, which builds on it in its own products."
+        },
+        "licence": {
+          "holds": true
+        },
+        "releasePolicy": {
+          "holds": false,
+          "why": "A 0.x package, so a minor may break: the caret range ^0.7.0 already keeps it below 0.8.0, and a move to 0.8 is to be treated as a major. Releases are published with npm provenance and come with a changelog."
+        },
+        "footprint": {
+          "holds": false,
+          "why": "Thirteen direct dependencies (the RDF/JS environment, clownface, debug and others), 33 packages in all, none with an install script. Its weight is contained: it is loaded only when Check runs in the v2 prototype, as a chunk of its own (about 290 kB, 39 kB gzipped), so neither the current editor nor the v2 chunk carries it."
+        },
+        "needed": {
+          "holds": true,
+          "why": "Phase 2 of PLAN.md validates the service model package with SHACL in the browser (CPRMV 0.4.4, CPSV-AP 3.2.0 and the proposal shapes), as examples/v2/validate.sh does with pyshacl. It is the maintained SHACL validator for JavaScript; a validator of our own is out of scope. The current editor's SHACL check runs on a server and is unchanged."
+        }
+      },
+      "outcome": "keep",
+      "status": "assessed"
     }
   ],
   "cooldownOverrides": []

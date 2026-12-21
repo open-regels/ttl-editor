@@ -1,0 +1,92 @@
+import { DataFactory } from 'n3';
+
+import { attachRuleset, exampleDraft } from './model';
+import { packageFiles } from './package';
+import { shortName, validatePackage } from './shacl';
+
+// SHACL in the browser gives what examples/v2/validate.sh gives with pyshacl: for the example,
+// nothing but the results CPRMV is still to decide on.
+
+const run = (results, key) => results.find((r) => r.key === key).results;
+const open = (results) => results.flatMap((r) => r.results).filter((r) => !r.known);
+
+const change = (files, path, edit) =>
+  files.map((f) => (f.path === path ? { ...f, content: edit(f.content) } : f));
+
+describe('validatePackage', () => {
+  test('the example package has only the known results', async () => {
+    const draft = exampleDraft();
+    const results = await validatePackage(draft, packageFiles(draft));
+    expect(results.map((r) => r.label)).toEqual([
+      'CPRMV 0.4.4 core',
+      'CPSV-AP 3.2.0',
+      'CPSV editor proposals',
+    ]);
+    expect(open(results)).toEqual([]);
+    const known = run(results, 'cprmv').map((r) => r.known);
+    expect(known.filter((k) => k.startsWith('Proposal of PLAN.md, 6.1'))).toHaveLength(1);
+    expect(known.filter((k) => k.startsWith('CPRMV issue #72'))).not.toHaveLength(0);
+  });
+
+  test('a local variant without rules of its own is known, not an error', async () => {
+    const draft = exampleDraft();
+    attachRuleset(draft, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1', 'execution', 'follows');
+    const results = await validatePackage(draft, packageFiles(draft));
+    expect(open(results)).toEqual([]);
+    expect(run(results, 'cprmv').some((r) => r.known?.startsWith('A local variant'))).toBe(true);
+  });
+
+  test('says what is missing, and on which tab', async () => {
+    const draft = exampleDraft();
+    draft.description = { nl: '', en: '' };
+    draft.identifier = '';
+    draft.themes = [];
+    const results = await validatePackage(draft, packageFiles(draft));
+    const messages = open(results).map((r) => `${r.tab} ${r.level} ${r.message}`);
+    const service =
+      'service error https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/';
+    expect(messages).toContain(`${service}: dct:description is missing`);
+    expect(messages).toContain(`${service}: dct:identifier is missing`);
+    expect(messages).toContain(`${service}: cv:thematicArea is missing`);
+  });
+
+  test('puts a channel result on the Channels tab, a ruleset result on the Rulesets tab', async () => {
+    const draft = exampleDraft();
+    let files = change(packageFiles(draft), 'service-description.ttl', (t) =>
+      t.replace(
+        'cv:ownedBy <https://identifier.overheid.nl/tooi/id/provincie/pv24>',
+        'cv:ownedBy <https://example.org/nobody>'
+      )
+    );
+    files = change(files, 'rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.ttl', (t) =>
+      t.replace('cprmv:validFrom "2026-03-01"^^xsd:date ;', '')
+    );
+    const found = open(await validatePackage(draft, files)).map((r) => `${r.tab}: ${r.message}`);
+    expect(found).toContain(
+      'channels: https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web: cv:ownedBy has a value of the wrong class'
+    );
+    expect(found).toContain(
+      'rulesets: DMN1.3_PLACEHOLDER_2026-03-01_1: cprmv:validFrom is missing'
+    );
+  });
+
+  test('loads the validator and the shapes once', async () => {
+    const draft = exampleDraft();
+    const files = packageFiles(draft);
+    const [a, b] = await Promise.all([
+      validatePackage(draft, files),
+      validatePackage(draft, files),
+    ]);
+    expect(a).toEqual(b);
+  });
+});
+
+describe('shortName', () => {
+  test('uses a prefix where one fits, the ruleset id for a ruleset, else the IRI', () => {
+    const { namedNode } = DataFactory;
+    expect(shortName(namedNode('http://purl.org/dc/terms/title'))).toBe('dct:title');
+    expect(shortName(namedNode('https://cprmv.open-regels.nl/rules/X_1'))).toBe('X_1');
+    expect(shortName(namedNode('https://example.org/a'))).toBe('https://example.org/a');
+    expect(shortName(undefined)).toBe('');
+  });
+});

@@ -1,5 +1,5 @@
 // The checks behind the v2 "Check" button (PLAN.md, 4.5), apart from SHACL, which
-// phase 2 runs in the browser or through the backend (today: examples/v2/validate.sh).
+// shacl.js runs in the browser on the package itself.
 //
 // Each finding: { level: 'error' | 'warning' | 'info', tab, message }.
 

@@ -1,0 +1,229 @@
+// Reads a service model package (PLAN.md, 6.3) back into a draft: the other half of
+// serialize.js. Downloading a package and opening it again gives the same draft, which
+// read.test.js checks (PLAN.md, phase 2: the round trip).
+//
+// Only what the editor edits is read. What it derives (cv:hasLegalResource, dct:requires,
+// dct:language) and what it takes from elsewhere (the organisation's description, the
+// rulesets' metadata) is written again from its sources, not taken from the files.
+
+import { unzipSync } from 'fflate';
+
+import { rulesetById } from './fixtures/registry';
+import { LOGO_TYPES, logoFileName, slugFromServiceIri } from './model';
+import { PACKAGE_FOLDER } from './package';
+import { n, parseTurtle, rdf } from './rdf';
+import { D5_COMMENT, D5_FIELDS } from './serialize';
+import { serviceDescription } from './types';
+import { CHANNEL_TYPES, NS, PROCESSES } from './vocab';
+
+/** Relative IRIs in the package (the logo, the manifest's <>) resolve against this. */
+const BASE = 'https://package.invalid/';
+
+const RULES = 'https://cprmv.open-regels.nl/rules/';
+
+/** A package that cannot be read: what is wrong, in words for the user. */
+export class PackageError extends Error {}
+
+/** The quads of one file, read in file order. */
+function graph(files, path, { required = true } = {}) {
+  const file = files.find((f) => f.path === path);
+  if (!file) {
+    if (required) throw new PackageError(`The package has no ${path}.`);
+    return null;
+  }
+  try {
+    return { quads: parseTurtle(file.content, BASE), text: file.content };
+  } catch (error) {
+    throw new PackageError(`${path} is not valid Turtle: ${error.message}`);
+  }
+}
+
+const objects = (quads, subject, predicate) =>
+  quads
+    .filter((q) => q.subject.equals(subject) && q.predicate.equals(n(predicate)))
+    .map((q) => q.object);
+const value = (quads, subject, predicate) => objects(quads, subject, predicate)[0]?.value;
+const hasType = (quads, subject, type) =>
+  objects(quads, subject, 'rdf:type').some((o) => o.equals(n(type)));
+const local = (iri, prefix) => (iri?.startsWith(prefix) ? iri.slice(prefix.length) : undefined);
+
+/** Text per language, from the literals of one property. */
+function langText(quads, subject, predicate) {
+  const out = {};
+  for (const o of objects(quads, subject, predicate)) out[o.language || 'nl'] = o.value;
+  return out;
+}
+
+/**
+ * The channel type: the Europass code says it, except where two of the editor's types share
+ * a code (the PRA and "Other" are both Europass "Other"). Then the channel's identifier
+ * decides, which is how the editor names a PRA channel; anything else is "Other".
+ */
+function channelType(code, id) {
+  const types = CHANNEL_TYPES.filter((t) => t.code === code);
+  if (types.length === 0) throw new PackageError(`Unknown channel type chan:${code}.`);
+  if (types.length === 1) return types[0].key;
+  return (types.find((t) => t.key === id) ?? types.find((t) => t.key === 'other')).key;
+}
+
+/** The D5 channel details, from the comments serialize.js writes above each channel. */
+function d5Details(text) {
+  const details = {};
+  const pattern = new RegExp(`^# ${D5_COMMENT} <([^>]+)> (${D5_FIELDS.join('|')}) (.*)$`, 'gm');
+  for (const [, iri, field, json] of text.matchAll(pattern)) {
+    details[iri] = { ...details[iri], [field]: JSON.parse(json) };
+  }
+  return details;
+}
+
+function readChannel(quads, node, details) {
+  const id = value(quads, node, 'dct:identifier');
+  const hours = objects(quads, node, 'cv:openingHours')[0];
+  return {
+    id,
+    type: channelType(local(value(quads, node, 'dct:type'), NS.chan), id),
+    description: value(quads, node, 'dct:description'),
+    ownedByOrganisation: objects(quads, node, 'cv:ownedBy').length > 0,
+    openingHours: hours ? value(quads, hours, 'dct:description') : undefined,
+    ...details[node.value],
+  };
+}
+
+function readProcesses(quads, service, details) {
+  const processes = {};
+  const rulesets = [];
+  for (const node of objects(quads, service, 'dct:hasPart')) {
+    const concept = local(value(quads, node, 'dct:type'), NS.cprmvp);
+    const process = PROCESSES.find((p) => p.concept === concept);
+    if (!process) throw new PackageError(`${node.value} is not a USM process the editor knows.`);
+    const produced = objects(quads, node, 'cpsv:produces');
+    for (const o of produced.filter((o) => local(o.value, RULES)))
+      rulesets.push({ id: local(o.value, RULES), process: process.key, role: 'produces' });
+    for (const o of objects(quads, node, 'cprmvp:follows'))
+      rulesets.push({ id: local(o.value, RULES), process: process.key, role: 'follows' });
+    processes[process.key] = {
+      description: value(quads, node, 'dct:description'),
+      outputs: produced
+        .filter((o) => hasType(quads, o, 'cv:Output'))
+        .map((o) => ({
+          id: value(quads, o, 'dct:identifier'),
+          title: value(quads, o, 'dct:title'),
+          conformsTo: local(value(quads, o, 'dct:conformsTo'), RULES),
+        })),
+      channels: objects(quads, node, 'cv:hasChannel').map((c) => readChannel(quads, c, details)),
+    };
+  }
+  return { processes, rulesets };
+}
+
+/**
+ * The local variants among the rulesets this service produces: each is based on one ruleset
+ * and lists no rules of its own (principle 5). In the prototype the registry fixtures hold
+ * every other ruleset; from phase 4 the CPRMV API says what a ruleset is.
+ */
+function readVariants(files, produced) {
+  const variants = [];
+  for (const id of produced) {
+    if (rulesetById(id)) continue;
+    const file = graph(files, `rulesets/${id}.ttl`);
+    const node = n(`${RULES}${id}`);
+    const basedOn = objects(file.quads, node, 'cprmv:isBasedOn').map((o) => local(o.value, RULES));
+    if (basedOn.length !== 1 || objects(file.quads, node, 'cprmv:hasPart').length)
+      throw new PackageError(`rulesets/${id}.ttl is neither a known ruleset nor a local variant.`);
+    variants.push({ id, lineage: id.replace(/_\d{4}-\d{2}-\d{2}_\d+$/, ''), basedOn: basedOn[0] });
+  }
+  return variants;
+}
+
+function readLogo(files, organisation) {
+  const org = graph(files, 'organisation.ttl', { required: false });
+  const node = org && objects(org.quads, n(organisation), 'foaf:logo')[0];
+  if (!node) return null;
+  const path = local(node.value, BASE);
+  const type = LOGO_TYPES.find((t) => logoFileName({ type: t }) === path);
+  const image = files.find((f) => f.path === path);
+  if (!type || !image) throw new PackageError(`The logo ${path} is not in the package.`);
+  return {
+    source: value(org.quads, node, 'prov:wasDerivedFrom'),
+    retrievedAt: value(org.quads, node, 'prov:generatedAtTime'),
+    type,
+    data: image.content,
+  };
+}
+
+function readCatalog(files) {
+  const { quads } = graph(files, 'catalog.ttl');
+  const catalog = quads.find(
+    (q) => q.predicate.equals(rdf.type) && q.object.equals(n('cprmv:ServiceCatalog'))
+  );
+  if (!catalog) throw new PackageError('catalog.ttl holds no cprmv:ServiceCatalog.');
+  const s = catalog.subject;
+  return {
+    validFrom: value(quads, s, 'cprmv:validFrom'),
+    publishedOn: value(quads, s, 'cprmv:publishedOn'),
+    index: Number(/_(\d+)$/.exec(value(quads, s, 'cprmv:id'))?.[1] ?? 1),
+  };
+}
+
+/**
+ * A draft from the package's files, as packageFiles() gives them ({ path, kind, content }; an
+ * image's content is base64). Throws a PackageError when the package cannot be read.
+ */
+export function readPackage(files) {
+  const { quads, text } = graph(files, 'service-description.ttl');
+  const service = quads
+    .filter((q) => q.predicate.equals(rdf.type) && q.object.equals(n('cpsv:PublicService')))
+    .map((q) => q.subject)
+    .find((s) => objects(quads, s, 'dct:type').length === 0);
+  if (!service) throw new PackageError('service-description.ttl holds no cpsv:PublicService.');
+
+  const organisation = value(quads, service, 'cv:hasCompetentAuthority') ?? null;
+  const { processes, rulesets } = readProcesses(quads, service, d5Details(text));
+  const produced = [...new Set(rulesets.filter((r) => r.role === 'produces').map((r) => r.id))];
+  return serviceDescription({
+    organisation,
+    slug: slugFromServiceIri(service.value),
+    identifier: value(quads, service, 'dct:identifier'),
+    title: langText(quads, service, 'dct:title'),
+    description: langText(quads, service, 'dct:description'),
+    themes: objects(quads, service, 'cv:thematicArea').map((o) => local(o.value, NS.top)),
+    keywords: objects(quads, service, 'dcat:keyword').map((o) => ({
+      value: o.value,
+      lang: o.language || undefined,
+    })),
+    rulesets,
+    processes,
+    variants: readVariants(files, produced),
+    logo: organisation ? readLogo(files, organisation) : null,
+    catalog: readCatalog(files),
+  });
+}
+
+const BINARY = /\.(png|svg|jpe?g|webp|gif)$/;
+
+/** Base64 of bytes, in chunks: one spread of a large image would overflow the call stack. */
+function toBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+/** The files of a service-model.zip, as readPackage takes them. */
+export function unzipPackage(bytes) {
+  let entries;
+  try {
+    entries = unzipSync(bytes);
+  } catch {
+    throw new PackageError('This is not a zip file.');
+  }
+  const prefix = `${PACKAGE_FOLDER}/`;
+  return Object.entries(entries)
+    .filter(([path]) => path.startsWith(prefix) && !path.endsWith('/'))
+    .map(([path, data]) => {
+      const inner = path.slice(prefix.length);
+      return BINARY.test(inner)
+        ? { path: inner, kind: 'image', content: toBase64(data) }
+        : { path: inner, kind: 'turtle', content: new TextDecoder().decode(data) };
+    });
+}

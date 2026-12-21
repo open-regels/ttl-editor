@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { exampleDraft } from './model';
+import { packageFiles, zipPackage } from './package';
 import { serviceDescriptionFile } from './serialize';
 import V2App from './V2App';
 
@@ -226,6 +227,36 @@ describe('V2App, around the tabs', () => {
     // the identifier, and the province's regulation, which Lelystad cannot follow directly
     expect(within(dialog).getByText('2 errors to fix first: run Check.')).toBeInTheDocument();
     expect(within(dialog).getByText('nothing: the first version')).toBeInTheDocument();
+  });
+
+  test('Check also validates the package with SHACL', async () => {
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Check/ }));
+    const shacl = screen.getByRole('region', { name: 'SHACL validation' });
+    expect(await within(shacl).findAllByText('conforms', {}, { timeout: 5000 })).toHaveLength(3);
+    expect(within(shacl).getByText(/known, expected while CPRMV decides/)).toBeInTheDocument();
+    expect(within(shacl).getByText(/The package conforms/)).toBeInTheDocument();
+  });
+
+  test('Open reads a downloaded package back into the editor', async () => {
+    const draft = exampleDraft();
+    draft.title.nl = 'Subsidie thuisbatterij, heropend';
+    const file = new File([zipPackage(packageFiles(draft))], 'service-model.zip');
+    render(<V2App />);
+    fireEvent.change(screen.getByLabelText(/Open a package/), { target: { files: [file] } });
+    expect(await screen.findByDisplayValue('Subsidie thuisbatterij, heropend')).toBeInTheDocument();
+    expect(turtle()).toBe(serviceDescriptionFile(draft));
+  });
+
+  test('Open says why a file cannot be opened', async () => {
+    render(<V2App />);
+    const file = new File(['not a zip'], 'notes.zip');
+    fireEvent.change(screen.getByLabelText(/Open a package/), { target: { files: [file] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'notes.zip could not be opened: This is not a zip file.'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close the message' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   test('Download saves the package as service-model.zip', () => {

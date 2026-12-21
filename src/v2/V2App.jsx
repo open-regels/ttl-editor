@@ -1,15 +1,28 @@
-// The v2 CPSV editor prototype (PLAN.md, phase 1): four tabs, Check and Publish,
-// on fixture data. Opened at /?v2, next to the current editor (decision D9).
+// The v2 CPSV editor prototype (PLAN.md, phases 1 and 2): four tabs, Check and Publish,
+// on fixture data, with an RDF core: the package is written as RDF, read back by Open, and
+// validated with SHACL under Check. Opened at /?v2, next to the current editor (decision D9).
 // No sign-in: drafting is anonymous.
 
-import { CheckCircle, Download, FileText, Image, Info, RotateCcw, Send, X } from 'lucide-react';
+import {
+  CheckCircle,
+  Download,
+  FileText,
+  FolderOpen,
+  Image,
+  Info,
+  RotateCcw,
+  Send,
+  X,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
 import { CURRENT_CATALOG } from './fixtures/registry';
 import { catalogId, exampleDraft, organisationOf } from './model';
 import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
+import { readPackage, unzipPackage } from './read';
 import { catalogTurtle } from './serialize';
+import ShaclResults from './ShaclResults';
 import ChannelsTab from './tabs/ChannelsTab';
 import InsightTab from './tabs/InsightTab';
 import RulesetsTab from './tabs/RulesetsTab';
@@ -57,7 +70,9 @@ function Dialog({ title, onClose, children }) {
   );
 }
 
-function CheckPanel({ findings, onGoTo, onClose }) {
+const tabLabel = (key) => TABS.find((t) => t.key === key)?.label;
+
+function CheckPanel({ draft, findings, onGoTo, onClose }) {
   return (
     <div className="mb-6 p-4 rounded-lg border border-gray-200 bg-white shadow-sm">
       <div className="flex items-center justify-between mb-2">
@@ -86,16 +101,13 @@ function CheckPanel({ findings, onGoTo, onClose }) {
                 className="text-indigo-700 hover:underline text-xs whitespace-nowrap"
                 onClick={() => onGoTo(f.tab)}
               >
-                Go to {TABS.find((t) => t.key === f.tab)?.label}
+                Go to {tabLabel(f.tab)}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <p className="text-xs text-gray-500 mt-2">
-        SHACL (CPRMV 0.4.4, CPSV-AP 3.2.0 and the proposal shapes) runs in phase 2; until then
-        examples/v2/validate.sh checks the example.
-      </p>
+      <ShaclResults draft={draft} onGoTo={onGoTo} tabLabel={tabLabel} />
     </div>
   );
 }
@@ -239,9 +251,14 @@ function AboutDialog({ onClose }) {
     <Dialog title="About this prototype" onClose={onClose}>
       <div className="text-sm text-gray-700 space-y-3">
         <p>
-          This is phase 1 of the plan to turn the TTL editor into a CPSV editor that follows CPRMV
-          0.4.4 (PLAN.md in the repository). It shows how the new editor would look and work, and
-          the service description it would write.
+          This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 2. It shows how the new editor would
+          look and work, and the service model package it would write.
+        </p>
+        <p>
+          Phase 2 put an RDF core under it (N3.js): every file of the package is written as RDF,
+          Open reads a downloaded package back into the same draft, and Check validates the package
+          with SHACL in the browser.
         </p>
         <p>
           <strong>Everything comes from fixtures:</strong> organisations, rulesets, rules,
@@ -267,6 +284,19 @@ export default function V2App() {
   const [tab, setTab] = useState('service');
   const [showCheck, setShowCheck] = useState(false);
   const [dialog, setDialog] = useState(null);
+  const [openError, setOpenError] = useState(null);
+
+  /** Open a downloaded service-model.zip: the draft it holds replaces the current one. */
+  const openPackage = async (file) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      setDraft(readPackage(unzipPackage(bytes)));
+      setOpenError(null);
+      setShowCheck(false);
+    } catch (error) {
+      setOpenError(`${file.name} could not be opened: ${error.message}`);
+    }
+  };
 
   /** Change the draft through a mutating function on a copy. */
   const update = (mutate) =>
@@ -286,8 +316,8 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype on fixture data (PLAN.md, phase 1). Nothing is fetched, saved or published,
-          except a logo you ask it to download.
+          Prototype on fixture data (PLAN.md, phases 1 and 2). Nothing is fetched, saved or
+          published, except a logo you ask it to download.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -308,11 +338,36 @@ export default function V2App() {
             >
               <RotateCcw size={16} /> Reset the example
             </button>
+            <label className={`${secondaryButton} cursor-pointer`}>
+              <FolderOpen size={16} /> Open a package…
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                className="sr-only"
+                onChange={(e) => {
+                  const [file] = e.target.files;
+                  e.target.value = '';
+                  if (file) openPackage(file);
+                }}
+              />
+            </label>
             <button type="button" className={secondaryButton} onClick={() => setDialog('about')}>
               <Info size={16} /> About
             </button>
           </div>
         </header>
+
+        {openError && (
+          <div
+            role="alert"
+            className="mb-4 px-4 py-2 rounded-lg bg-red-100 text-red-900 text-sm flex items-start justify-between gap-2"
+          >
+            <span>{openError}</span>
+            <button type="button" aria-label="Close the message" onClick={() => setOpenError(null)}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
           <main className="xl:col-span-3 bg-white rounded-lg shadow-lg overflow-hidden">
@@ -360,6 +415,7 @@ export default function V2App() {
             <div id="v2-tabpanel" role="tabpanel" aria-labelledby={`v2-tab-${tab}`} className="p-6">
               {showCheck && (
                 <CheckPanel
+                  draft={draft}
                   findings={findings}
                   onGoTo={(key) => setTab(key)}
                   onClose={() => setShowCheck(false)}

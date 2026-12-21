@@ -119,6 +119,9 @@ export function serviceIri(draft) {
   return `${UPL}${org.type}/${org.slug}/${draft.slug}/`;
 }
 
+/** The short name in a service IRI of this pattern: its last path segment. */
+export const slugFromServiceIri = (iri) => /\/([^/]+)\/$/.exec(iri)?.[1] ?? '';
+
 /** Null while there is no service IRI (no organisation or short name yet). */
 export function processIri(draft, processKey) {
   const service = serviceIri(draft);

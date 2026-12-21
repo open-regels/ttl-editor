@@ -65,9 +65,11 @@ export default [
       ...jsxA11y.flatConfigs.recommended.rules,
       ...importPlugin.flatConfigs.recommended.rules,
 
-      // Carried over from .eslintrc.json, unchanged.
+      // Carried over from .eslintrc.json, unchanged, except for ?raw: Vite's suffix for a
+      // file imported as text (the SHACL shapes of src/v2/shacl.js). The node resolver cannot
+      // see through it; a wrong path still fails the build and the tests.
       'react/prop-types': 'off',
-      'import/no-unresolved': ['error', { caseSensitive: true }],
+      'import/no-unresolved': ['error', { caseSensitive: true, ignore: ['\\?raw$'] }],
       'import/no-named-as-default': 'off',
       'simple-import-sort/imports': 'error',
       'simple-import-sort/exports': 'error',

@@ -4,11 +4,10 @@ import { join } from 'node:path';
 import { attachRuleset, exampleDraft } from './model';
 import {
   generateTurtle,
-  literal,
   manifestFile,
   organisationFile,
   rulesetFile,
-  serviceTurtle,
+  serviceDescriptionFile as serviceTurtle,
 } from './serialize';
 
 // The generator's output for the example draft is kept next to the hand-written
@@ -70,15 +69,11 @@ describe('serviceTurtle', () => {
   test('keeps channel details out of the graph until D5 is decided', () => {
     const draft = exampleDraft();
     draft.processes.execution.channels[0].url = 'https://example.org/loket';
-    expect(serviceTurtle(draft)).toContain(
-      '# D5, not yet in the graph: url https://example.org/loket'
+    const turtle = serviceTurtle(draft);
+    expect(turtle).toContain(
+      '# D5, not yet in the graph: <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web> url "https://example.org/loket"'
     );
-  });
-});
-
-describe('literal', () => {
-  test('escapes quotes, backslashes and line breaks', () => {
-    expect(literal('a "b"\\c\nd', 'nl')).toBe('"a \\"b\\"\\\\c\\nd"@nl');
+    expect(turtle).not.toMatch(/^[^#\n].*example\.org\/loket/m);
   });
 });
 

@@ -47,6 +47,12 @@ Four validation runs, and a comparison:
    prototype writes exactly the example. After a deliberate change to the generator,
    rewrite both generated files with `UPDATE_GOLDEN=1 npx vitest run src/v2/serialize`.
 
+The prototype runs the same three SHACL runs in the browser, under Check (`src/v2/shacl.js`),
+on the whole package it builds: the files here, its catalog and its rulesets. It reads the
+shapes from `shapes/`, `cprmvp.ttl`, `cprmvp.shacl.ttl` and `cpsv-editor-method.ttl`, so a
+new copy of a standard here is a new copy there too. `src/v2/shacl.test.js` checks that the
+example package gives only the results expected above.
+
 ## Where the shapes come from
 
 | File                             | Source                                                                                                    |

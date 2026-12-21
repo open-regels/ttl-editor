@@ -2,8 +2,8 @@
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
 review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0 and 1 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
-merged into `acc` together, later.
+Phases 0, 1 and 2 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there
+and merged into `acc` together, later.
 
 Inputs:
 
@@ -932,6 +932,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 | D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                      |
 | D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | not decided. Phase 7 starts with the LDE, which the current editor already publishes to (description and logo); the package's home follows from D4                                                                                                                                                                  |
 | D14 | **The LDE's role next to v2**                            | (a) the LDE backend is the editor's server, and the LDE indexes what the register and the CPRMV API publish; (b) the editor gets a backend of its own; (c) the LDE stays the store of record for service descriptions, as now                                                          | (a): the LDE backend already has the sign-in, the `lde-author` role, the test deploy on ACC, the TriplyDB token and the DMN proxy. A second backend would duplicate them. **Discuss with the LDE's owner first**, with the v2 prototype                                                                             |
+| D15 | **The PRA channel's type**                               | the Europass type "Other" (`c_8106f76d`), as now, told apart by its identifier `pra`; a CPRMV concept for it (`cprmvp:`, then CPRMV); a type in the PRA's own vocabulary                                                                                                               | a CPRMV concept: a reader of the description, not only this editor, can then find the services a PRA can answer for. **Settle with the PRA and CPRMV**, together with the `pra:` placeholder terms (section 7)                                                                                                      |
 
 ---
 
@@ -939,7 +940,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0 and 1 are done.
+Phases 0, 1 and 2 are done.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1005,6 +1006,33 @@ Phases 0 and 1 are done.
   - `Output`
 - Round-trip tests: the model goes to TTL and back unchanged.
 - Validate with SHACL in the browser (or through the backend, as now).
+- **Done**, with two new dependencies, `n3` and `rdf-validate-shacl`, both assessed in
+  `dependency-register.json`:
+  - Every file of the package is built as quads (`src/v2/rdf.js`, `serialize.js`) and
+    written by N3.js, laid out as the hand-written examples are. The generated example is
+    byte-for-byte what it was, so the golden files and `validate.sh` hold unchanged.
+  - The typed model is `src/v2/types.js`. "Open a package…" reads a downloaded
+    `service-model.zip` back into the editor (`src/v2/read.js`), and the round-trip tests
+    check that a draft comes back unchanged: the example, and a fuller draft with a variant,
+    a logo, every kind of channel detail and a second catalog version. A package that
+    cannot be read is refused with the reason.
+  - Check validates the package with SHACL in the browser, in the same three runs as
+    `validate.sh`: CPRMV 0.4.4 core, CPSV-AP 3.2.0 and the proposal shapes. It runs again
+    shortly after each change while Check is open. The validator and the shapes load only
+    when Check first runs, as a chunk of their own. The validator does no inference, so an
+    RDFS step (domain, range, subclasses) runs first, as pyshacl's `-i both` does.
+  - The results are reported only for what the package itself holds, and lead to the tab
+    they are on. Results CPRMV is still to decide on are shown apart, with their reason:
+    the catalog listing a `cpsv:PublicService` (6.1), the list nodes without `cprmv:id`
+    (CPRMV issue #72), and a new one, a local variant without `cprmv:hasPart`. Under
+    `isBasedOn` it holds the original's rules (principle 5), but the core shapes ask every
+    ruleset for parts; to settle with CPRMV.
+  - To pass SHACL, three things changed in what the editor writes: each ruleset file
+    describes its method (kinds and id, as in CPRMV's method list), the organisation is
+    also an `org:Organization` (CPSV-AP's `cv:ownedBy` asks for it), and the explanation
+    fixtures got rules.
+  - The PRA channel and an "Other" channel share their Europass type (`c_8106f76d`), so
+    the reader tells them apart by the channel's identifier. That is decision D15.
 
 **Phase 3: Service tab, live**
 

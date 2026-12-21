@@ -84,18 +84,27 @@ export const METHODS = {
     instrument: 'wetten.overheid.nl',
     kind: 'Legal source',
     term: 'cprmvmethods:bwb',
+    methodKinds: ['AnalysisMethod', 'PublicationMethod'],
+    methodIds: [['bwb', 'nl']],
   },
   cvdr: {
     label: 'CVDR',
     instrument: 'lokaleregelgeving.overheid.nl',
     kind: 'Legal source',
     term: 'cprmvmethods:cvdr',
+    methodKinds: ['AnalysisMethod', 'PublicationMethod'],
+    methodIds: [['cvdr', 'nl']],
   },
   dmn13: {
     label: 'DMN 1.3',
     instrument: 'Operaton',
     kind: 'Decision model',
     term: 'cprmvmethods:dmn13',
+    methodKinds: ['FormalisationMethod', 'PublicationMethod'],
+    methodIds: [
+      ['DMN 1.3', 'en'],
+      ['DMN 1.3', 'nl'],
+    ],
   },
   praExplanation: {
     label: 'PRA explanation (proposed)',
@@ -103,6 +112,8 @@ export const METHODS = {
     instrument: 'PRA',
     kind: 'Explanation',
     proposed: true,
+    methodKinds: ['ExplanationMethod'],
+    methodIds: [['pra-explanation', 'en']],
   },
   praQa: {
     label: 'PRA Q&A model (proposed)',
@@ -110,6 +121,8 @@ export const METHODS = {
     instrument: 'PRA',
     kind: 'Q&A model',
     proposed: true,
+    methodKinds: ['ExplanationMethod'],
+    methodIds: [['pra-qa', 'en']],
   },
 };
 
@@ -195,7 +208,13 @@ export const RULESETS = [
     owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
     outputOf: thuisbatterij,
     isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
-    rules: [],
+    rules: [
+      {
+        id: 'uitleg-recht-op-subsidie',
+        text: 'U krijgt subsidie als u zonnepanelen heeft en een thuisbatterij aanschaft.',
+        basedOn: [{ ruleset: 'DMN1.3_PLACEHOLDER_2026-03-01_1', rule: 'recht-op-subsidie' }],
+      },
+    ],
     parameters: [],
     concepts: [],
   },
@@ -211,7 +230,13 @@ export const RULESETS = [
     owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
     outputOf: thuisbatterij,
     isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
-    rules: [],
+    rules: [
+      {
+        id: 'explanation-right-to-subsidy',
+        text: 'You get the subsidy if you have solar panels and buy a home battery.',
+        basedOn: [{ ruleset: 'DMN1.3_PLACEHOLDER_2026-03-01_1', rule: 'recht-op-subsidie' }],
+      },
+    ],
     parameters: [],
     concepts: [],
   },
@@ -228,7 +253,13 @@ export const RULESETS = [
     owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
     outputOf: thuisbatterij,
     isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
-    rules: [],
+    rules: [
+      {
+        id: 'uitleg-recht-op-subsidie',
+        text: 'U krijgt subsidie als u zonnepanelen heeft en een thuisbatterij aanschaft.',
+        basedOn: [{ ruleset: 'DMN1.3_PLACEHOLDER_2026-03-01_1', rule: 'recht-op-subsidie' }],
+      },
+    ],
     parameters: [],
     concepts: [],
   },
