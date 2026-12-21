@@ -60,6 +60,11 @@ check 0 "CPSV-AP 3.2.0" shapes/cpsv-ap-3.2.0-SHACL.ttl -- \
 check 0 "CPSV editor proposals" cprmvp.shacl.ttl -- \
   service-description.ttl cprmvp.ttl
 
+# organisation.ttl of the prototype's service model package, for the example: the organisation
+# as CPOV, against the PublicOrganisation shapes of CPSV-AP.
+check 0 "Generated organisation.ttl, CPSV-AP 3.2.0" shapes/cpsv-ap-3.2.0-SHACL.ttl -- \
+  organisation.generated.ttl organisation-context.ttl
+
 # The prototype's output (src/v2/serialize.test.js keeps it in service-description.generated.ttl)
 # must be the same graph as the hand-written example: same triples, blank nodes aside.
 echo "Generated example: expecting the same graph as service-description.ttl"

@@ -10,16 +10,18 @@ against ROO.
 
 ## Files
 
-| File                                | What it is                                                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `service-description.ttl`           | The example: one catalog version, and the service description it lists (plain CPSV-AP, with its three USM processes as sub-services).             |
-| `cprmvp.ttl`                        | The terms proposed to CPRMV, in the placeholder namespace `cprmvp:` (PLAN.md, section 6.1).                                                       |
-| `cpsv-editor-method.ttl`            | The proposed method `cprmvmethods:cpsv-editor`, of kind `cprmv:ServiceRegister`. A file of its own, for the reason given in its header.           |
-| `cprmvp.shacl.ttl`                  | Shapes for the proposed terms and the editor's own conventions (TOOI organisations, the TOOI TOP list).                                           |
-| `context.ttl`                       | Validation only: what the example points at but does not describe (organisation, code lists, rulesets), as their own sources would type it.       |
-| `shapes/`                           | Copies of the standards it is checked against (below).                                                                                            |
-| `service-description.generated.ttl` | What the v2 prototype (`/?v2`, `src/v2/`) writes for the example. `src/v2/serialize.test.js` keeps it up to date.                                 |
-| `validate.sh`                       | Runs the three validations and checks each gives the number of results expected, then checks the generated file is the same graph as the example. |
+| File                                | What it is                                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `service-description.ttl`           | The example: one catalog version, and the service description it lists (plain CPSV-AP, with its three USM processes as sub-services).                |
+| `cprmvp.ttl`                        | The terms proposed to CPRMV, in the placeholder namespace `cprmvp:` (PLAN.md, section 6.1).                                                          |
+| `cpsv-editor-method.ttl`            | The proposed method `cprmvmethods:cpsv-editor`, of kind `cprmv:ServiceRegister`. A file of its own, for the reason given in its header.              |
+| `cprmvp.shacl.ttl`                  | Shapes for the proposed terms and the editor's own conventions (TOOI organisations, the TOOI TOP list).                                              |
+| `context.ttl`                       | Validation only: what the example points at but does not describe (organisation, code lists, rulesets), as their own sources would type it.          |
+| `shapes/`                           | Copies of the standards it is checked against (below).                                                                                               |
+| `service-description.generated.ttl` | What the v2 prototype (`/?v2`, `src/v2/`) writes for the example. `src/v2/serialize.test.js` keeps it up to date.                                    |
+| `organisation.generated.ttl`        | The prototype's `organisation.ttl` for the example: the organisation as CPOV, as ROO would describe it (fixture). Also kept up to date by that test. |
+| `organisation-context.ttl`          | Validation only: types the country the organisation file points at.                                                                                  |
+| `validate.sh`                       | Runs the four validations and checks each gives the number of results expected, then checks the generated file is the same graph as the example.     |
 
 ## Validating
 
@@ -28,7 +30,7 @@ pip install pyshacl
 ./examples/v2/validate.sh
 ```
 
-Three validation runs, and a comparison:
+Four validation runs, and a comparison:
 
 1. **CPRMV 0.4.4 core**: 2 results expected.
    - `cprmv:hasPart` lists a `cpsv:PublicService`, and in 0.4.4 its range is `cprmv:Rule`.
@@ -38,9 +40,12 @@ Three validation runs, and a comparison:
      #72, which its `test.sh` also expects.
 2. **CPSV-AP 3.2.0**: conforms.
 3. **The editor's proposal shapes**: conforms.
-4. **The generated file** is the same graph as `service-description.ttl` (rdflib), so the
+4. **The generated organisation file** against the CPSV-AP 3.2.0 shapes for a
+   `cv:PublicOrganisation`: conforms. It is validated with `organisation-context.ttl`
+   only, because `context.ttl` describes the organisation too and would hide a gap.
+5. **The generated file** is the same graph as `service-description.ttl` (rdflib), so the
    prototype writes exactly the example. After a deliberate change to the generator,
-   rewrite the file with `UPDATE_GOLDEN=1 npx vitest run src/v2/serialize`.
+   rewrite both generated files with `UPDATE_GOLDEN=1 npx vitest run src/v2/serialize`.
 
 ## Where the shapes come from
 

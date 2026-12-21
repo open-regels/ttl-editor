@@ -1,22 +1,38 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { exampleDraft } from './model';
+import { serviceDescriptionFile } from './serialize';
 import V2App from './V2App';
 
-const generated = readFileSync(
-  join(__dirname, '..', '..', 'examples', 'v2', 'service-description.generated.ttl'),
-  'utf8'
-);
-const turtle = () => screen.getByLabelText('Generated Turtle').textContent;
+const contents = (path = 'service-description.ttl') =>
+  screen.getByLabelText(`Contents of ${path}`).textContent;
+const turtle = () => contents();
+const openFile = (path) =>
+  fireEvent.click(
+    within(screen.getByRole('list', { name: 'Package files' })).getByRole('button', {
+      name: new RegExp(path.replace(/[.()]/g, '\\$&')),
+    })
+  );
+
+/** Downloads a logo into the draft through the Service tab, with fetch stubbed. */
+async function addLogo() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: true, blob: async () => new Blob(['img'], { type: 'image/png' }) }))
+  );
+  fireEvent.change(screen.getByLabelText(/Logo: link/), {
+    target: { value: 'https://www.flevoland.nl/logo.png' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+  await screen.findByRole('img', { name: "The organisation's logo" });
+}
 
 describe('V2App', () => {
-  test('opens on the example and shows exactly the generated example file', () => {
+  test('opens on the example, showing the service description of its package', () => {
     render(<V2App />);
     expect(screen.getByRole('heading', { name: 'CPSV editor' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Service' })).toHaveAttribute('aria-selected', 'true');
-    expect(turtle()).toBe(generated);
+    expect(turtle()).toBe(serviceDescriptionFile(exampleDraft()));
   });
 
   test('an edit on the Service tab shows in the Turtle at once', () => {
@@ -41,10 +57,36 @@ describe('V2App', () => {
     expect(turtle()).not.toContain('"subsidie"@nl');
   });
 
-  test('leaving out the catalog writes the service description only', () => {
+  test('every file of the package can be opened, and other services’ rulesets included', () => {
     render(<V2App />);
-    fireEvent.click(screen.getByLabelText(/Include the catalog version/));
-    expect(turtle()).not.toContain('cprmv:ServiceCatalog');
+    openFile('catalog.ttl');
+    expect(contents('catalog.ttl')).toContain('cprmv:ServiceCatalog');
+    openFile('organisation.ttl');
+    expect(contents('organisation.ttl')).toContain('a cv:PublicOrganisation');
+    openFile('manifest.ttl');
+    expect(contents('manifest.ttl')).toContain('dct:references');
+
+    fireEvent.change(screen.getByLabelText('Rulesets of other services'), {
+      target: { value: 'direct' },
+    });
+    expect(screen.getByText('other service')).toBeInTheDocument();
+    openFile('external/CVDR_PLACEHOLDER_2026-03-01_1.ttl');
+    expect(contents('external/CVDR_PLACEHOLDER_2026-03-01_1.ttl')).toContain('artikel-2');
+  });
+
+  test('a downloaded logo appears in the package and in organisation.ttl', async () => {
+    render(<V2App />);
+    await addLogo();
+    openFile('logo.png');
+    expect(screen.getByRole('img', { name: 'Contents of logo.png' })).toBeInTheDocument();
+    openFile('organisation.ttl');
+    expect(contents('organisation.ttl')).toContain('foaf:logo <logo.png>');
+
+    // a file that disappears from the package falls back to the first one
+    openFile('logo.png');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the logo' }));
+    expect(turtle()).toBe(serviceDescriptionFile(exampleDraft()));
+    vi.unstubAllGlobals();
   });
 
   test('attaching a second version of a ruleset is caught by Check, which leads to the tab', () => {
@@ -105,7 +147,11 @@ describe('V2App', () => {
   test('without an organisation the Turtle asks for one, and Reset brings the example back', () => {
     render(<V2App />);
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    expect(turtle()).toBe('# Choose an organisation on the Service tab.\n');
+    expect(
+      within(screen.getByRole('complementary')).getByText(
+        'Choose an organisation on the Service tab.'
+      )
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search an organisation'), {
       target: { value: 'Lelystad' },
@@ -116,7 +162,7 @@ describe('V2App', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Reset the example/ }));
-    expect(turtle()).toBe(generated);
+    expect(turtle()).toBe(serviceDescriptionFile(exampleDraft()));
   });
 
   test('every tab renders', () => {
@@ -141,8 +187,10 @@ describe('V2App, around the tabs', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  test('Check says when there are no findings, leads to a tab, and closes', () => {
+  test('Check says when there are no findings, leads to a tab, and closes', async () => {
     render(<V2App />);
+    await addLogo();
+    vi.unstubAllGlobals();
     fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]);
     fireEvent.click(screen.getByRole('button', { name: /Check/ }));
@@ -161,34 +209,34 @@ describe('V2App, around the tabs', () => {
 
   test('Publish counts the errors to fix, and a first version replaces nothing', () => {
     render(<V2App />);
+    fireEvent.change(screen.getByLabelText('Identifier'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
+    expect(screen.getByText('1 error to fix first: run Check.')).toBeInTheDocument();
+    expect(screen.getByText(/to the Linked Data Explorer/)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(screen.getByRole('button', { name: /Publish…/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Search an organisation'), {
       target: { value: 'Lelystad' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Gemeente Lelystad/ }));
-    fireEvent.change(screen.getByLabelText('Identifier'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText(/Title \(Dutch\)/), { target: { value: '' } });
-
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog');
+    // the identifier, and the province's regulation, which Lelystad cannot follow directly
     expect(within(dialog).getByText('2 errors to fix first: run Check.')).toBeInTheDocument();
     expect(within(dialog).getByText('nothing: the first version')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-
-    fireEvent.change(screen.getByLabelText('Identifier'), { target: { value: 'x' } });
-    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
-    expect(screen.getByText('1 error to fix first: run Check.')).toBeInTheDocument();
   });
 
-  test('Download saves the Turtle as service-description.ttl', () => {
-    URL.createObjectURL = vi.fn(() => 'blob:turtle');
+  test('Download saves the package as service-model.zip', () => {
+    URL.createObjectURL = vi.fn(() => 'blob:zip');
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     render(<V2App />);
-    fireEvent.click(screen.getByRole('button', { name: /Download/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Download service-model\.zip/ }));
     expect(click).toHaveBeenCalledTimes(1);
-    expect(click.mock.contexts[0].download).toBe('service-description.ttl');
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:turtle');
+    expect(click.mock.contexts[0].download).toBe('service-model.zip');
+    expect(URL.createObjectURL.mock.calls[0][0].type).toBe('application/zip');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:zip');
   });
 });

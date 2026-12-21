@@ -3,8 +3,8 @@
 //
 // Each finding: { level: 'error' | 'warning' | 'info', tab, message }.
 
-import { METHODS, rulesetById } from './fixtures/registry';
-import { attachedRulesetIds, organisationOf, rulesetsOf } from './model';
+import { METHODS } from './fixtures/registry';
+import { attachedRulesetIds, isForeign, organisationOf, resolveRuleset, rulesetsOf } from './model';
 import { LANGUAGES, PROCESSES } from './vocab';
 
 const finding = (level, tab, message) => ({ level, tab, message });
@@ -36,7 +36,7 @@ function oneVersionPerDate(draft) {
   for (const process of PROCESSES) {
     const seen = new Map();
     for (const { id } of rulesetsOf(draft, process.key)) {
-      const r = rulesetById(id);
+      const r = resolveRuleset(draft, id);
       const key = `${r.lineage}@${r.validFrom}`;
       if (seen.has(key) && seen.get(key) !== id)
         out.push(
@@ -56,7 +56,7 @@ function oneVersionPerDate(draft) {
 function publishedInExecution(draft) {
   const produced = new Set(rulesetsOf(draft, 'contractManagement', 'produces').map((r) => r.id));
   return rulesetsOf(draft, 'execution')
-    .map(({ id }) => rulesetById(id))
+    .map(({ id }) => resolveRuleset(draft, id))
     .filter((r) => r.status !== 'published')
     .map((r) =>
       produced.has(r.id)
@@ -77,9 +77,7 @@ function publishedInExecution(draft) {
 function praReadiness(draft) {
   const usesPra = draft.processes.execution.channels.some((c) => c.type === 'pra');
   if (!usesPra) return [];
-  const followed = rulesetsOf(draft, 'execution')
-    .map(({ id }) => rulesetById(id))
-    .filter(Boolean);
+  const followed = rulesetsOf(draft, 'execution').map(({ id }) => resolveRuleset(draft, id));
   const out = [];
   if (!followed.some((r) => METHODS[r.method].kind === 'Decision model'))
     out.push(finding('error', 'channels', 'PRA channel: execution follows no decision model.'));
@@ -101,32 +99,51 @@ function praReadiness(draft) {
   return out;
 }
 
-/** Coverage: what the echelon × process matrix would show as gaps. */
+/**
+ * Coverage: what the echelon × process matrix would show as gaps. A ruleset of another
+ * service is not expected to be attached: the package refers to it (PLAN.md, 6.3).
+ */
 function coverage(draft) {
   const out = [];
   const attached = new Set(attachedRulesetIds(draft));
   for (const id of attached) {
-    const r = rulesetById(id);
-    for (const base of r.isBasedOn) {
-      if (!attached.has(base))
+    for (const base of resolveRuleset(draft, id).isBasedOn) {
+      if (!attached.has(base) && !isForeign(draft, resolveRuleset(draft, base)))
         out.push(
           finding('warning', 'rulesets', `${id} is based on ${base}, which is not attached.`)
         );
     }
   }
-  const org = draft.organisation;
-  for (const { id, process } of draft.rulesets) {
-    const r = rulesetById(id);
-    if (process === 'execution' && r.owner !== org)
-      out.push(
-        finding(
-          'info',
-          'rulesets',
-          `Execution follows ${id} from another organisation. Consider a local variant based on it.`
-        )
-      );
-  }
   return out;
+}
+
+/**
+ * Principle 5: reuse always means a local variant. A ruleset of another service attached
+ * directly (it can happen when the organisation changes afterwards) is an error.
+ */
+function reuseThroughVariants(draft) {
+  if (!organisationOf(draft)) return [];
+  return attachedRulesetIds(draft)
+    .filter((id) => isForeign(draft, resolveRuleset(draft, id)))
+    .map((id) =>
+      finding(
+        'error',
+        'rulesets',
+        `${id} comes from another service and is attached directly. Remove it and attach it again: reuse creates a local variant.`
+      )
+    );
+}
+
+/** The logo is not in ROO; channels such as the PRA show it. */
+function logo(draft) {
+  if (!organisationOf(draft) || draft.logo) return [];
+  return [
+    finding(
+      'info',
+      'service',
+      'No logo: ROO does not provide one, and channels such as the PRA show it.'
+    ),
+  ];
 }
 
 export function runChecks(draft) {
@@ -136,6 +153,8 @@ export function runChecks(draft) {
     ...publishedInExecution(draft),
     ...praReadiness(draft),
     ...coverage(draft),
+    ...reuseThroughVariants(draft),
+    ...logo(draft),
   ];
 }
 
@@ -143,7 +162,7 @@ export function runChecks(draft) {
 export function unboundConcepts(draft) {
   const byConcept = new Map();
   for (const id of attachedRulesetIds(draft)) {
-    for (const p of rulesetById(id).parameters) {
+    for (const p of resolveRuleset(draft, id).parameters) {
       if (!p.concept) continue;
       const names = byConcept.get(p.concept) ?? new Map();
       names.set(p.name, [...(names.get(p.name) ?? []), id]);

@@ -19,6 +19,9 @@ export const NS = {
   top: 'https://identifier.overheid.nl/tooi/def/thes/top/',
   lang: 'http://publications.europa.eu/resource/authority/language/',
   chan: 'http://data.europa.eu/snb/com-channel/',
+  skos: 'http://www.w3.org/2004/02/skos/core#',
+  foaf: 'http://xmlns.com/foaf/0.1/',
+  prov: 'http://www.w3.org/ns/prov#',
 };
 
 /** The USM processes (proposed: cprmvp:UsmProcesses). Support bundles incident, change and risk (D8). */

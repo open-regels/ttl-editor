@@ -2,13 +2,14 @@
 // on fixture data. Opened at /?v2, next to the current editor (decision D9).
 // No sign-in: drafting is anonymous.
 
-import { CheckCircle, Download, Info, RotateCcw, Send, X } from 'lucide-react';
+import { CheckCircle, Download, FileText, Image, Info, RotateCcw, Send, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
 import { CURRENT_CATALOG } from './fixtures/registry';
 import { catalogId, exampleDraft, organisationOf } from './model';
-import { catalogTurtle, generateTurtle } from './serialize';
+import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
+import { catalogTurtle } from './serialize';
 import ChannelsTab from './tabs/ChannelsTab';
 import InsightTab from './tabs/InsightTab';
 import RulesetsTab from './tabs/RulesetsTab';
@@ -110,6 +111,11 @@ function PublishDialog({ draft, findings, onClose }) {
         this service&apos;s new description and the other services unchanged. A version can later be
         invalidated, never edited or deleted.
       </p>
+      <p className="text-sm text-gray-700 mb-3">
+        The editor is a component of the IOU, so Publish hands the service model package on: first
+        the service description and the logo to the Linked Data Explorer, as the current editor
+        does. Where the package itself is published is not decided yet (PLAN.md, D13).
+      </p>
       <dl className="grid grid-cols-2 gap-2 text-sm mb-4">
         <dt className="text-gray-500">New version</dt>
         <dd className="font-mono">{catalogId(draft)}</dd>
@@ -140,6 +146,91 @@ function PublishDialog({ draft, findings, onClose }) {
         </button>
       </div>
     </Dialog>
+  );
+}
+
+function PackagePanel({ draft }) {
+  const [include, setInclude] = useState('none');
+  const [selected, setSelected] = useState('service-description.ttl');
+  const org = organisationOf(draft);
+  const files = useMemo(() => (org ? packageFiles(draft, include) : []), [draft, org, include]);
+  const file = files.find((f) => f.path === selected) ?? files[0];
+
+  const download = () => {
+    const blob = new Blob([zipPackage(files)], { type: 'application/zip' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${PACKAGE_FOLDER}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <aside className="xl:col-span-2 bg-white rounded-lg shadow-lg p-4 flex flex-col min-h-[400px]">
+      <div className="flex items-center justify-between mb-1 gap-2">
+        <h2 className="font-semibold">Service model package</h2>
+        <button type="button" className={secondaryButton} onClick={download} disabled={!org}>
+          <Download size={16} /> Download {PACKAGE_FOLDER}.zip
+        </button>
+      </div>
+      <p className="text-xs text-gray-500 mb-3">
+        What the editor builds and publishes, not only the service description (PLAN.md, 6.3).
+      </p>
+      {org ? (
+        <>
+          <ul aria-label="Package files" className="mb-3 text-sm font-mono">
+            {files.map((f) => (
+              <li key={f.path}>
+                <button
+                  type="button"
+                  aria-pressed={f === file}
+                  onClick={() => setSelected(f.path)}
+                  className={`w-full text-left px-2 py-0.5 rounded flex items-center gap-2 ${
+                    f === file ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  {f.kind === 'image' ? <Image size={14} /> : <FileText size={14} />}
+                  <span className="break-all">{f.path}</span>
+                  {f.external && <Badge color="indigo">other service</Badge>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <label htmlFor="v2-include" className="block text-xs text-gray-600 mb-1">
+            Rulesets of other services
+          </label>
+          <select
+            id="v2-include"
+            className="mb-3 px-2 py-1 border border-gray-300 rounded text-sm"
+            value={include}
+            onChange={(e) => setInclude(e.target.value)}
+          >
+            {INCLUDE_OPTIONS.map((o) => (
+              <option key={o.key} value={o.key}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          {file.kind === 'image' ? (
+            <img
+              src={`data:${file.type};base64,${file.content}`}
+              alt={`Contents of ${file.path}`}
+              className="max-h-48 object-contain self-start border border-gray-200 rounded p-2"
+            />
+          ) : (
+            <pre
+              aria-label={`Contents of ${file.path}`}
+              className="flex-1 text-xs bg-gray-900 text-gray-100 p-3 rounded overflow-auto xl:max-h-[calc(100vh-22rem)]"
+            >
+              {file.content}
+            </pre>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-gray-600">Choose an organisation on the Service tab.</p>
+      )}
+    </aside>
   );
 }
 
@@ -176,7 +267,6 @@ export default function V2App() {
   const [tab, setTab] = useState('service');
   const [showCheck, setShowCheck] = useState(false);
   const [dialog, setDialog] = useState(null);
-  const [withCatalog, setWithCatalog] = useState(true);
 
   /** Change the draft through a mutating function on a copy. */
   const update = (mutate) =>
@@ -188,20 +278,6 @@ export default function V2App() {
 
   const org = organisationOf(draft);
   const findings = useMemo(() => runChecks(draft), [draft]);
-  const turtle = useMemo(() => {
-    if (!org) return '# Choose an organisation on the Service tab.\n';
-    return generateTurtle(draft, { catalog: withCatalog });
-  }, [draft, org, withCatalog]);
-
-  const download = () => {
-    const blob = new Blob([turtle], { type: 'text/turtle' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'service-description.ttl';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   const { Component } = TABS.find((t) => t.key === tab);
   const errorCount = findings.filter((f) => f.level === 'error').length;
@@ -210,7 +286,8 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype on fixture data (PLAN.md, phase 1). Nothing is fetched, saved or published.
+          Prototype on fixture data (PLAN.md, phase 1). Nothing is fetched, saved or published,
+          except a logo you ask it to download.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -292,28 +369,7 @@ export default function V2App() {
             </div>
           </main>
 
-          <aside className="xl:col-span-2 bg-white rounded-lg shadow-lg p-4 flex flex-col min-h-[400px]">
-            <div className="flex items-center justify-between mb-2 gap-2">
-              <h2 className="font-semibold">service-description.ttl</h2>
-              <button type="button" className={secondaryButton} onClick={download} disabled={!org}>
-                <Download size={16} /> Download
-              </button>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-gray-700 mb-2">
-              <input
-                type="checkbox"
-                checked={withCatalog}
-                onChange={(e) => setWithCatalog(e.target.checked)}
-              />
-              Include the catalog version a publish would create
-            </label>
-            <pre
-              aria-label="Generated Turtle"
-              className="flex-1 text-xs bg-gray-900 text-gray-100 p-3 rounded overflow-auto xl:max-h-[calc(100vh-14rem)]"
-            >
-              {turtle}
-            </pre>
-          </aside>
+          <PackagePanel draft={draft} />
         </div>
       </div>
 

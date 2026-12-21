@@ -7,11 +7,13 @@
 
 const RULES = 'https://cprmv.open-regels.nl/rules/';
 const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
+const NLD = 'http://publications.europa.eu/resource/authority/country/NLD';
 
 /**
  * Organisations as the ROO method would return them. TOOI organisation codes follow
  * the CBS province and municipality codes; pv24 (Flevoland) is still to be checked
- * against ROO (PLAN.md, 6.2).
+ * against ROO (PLAN.md, 6.2). `spatial` is the jurisdiction (dct:spatial): ROO gives the
+ * country; an organisation's own territory joins once the register provides it (PLAN.md, 4.1).
  */
 export const ORGANISATIONS = [
   {
@@ -21,6 +23,7 @@ export const ORGANISATIONS = [
     type: 'provincie',
     slug: 'flevoland',
     homepage: 'https://www.flevoland.nl',
+    spatial: [NLD],
   },
   {
     iri: 'https://identifier.overheid.nl/tooi/id/provincie/pv26',
@@ -29,6 +32,7 @@ export const ORGANISATIONS = [
     type: 'provincie',
     slug: 'utrecht',
     homepage: 'https://www.provincie-utrecht.nl',
+    spatial: [NLD],
   },
   {
     iri: 'https://identifier.overheid.nl/tooi/id/gemeente/gm0344',
@@ -37,6 +41,7 @@ export const ORGANISATIONS = [
     type: 'gemeente',
     slug: 'utrecht',
     homepage: 'https://www.utrecht.nl',
+    spatial: [NLD],
   },
   {
     iri: 'https://identifier.overheid.nl/tooi/id/gemeente/gm0995',
@@ -45,6 +50,7 @@ export const ORGANISATIONS = [
     type: 'gemeente',
     slug: 'lelystad',
     homepage: 'https://www.lelystad.nl',
+    spatial: [NLD],
   },
 ];
 
@@ -68,18 +74,39 @@ export const searchOrganisations = (query) => {
   );
 };
 
-/** Instruments (CPRMV methods) the rulesets below are published with. */
+/**
+ * Instruments (CPRMV methods) the rulesets below are published with. `term` is the method's
+ * IRI: bwb, cvdr and dmn13 are in CPRMV 0.4.4; the PRA methods are proposals (PLAN.md, 6.1).
+ */
 export const METHODS = {
-  cvdr: { label: 'CVDR', instrument: 'lokaleregelgeving.overheid.nl', kind: 'Legal source' },
-  dmn13: { label: 'DMN 1.3', instrument: 'Operaton', kind: 'Decision model' },
+  bwb: {
+    label: 'BWB',
+    instrument: 'wetten.overheid.nl',
+    kind: 'Legal source',
+    term: 'cprmvmethods:bwb',
+  },
+  cvdr: {
+    label: 'CVDR',
+    instrument: 'lokaleregelgeving.overheid.nl',
+    kind: 'Legal source',
+    term: 'cprmvmethods:cvdr',
+  },
+  dmn13: {
+    label: 'DMN 1.3',
+    instrument: 'Operaton',
+    kind: 'Decision model',
+    term: 'cprmvmethods:dmn13',
+  },
   praExplanation: {
     label: 'PRA explanation (proposed)',
+    term: 'cprmvp:pra-explanation',
     instrument: 'PRA',
     kind: 'Explanation',
     proposed: true,
   },
   praQa: {
     label: 'PRA Q&A model (proposed)',
+    term: 'cprmvp:pra-qa',
     instrument: 'PRA',
     kind: 'Q&A model',
     proposed: true,
@@ -89,7 +116,9 @@ export const METHODS = {
 const thuisbatterij = `${UPL}provincie/flevoland/thuisbatterij/`;
 
 /**
- * Rulesets as /rules/{id} and /methods would describe them.
+ * Rulesets as /rules/{id} and /methods would describe them. A rule's `basedOn` is
+ * cprmv:isBasedOn between rules: the rule in another ruleset it derives from. Many published
+ * rulesets do not state it; the ISDE model below is such a case.
  * `outputOf` is the service whose contract management produced the ruleset: a ruleset
  * produced by another service makes this service require that one (principle 5).
  */
@@ -133,8 +162,16 @@ export const RULESETS = [
     outputOf: thuisbatterij,
     isBasedOn: ['CVDR_PLACEHOLDER_2026-03-01_1'],
     rules: [
-      { id: 'recht-op-subsidie', text: 'heeftZonnepanelen = true and opslagcapaciteit > 0' },
-      { id: 'subsidiebedrag', text: 'min(aanschafprijs * percentage, maximumbedrag)' },
+      {
+        id: 'recht-op-subsidie',
+        text: 'heeftZonnepanelen = true and opslagcapaciteit > 0',
+        basedOn: [{ ruleset: 'CVDR_PLACEHOLDER_2026-03-01_1', rule: 'artikel-2' }],
+      },
+      {
+        id: 'subsidiebedrag',
+        text: 'min(aanschafprijs * percentage, maximumbedrag)',
+        basedOn: [{ ruleset: 'CVDR_PLACEHOLDER_2026-03-01_1', rule: 'artikel-4' }],
+      },
     ],
     parameters: [
       { name: 'heeftZonnepanelen', role: 'input', type: 'boolean', concept: 'zonnepaneel' },
@@ -223,7 +260,8 @@ export const RULESETS = [
     owner: 'https://identifier.overheid.nl/tooi/id/PLACEHOLDER_rijksorganisatie',
     ownerName: 'A national organisation (fictional)',
     outputOf: `${UPL}PLACEHOLDER/isde/`,
-    isBasedOn: [],
+    isBasedOn: ['BWB_ISDE_PLACEHOLDER_2026-01-01_1'],
+    // no rule says what it is based on, as in many published rulesets
     rules: [{ id: 'basisbedrag', text: 'bedrag per kWh opslagcapaciteit' }],
     parameters: [
       { name: 'aanschafkosten', role: 'input', type: 'amount', concept: 'aanschafprijs' },
@@ -232,9 +270,30 @@ export const RULESETS = [
     ],
     concepts: ['aanschafprijs', 'thuisbatterij'],
   },
+  {
+    // The ISDE model's legal source: what "all" brings into a package and "direct" does not.
+    id: 'BWB_ISDE_PLACEHOLDER_2026-01-01_1',
+    lineage: 'BWB_ISDE_PLACEHOLDER',
+    title: 'Regeling investeringssubsidie duurzame energie (fictief)',
+    method: 'bwb',
+    echelon: 'Natural',
+    language: 'nl',
+    validFrom: '2026-01-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/PLACEHOLDER_rijksorganisatie',
+    ownerName: 'A national organisation (fictional)',
+    outputOf: null,
+    isBasedOn: [],
+    rules: [{ id: 'artikel-3', text: 'Subsidie per kWh opslagcapaciteit.' }],
+    parameters: [],
+    concepts: [],
+  },
 ];
 
 export const rulesetIri = (id) => `${RULES}${id}`;
+
+/** Who publishes a ruleset: an organisation from ROO, or the fixture's own name for one outside it. */
+export const ownerName = (r) => organisationByIri(r.owner)?.name ?? r.ownerName;
 export const rulesetById = (id) => RULESETS.find((r) => r.id === id);
 
 export const searchRulesets = (query) => {

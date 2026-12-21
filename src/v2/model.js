@@ -96,6 +96,11 @@ export function exampleDraft() {
         ],
       },
     },
+    // Local variants of rulesets produced by other services (principle 5): { id, lineage, basedOn }.
+    variants: [],
+    // The organisation's logo, which ROO does not provide (PLAN.md, 4.1):
+    // { source, retrievedAt, type, data (base64) }, or null.
+    logo: null,
     // The catalog version a publish would create (written by the publish step).
     catalog: { validFrom: '2026-03-01', publishedOn: '2026-02-16', index: 1 },
   };
@@ -142,6 +147,96 @@ export function catalogServiceIri(draft) {
   return `${UPL}${org.type}/${org.slug}/dienstencatalogus/`;
 }
 
+// ---------------------------------------------------------------------------- rulesets
+
+/**
+ * A local variant, as the registry would describe it once published: a ruleset of this
+ * service, produced by its contract management, that cprmv:isBasedOn the original. It has the
+ * original's method, so under CPRMV's definition of isBasedOn it contains all the original's
+ * rules implicitly (`implicitFrom`) and copies none.
+ */
+function variantRuleset(draft, variant) {
+  const original = rulesetById(variant.basedOn);
+  return {
+    ...original,
+    id: variant.id,
+    lineage: variant.lineage,
+    title: `${original.title} (local variant)`,
+    validFrom: draft.catalog.validFrom,
+    status: 'draft',
+    owner: draft.organisation,
+    ownerName: undefined,
+    outputOf: serviceIri(draft),
+    isBasedOn: [original.id],
+    rules: [],
+    implicitFrom: original.id,
+    variant: true,
+  };
+}
+
+/** A ruleset by id: one of the draft's local variants, or one from the registry. */
+export function resolveRuleset(draft, id) {
+  const variant = draft.variants.find((v) => v.id === id);
+  return variant ? variantRuleset(draft, variant) : rulesetById(id);
+}
+
+/**
+ * Owned by another organisation, or produced by another service: reuse needs a local variant.
+ * What this service produces is its own, whatever its IRI says (it changes with the short
+ * name); until the service has an IRI, only the owner can tell.
+ */
+export function isForeign(draft, r) {
+  if (r.variant || draft.rulesets.some((a) => a.id === r.id && a.role === 'produces')) return false;
+  if (r.owner !== draft.organisation) return true;
+  const own = serviceIri(draft);
+  return Boolean(own && r.outputOf && r.outputOf !== own);
+}
+
+/** The id an attachment of this registry ruleset ends up with: its variant's, if it has one. */
+export const attachedIdFor = (draft, id) => draft.variants.find((v) => v.basedOn === id)?.id ?? id;
+
+function addAttachment(draft, id, process, role) {
+  if (!draft.rulesets.some((a) => a.id === id && a.process === process && a.role === role))
+    draft.rulesets.push({ id, process, role });
+}
+
+/**
+ * Attach a registry ruleset to a process (mutates the draft). A ruleset of another service is
+ * never followed directly: attaching it creates a local variant, even if it stays unaltered,
+ * which contract management produces and the chosen process follows (principle 5). Needs an
+ * organisation.
+ */
+export function attachRuleset(draft, id, process, role) {
+  const r = rulesetById(id);
+  if (!isForeign(draft, r)) {
+    addAttachment(draft, id, process, role);
+    return id;
+  }
+  let variant = draft.variants.find((v) => v.basedOn === id);
+  if (!variant) {
+    const lineage = `${r.lineage}_${organisationOf(draft).code}`;
+    variant = { id: `${lineage}_${draft.catalog.validFrom}_1`, lineage, basedOn: id };
+    draft.variants.push(variant);
+  }
+  addAttachment(draft, variant.id, 'contractManagement', 'produces');
+  if (process !== 'contractManagement') addAttachment(draft, variant.id, process, 'follows');
+  return variant.id;
+}
+
+/**
+ * Remove one attachment (mutates the draft). Removing what contract management produces of a
+ * local variant removes the variant, and so every process that follows it.
+ */
+export function detachRuleset(draft, { id, process, role }) {
+  const variant = draft.variants.some((v) => v.id === id);
+  const all = variant && process === 'contractManagement' && role === 'produces';
+  draft.rulesets = draft.rulesets.filter(
+    (a) => a.id !== id || (!all && !(a.process === process && a.role === role))
+  );
+  if (!draft.rulesets.some((a) => a.id === id))
+    draft.variants = draft.variants.filter((v) => v.id !== id);
+}
+
 // ---------------------------------------------------------------------------- derived
 
 /** Attached rulesets of one process and role, in the order they were attached. */
@@ -155,7 +250,7 @@ export const attachedRulesetIds = (draft) => [...new Set(draft.rulesets.map((r) 
 export function derivedLanguages(draft) {
   const found = new Set(
     attachedRulesetIds(draft)
-      .map((id) => rulesetById(id)?.language)
+      .map((id) => resolveRuleset(draft, id).language)
       .filter(Boolean)
   );
   return Object.keys(LANGUAGES).filter((l) => found.has(l));
@@ -166,23 +261,90 @@ export function derivedLegalResources(draft) {
   return [
     ...new Set(
       attachedRulesetIds(draft)
-        .map((id) => rulesetById(id)?.legalResource)
+        .map((id) => resolveRuleset(draft, id).legalResource)
         .filter(Boolean)
     ),
   ];
 }
 
-/** dct:requires: services that produced a ruleset this service uses (principle 5). */
+/**
+ * dct:requires: services that produced a ruleset this service uses or directly depends on
+ * (principle 5), such as the service behind the original of a local variant.
+ */
 export function derivedRequires(draft) {
   const own = serviceIri(draft);
+  const used = attachedRulesetIds(draft).flatMap((id) => [
+    id,
+    ...resolveRuleset(draft, id).isBasedOn,
+  ]);
   return [
     ...new Set(
-      attachedRulesetIds(draft)
-        .map((id) => rulesetById(id)?.outputOf)
+      used
+        .map((id) => resolveRuleset(draft, id).outputOf)
         .filter((service) => service && service !== own)
     ),
   ];
 }
+
+// ---------------------------------------------------------------------------- the package
+
+/** The rulesets this service produces, local variants included: they go in the package. */
+export const ownRulesetIds = (draft) => [
+  ...new Set(draft.rulesets.filter((a) => a.role === 'produces').map((a) => a.id)),
+];
+
+/**
+ * Rulesets the package refers to but does not own: those its processes follow without
+ * producing them, and those its own rulesets are based on. Listed in the manifest by IRI.
+ */
+export function referencedRulesetIds(draft) {
+  const own = new Set(ownRulesetIds(draft));
+  const ids = [
+    ...attachedRulesetIds(draft),
+    ...[...own].flatMap((id) => resolveRuleset(draft, id).isBasedOn),
+  ];
+  return [...new Set(ids)].filter((id) => !own.has(id));
+}
+
+/**
+ * Every id reachable from `start` through `basedOn(id)`, start included, each once. The
+ * visited set makes a circular isBasedOn between services end the walk instead of looping.
+ */
+export function closure(start, basedOn) {
+  const seen = new Set();
+  const queue = [...start];
+  while (queue.length) {
+    const id = queue.shift();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    queue.push(...basedOn(id));
+  }
+  return [...seen];
+}
+
+/** The rulesets of other services to bundle: 'none' (the default), 'direct' or 'all'. */
+export function includedExternalIds(draft, include) {
+  if (include === 'none') return [];
+  const referenced = referencedRulesetIds(draft);
+  if (include === 'direct') return referenced;
+  const own = new Set(ownRulesetIds(draft));
+  return closure(referenced, (id) => resolveRuleset(draft, id).isBasedOn).filter(
+    (id) => !own.has(id)
+  );
+}
+
+const LOGO_EXTENSIONS = {
+  'image/png': 'png',
+  'image/svg+xml': 'svg',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+/** Image types a logo may have; anything else is refused. */
+export const LOGO_TYPES = Object.keys(LOGO_EXTENSIONS);
+
+export const logoFileName = (logo) => `logo.${LOGO_EXTENSIONS[logo.type]}`;
 
 /** A process title is the service's Dutch title and the process name. */
 export const processTitle = (draft, processKey) =>

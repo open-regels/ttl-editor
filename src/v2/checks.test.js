@@ -1,5 +1,8 @@
 import { runChecks } from './checks';
-import { exampleDraft } from './model';
+import { attachRuleset, exampleDraft } from './model';
+
+const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
+const LOGO_NOTE = 'No logo: ROO does not provide one, and channels such as the PRA show it.';
 
 const messages = (draft, level) =>
   runChecks(draft)
@@ -7,12 +10,27 @@ const messages = (draft, level) =>
     .map((f) => f.message);
 
 describe('runChecks', () => {
-  test('the example has no errors or warnings, only the optional Q&A note', () => {
+  test('the example has no errors or warnings, only the optional Q&A and the logo notes', () => {
     expect(messages(exampleDraft(), 'error')).toEqual([]);
     expect(messages(exampleDraft(), 'warning')).toEqual([]);
     expect(messages(exampleDraft(), 'info')).toEqual([
       'PRA channel: a Q&A model is optional, and not attached.',
+      LOGO_NOTE,
     ]);
+  });
+
+  test('a logo ends the logo note; without an organisation there is no note at all', () => {
+    const draft = exampleDraft();
+    draft.logo = {
+      source: 'https://x.example/l.png',
+      retrievedAt: '',
+      type: 'image/png',
+      data: '',
+    };
+    expect(messages(draft, 'info')).not.toContain(LOGO_NOTE);
+    draft.logo = null;
+    draft.organisation = null;
+    expect(messages(draft, 'info')).not.toContain(LOGO_NOTE);
   });
 
   test('flags two versions of one ruleset valid from the same date (principle 4)', () => {
@@ -66,18 +84,36 @@ describe('runChecks', () => {
     expect(messages(draft).some((m) => m.startsWith('PRA channel'))).toBe(false);
   });
 
-  test('names a missing legal source, and suggests a local variant for reuse', () => {
+  test('names a missing legal source of the own organisation', () => {
     const draft = exampleDraft();
     draft.rulesets = draft.rulesets.filter((r) => !r.id.startsWith('CVDR_'));
-    draft.rulesets.push({
-      id: 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1',
-      process: 'execution',
-      role: 'follows',
-    });
     expect(messages(draft, 'warning')).toEqual([
       'DMN1.3_PLACEHOLDER_2026-03-01_1 is based on CVDR_PLACEHOLDER_2026-03-01_1, which is not attached.',
     ]);
-    expect(messages(draft, 'info')).toContainEqual(expect.stringContaining('local variant'));
+  });
+
+  test('reuse through a local variant is fine; its original is referenced, not attached', () => {
+    const draft = exampleDraft();
+    attachRuleset(draft, ISDE, 'execution', 'follows');
+    expect(messages(draft, 'error')).toEqual([]);
+    expect(messages(draft, 'warning')).toEqual([
+      'DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1 is a draft. Contract management produces it, so it is published together with the service.',
+    ]);
+  });
+
+  test('a ruleset of another service attached directly is an error (principle 5)', () => {
+    const draft = exampleDraft();
+    draft.rulesets.push({ id: ISDE, process: 'execution', role: 'follows' });
+    expect(messages(draft, 'error')).toEqual([
+      `${ISDE} comes from another service and is attached directly. Remove it and attach it again: reuse creates a local variant.`,
+    ]);
+
+    // the same happens to the province's regulation when the organisation changes
+    const moved = exampleDraft();
+    moved.organisation = 'https://identifier.overheid.nl/tooi/id/gemeente/gm0995';
+    expect(messages(moved, 'error')).toEqual([
+      expect.stringMatching(/^CVDR_PLACEHOLDER_2026-03-01_1 comes from another service/),
+    ]);
   });
 
   test('asks for the required service fields', () => {

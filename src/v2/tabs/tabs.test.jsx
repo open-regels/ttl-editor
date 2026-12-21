@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
-import { exampleDraft } from '../model';
+import { attachRuleset, exampleDraft } from '../model';
 import ChannelsTab from './ChannelsTab';
 import InsightTab from './InsightTab';
 import RulesetsTab from './RulesetsTab';
@@ -32,6 +32,17 @@ const renderTab = (Tab, mutate = () => {}) => {
 };
 const attach = (draft, id, process = 'execution', role = 'follows') =>
   draft.rulesets.push({ id, process, role });
+const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
+const VARIANT = 'DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1';
+const reuseIsde = (d) => attachRuleset(d, ISDE, 'execution', 'follows');
+
+/** A fetch that answers with an image of the given type, or fails. */
+const fetchAnswering = (type, { ok = true } = {}) =>
+  vi.fn(async () => ({
+    ok,
+    status: ok ? 200 : 404,
+    blob: async () => new Blob(['img'], { type }),
+  }));
 
 describe('ServiceTab', () => {
   test('a chosen theme is switched off again', () => {
@@ -85,23 +96,159 @@ describe('ServiceTab', () => {
     expect(screen.getAllByText('none yet')).toHaveLength(2);
     unmount();
 
-    renderTab(ServiceTab, (d) => attach(d, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1'));
+    renderTab(ServiceTab, reuseIsde);
     expect(
       screen.getByText('https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/')
     ).toBeInTheDocument();
   });
+
+  test('the organisation shows its jurisdiction from the register', () => {
+    renderTab(ServiceTab);
+    expect(screen.getByText('the Netherlands')).toBeInTheDocument();
+  });
+});
+
+describe('ServiceTab, the logo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const link = () => screen.getByLabelText(/Logo: link/);
+
+  test('a link is downloaded into the draft, with its source and time, and can be removed', async () => {
+    vi.stubGlobal('fetch', fetchAnswering('image/png'));
+    renderTab(ServiceTab);
+    expect(screen.getByRole('button', { name: /Download into the package/ })).toBeDisabled();
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/logo.png' } });
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+
+    expect(await screen.findByRole('img', { name: "The organisation's logo" })).toBeInTheDocument();
+    expect(draftNow().logo).toMatchObject({
+      source: 'https://www.flevoland.nl/logo.png',
+      type: 'image/png',
+      data: btoa('img'),
+    });
+    expect(draftNow().logo.retrievedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the logo' }));
+    expect(draftNow().logo).toBeNull();
+  });
+
+  test('a site that refuses, or answers with an error, leads to choosing the file', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    );
+    renderTab(ServiceTab);
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/logo.png' } });
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not download it');
+
+    vi.stubGlobal('fetch', fetchAnswering('image/png', { ok: false }));
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not download it');
+    expect(draftNow().logo).toBeNull();
+  });
+
+  test('what is not an image is refused', async () => {
+    vi.stubGlobal('fetch', fetchAnswering('text/html'));
+    renderTab(ServiceTab);
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/' } });
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not an image the package accepts (text/html).'
+    );
+
+    vi.stubGlobal('fetch', fetchAnswering(''));
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('(unknown type)');
+  });
+
+  test('a chosen file is stored with the link as its source', async () => {
+    renderTab(ServiceTab);
+    const file = screen.getByLabelText(/Or choose the saved file/);
+    expect(file).toBeDisabled();
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/logo.svg' } });
+    fireEvent.change(file, { target: { files: [] } });
+    expect(draftNow().logo).toBeNull();
+    fireEvent.change(file, {
+      target: { files: [new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })] },
+    });
+    expect(await screen.findByRole('img', { name: "The organisation's logo" })).toBeInTheDocument();
+    expect(draftNow().logo).toMatchObject({
+      source: 'https://www.flevoland.nl/logo.svg',
+      type: 'image/svg+xml',
+    });
+  });
 });
 
 describe('RulesetsTab', () => {
-  test('marks a dependency that is not attached, a draft, and a ruleset of another organisation', () => {
+  test('marks a dependency that is not attached, a draft, and a ruleset attached directly', () => {
     renderTab(RulesetsTab, (d) => {
       d.rulesets = d.rulesets.filter((r) => !r.id.startsWith('CVDR_'));
       attach(d, 'QA_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1', 'contractManagement', 'produces');
-      attach(d, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1');
+      attach(d, ISDE);
     });
     expect(screen.getAllByText('not attached').length).toBeGreaterThan(0);
     expect(screen.getByText('draft')).toBeInTheDocument();
-    expect(screen.getByText('A national organisation (fictional)')).toBeInTheDocument();
+    expect(screen.getByText('another service: needs a local variant')).toBeInTheDocument();
+  });
+
+  test('a local variant says what it reuses, and its original is referenced', () => {
+    renderTab(RulesetsTab, reuseIsde);
+    expect(screen.getAllByText('local variant')).toHaveLength(2);
+    expect(
+      screen.getAllByText(/by A national organisation \(fictional\)\. Same method/)
+    ).toHaveLength(2);
+    expect(screen.getAllByText('another service: referenced').length).toBeGreaterThan(0);
+  });
+
+  test('another organisation reusing the province’s model names the province', () => {
+    renderTab(RulesetsTab, (d) => {
+      d.organisation = 'https://identifier.overheid.nl/tooi/id/gemeente/gm0344';
+      d.rulesets = [];
+      attachRuleset(d, 'DMN1.3_PLACEHOLDER_2026-03-01_1', 'execution', 'follows');
+    });
+    expect(screen.getAllByText(/by Provincie Flevoland\./)).toHaveLength(2);
+  });
+
+  test('attaching a ruleset of another service creates a local variant', () => {
+    renderTab(RulesetsTab);
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
+    fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('Execution follows it.');
+    fireEvent.click(screen.getByLabelText('Contract management'));
+    expect(screen.getByRole('note')).not.toHaveTextContent('follows it.');
+    expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Execution'));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach as a local variant' }));
+    expect(draftNow().variants).toEqual([
+      { id: VARIANT, lineage: 'DMN1.3_ISDE_PLACEHOLDER_pv24', basedOn: ISDE },
+    ]);
+
+    // the original now counts as attached, through its variant
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Beslismodel investeringssubsidie duurzame energie \(andere/,
+      })
+    );
+    expect(screen.getByText('Already attached to this process.')).toBeInTheDocument();
+  });
+
+  test('removing what contract management produces of a variant removes it everywhere', () => {
+    renderTab(RulesetsTab, reuseIsde);
+    expect(
+      screen.getByRole('button', { name: `Remove ${VARIANT} from Contract management` })
+    ).toHaveAttribute('title', 'Removes the local variant from every process');
+    fireEvent.click(
+      screen.getByRole('button', { name: `Remove ${VARIANT} from Contract management` })
+    );
+    expect(draftNow().variants).toEqual([]);
+    expect(draftNow().rulesets.some((a) => a.id === VARIANT)).toBe(false);
+  });
+
+  test('nothing can be attached before the organisation is chosen', () => {
+    renderTab(RulesetsTab, (d) => (d.organisation = null));
+    fireEvent.click(screen.getByRole('button', { name: /Subsidieregeling thuisbatterij/ }));
+    expect(screen.getByRole('button', { name: 'Attach' })).toBeDisabled();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   test('contract management can produce or follow; execution always follows', () => {
@@ -214,8 +361,36 @@ describe('InsightTab', () => {
     expect(screen.getByText('None found.')).toBeInTheDocument();
   });
 
+  test('rules show the rule they are based on, and the rules that use them', () => {
+    renderTab(InsightTab);
+    expect(
+      screen.getAllByText(
+        (_, el) =>
+          el.textContent === 'based on artikel-2 in Subsidieregeling thuisbatterij Flevoland'
+      )
+    ).not.toHaveLength(0);
+    expect(
+      screen.getAllByText(
+        (_, el) =>
+          el.textContent === 'used by recht-op-subsidie in Beslismodel subsidie thuisbatterij'
+      )
+    ).not.toHaveLength(0);
+    expect(screen.queryByText('no source given')).not.toBeInTheDocument();
+  });
+
+  test('a rule that does not say what it is based on is marked; a variant has its rules implicitly', () => {
+    renderTab(InsightTab, (d) => {
+      attach(d, ISDE);
+      reuseIsde(d);
+    });
+    expect(screen.getByText('no source given')).toBeInTheDocument();
+    expect(
+      screen.getByText(/All the rules of Beslismodel investeringssubsidie/)
+    ).toBeInTheDocument();
+  });
+
   test('a concept named by two parameters without a binding is a conflict', () => {
-    renderTab(InsightTab, (d) => attach(d, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1'));
+    renderTab(InsightTab, reuseIsde);
     expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
       'Concept aanschafprijs appears as aanschafprijs and aanschafkosten'
     );

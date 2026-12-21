@@ -1,8 +1,17 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
-import { METHODS, rulesetById, searchRulesets } from '../fixtures/registry';
-import { attachedRulesetIds, rulesetsOf } from '../model';
+import { METHODS, ownerName, rulesetById, searchRulesets } from '../fixtures/registry';
+import {
+  attachedIdFor,
+  attachedRulesetIds,
+  attachRuleset,
+  detachRuleset,
+  isForeign,
+  organisationOf,
+  resolveRuleset,
+  rulesetsOf,
+} from '../model';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
 
@@ -45,8 +54,8 @@ function Matrix({ draft }) {
                 </th>
                 {PROCESSES.map((p) => {
                   const here = rulesetsOf(draft, p.key)
-                    .map((a) => ({ ...a, r: rulesetById(a.id) }))
-                    .filter((a) => a.r?.echelon === e.key);
+                    .map((a) => ({ ...a, r: resolveRuleset(draft, a.id) }))
+                    .filter((a) => a.r.echelon === e.key);
                   return (
                     <td key={p.key} className="px-3 py-2 align-top">
                       {here.length === 0 ? (
@@ -80,17 +89,31 @@ function Matrix({ draft }) {
   );
 }
 
-function DependencyTree({ ids, attached, depth = 0 }) {
-  if (!ids.length || depth > 4) return null;
+/** The isBasedOn tree. The visited set stops a circular isBasedOn from looping. */
+function DependencyTree({ draft, ids, attached, seen = new Set(), depth = 0 }) {
+  if (!ids.length) return null;
   return (
     <ul className={depth ? 'ml-4 border-l border-gray-200 pl-3' : ''}>
       {ids.map((id) => {
-        const r = rulesetById(id);
+        const r = resolveRuleset(draft, id);
+        const foreign = isForeign(draft, r);
+        const again = seen.has(id);
         return (
           <li key={id} className="text-xs text-gray-600 py-0.5">
             based on <span className="font-mono">{id}</span>{' '}
-            {!attached.has(id) && <Badge color="amber">not attached</Badge>}
-            {r && <DependencyTree ids={r.isBasedOn} attached={attached} depth={depth + 1} />}
+            {foreign && <Badge color="indigo">another service: referenced</Badge>}
+            {!foreign && !attached.has(id) && <Badge color="amber">not attached</Badge>}
+            {again ? (
+              <Badge color="amber">circular</Badge>
+            ) : (
+              <DependencyTree
+                draft={draft}
+                ids={r.isBasedOn}
+                attached={attached}
+                seen={new Set([...seen, id])}
+                depth={depth + 1}
+              />
+            )}
           </li>
         );
       })}
@@ -99,10 +122,12 @@ function DependencyTree({ ids, attached, depth = 0 }) {
 }
 
 function RulesetRow({ attachment, draft, onRemove }) {
-  const r = rulesetById(attachment.id);
+  const r = resolveRuleset(draft, attachment.id);
   const method = METHODS[r.method];
-  const foreign = r.owner !== draft.organisation;
+  const foreign = isForeign(draft, r);
   const attached = new Set(attachedRulesetIds(draft));
+  const removesVariant =
+    r.variant && attachment.process === 'contractManagement' && attachment.role === 'produces';
   return (
     <li className="py-3">
       <div className="flex items-start justify-between gap-4">
@@ -122,14 +147,27 @@ function RulesetRow({ attachment, draft, onRemove }) {
             <Badge>valid from {r.validFrom}</Badge>
             <Badge color={r.status === 'published' ? 'green' : 'amber'}>{r.status}</Badge>
             {method.proposed && <Badge color="amber">method proposed</Badge>}
-            {foreign && <Badge color="amber">{r.ownerName}</Badge>}
+            {r.variant && (
+              <Badge color="purple" title="Reuse: this service is responsible for it">
+                local variant
+              </Badge>
+            )}
+            {foreign && <Badge color="red">another service: needs a local variant</Badge>}
           </div>
-          <DependencyTree ids={r.isBasedOn} attached={attached} />
+          {r.variant && (
+            <p className="text-xs text-gray-600 mt-1">
+              Reuses {rulesetById(r.implicitFrom).title}, by{' '}
+              {ownerName(rulesetById(r.implicitFrom))}. Same method, so it contains all the
+              original&apos;s rules without copying them.
+            </p>
+          )}
+          <DependencyTree draft={draft} ids={r.isBasedOn} attached={attached} />
         </div>
         <button
           type="button"
           className={dangerLink}
           onClick={onRemove}
+          title={removesVariant ? 'Removes the local variant from every process' : undefined}
           aria-label={`Remove ${r.id} from ${processByKey(attachment.process).label}`}
         >
           Remove
@@ -146,8 +184,12 @@ function AddRuleset({ draft, update }) {
   const [selected, setSelected] = useState(null);
   const results = searchRulesets(query);
   const effectiveRole = process === 'contractManagement' ? role : 'follows';
+  const org = organisationOf(draft);
+  const chosen = selected ? rulesetById(selected) : null;
+  const reuse = Boolean(org && chosen && isForeign(draft, chosen));
+  const target = selected && attachedIdFor(draft, selected);
   const already = selected
-    ? draft.rulesets.some((a) => a.id === selected && a.process === process)
+    ? draft.rulesets.some((a) => a.id === target && a.process === process)
     : false;
   return (
     <Section
@@ -207,7 +249,7 @@ function AddRuleset({ draft, update }) {
               </label>
             ))}
           </fieldset>
-          {process === 'contractManagement' && (
+          {process === 'contractManagement' && !reuse && (
             <fieldset className="mb-3">
               <legend className="block text-sm font-medium text-gray-700 mb-1">
                 Contract management…
@@ -229,16 +271,25 @@ function AddRuleset({ draft, update }) {
               ))}
             </fieldset>
           )}
+          {reuse && (
+            <p role="note" className="text-xs text-purple-900 bg-purple-50 rounded p-2 mb-3">
+              From another service. Attaching creates a <strong>local variant</strong> based on it,
+              even if you do not change it: contract management produces the variant, so {org.name}{' '}
+              is responsible for the reuse.
+              {process !== 'contractManagement' && ` ${processByKey(process).label} follows it.`}
+            </p>
+          )}
           <button
             type="button"
             className={primaryButton}
-            disabled={!selected || already}
+            disabled={!selected || already || !org}
+            title={org ? undefined : 'Choose the organisation first'}
             onClick={() => {
-              update((d) => d.rulesets.push({ id: selected, process, role: effectiveRole }));
+              update((d) => attachRuleset(d, selected, process, effectiveRole));
               setSelected(null);
             }}
           >
-            <Plus size={16} /> Attach
+            <Plus size={16} /> {reuse ? 'Attach as a local variant' : 'Attach'}
           </button>
           {already && (
             <p className="text-xs text-gray-500 mt-1">Already attached to this process.</p>
@@ -356,13 +407,7 @@ export default function RulesetsTab({ draft, update }) {
                     key={`${a.id}-${a.role}`}
                     attachment={a}
                     draft={draft}
-                    onRemove={() =>
-                      update((d) => {
-                        d.rulesets = d.rulesets.filter(
-                          (x) => !(x.id === a.id && x.process === a.process && x.role === a.role)
-                        );
-                      })
-                    }
+                    onRemove={() => update((d) => detachRuleset(d, a))}
                   />
                 ))}
               </ul>

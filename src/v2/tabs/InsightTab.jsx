@@ -1,12 +1,75 @@
 import { runChecks, unboundConcepts } from '../checks';
 import { CONCEPTS, METHODS, rulesetById } from '../fixtures/registry';
-import { attachedRulesetIds, rulesetsOf } from '../model';
+import { attachedRulesetIds, resolveRuleset, rulesetsOf } from '../model';
 import { Badge, Section } from '../ui';
 import { PROCESSES } from '../vocab';
 
+/** Rules that say they are based on this one, among the attached rulesets. */
+const usedBy = (rulesets, rulesetId, ruleId) =>
+  rulesets.flatMap((r) =>
+    r.rules
+      .filter((rule) =>
+        (rule.basedOn ?? []).some((b) => b.ruleset === rulesetId && b.rule === ruleId)
+      )
+      .map((rule) => ({ ruleset: r, rule }))
+  );
+
+function RuleLinks({ ruleset, rule, rulesets }) {
+  const sources = rule.basedOn ?? [];
+  const users = usedBy(rulesets, ruleset.id, rule.id);
+  return (
+    <div className="ml-6 text-xs text-gray-600 space-y-0.5">
+      {sources.map((b) => (
+        <div key={`${b.ruleset}-${b.rule}`}>
+          based on <span className="font-mono">{b.rule}</span> in {rulesetById(b.ruleset).title}
+        </div>
+      ))}
+      {users.map((u) => (
+        <div key={`${u.ruleset.id}-${u.rule.id}`}>
+          used by <span className="font-mono">{u.rule.id}</span> in {u.ruleset.title}
+        </div>
+      ))}
+      {sources.length === 0 && ruleset.isBasedOn.length > 0 && (
+        <Badge
+          color="amber"
+          title="The ruleset is based on another, but the rule does not say on what"
+        >
+          no source given
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+function RulesOf({ ruleset, rulesets }) {
+  return (
+    <div className="mb-4">
+      <h3 className="text-sm font-semibold text-gray-800">
+        {ruleset.title} <Badge>{METHODS[ruleset.method].kind}</Badge>
+      </h3>
+      {ruleset.implicitFrom ? (
+        <p className="text-sm text-gray-600 mt-1">
+          All the rules of {rulesetById(ruleset.implicitFrom).title}, implicitly: a local variant
+          with the same method copies none.
+        </p>
+      ) : (
+        <ul className="ml-1 mt-1 space-y-1">
+          {ruleset.rules.map((rule) => (
+            <li key={rule.id} className="text-sm">
+              <span className="font-mono text-xs text-gray-500 mr-2">{rule.id}</span>
+              {rule.text}
+              <RuleLinks ruleset={ruleset} rule={rule} rulesets={rulesets} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function InsightTab({ draft }) {
   const ids = attachedRulesetIds(draft);
-  const rulesets = ids.map(rulesetById).filter(Boolean);
+  const rulesets = ids.map((id) => resolveRuleset(draft, id));
   const concepts = [...new Set(rulesets.flatMap((r) => r.concepts))];
   const unbound = unboundConcepts(draft);
   const versionConflicts = runChecks(draft).filter((f) => f.message.includes('two versions'));
@@ -44,8 +107,7 @@ export default function InsightTab({ draft }) {
       <Section title="Parameters" hint="Inputs, outputs and fixed values, by process.">
         {PROCESSES.map((p) => {
           const rows = rulesetsOf(draft, p.key)
-            .map((a) => rulesetById(a.id))
-            .filter(Boolean)
+            .map((a) => resolveRuleset(draft, a.id))
             .flatMap((r) => r.parameters.map((param) => ({ ...param, ruleset: r.id })));
           if (rows.length === 0) return null;
           return (
@@ -97,24 +159,12 @@ export default function InsightTab({ draft }) {
 
       <Section
         title="Rules"
-        hint="Per ruleset, with the source text where the ruleset is a legal source."
+        hint="Per ruleset, with the rule each one is based on (cprmv:isBasedOn between rules), where the ruleset states it."
       >
         {rulesets
-          .filter((r) => r.rules.length)
+          .filter((r) => r.rules.length || r.implicitFrom)
           .map((r) => (
-            <div key={r.id} className="mb-4">
-              <h3 className="text-sm font-semibold text-gray-800">
-                {r.title} <Badge>{METHODS[r.method]?.kind}</Badge>
-              </h3>
-              <ul className="ml-1 mt-1 space-y-1">
-                {r.rules.map((rule) => (
-                  <li key={rule.id} className="text-sm">
-                    <span className="font-mono text-xs text-gray-500 mr-2">{rule.id}</span>
-                    {rule.text}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <RulesOf key={r.id} ruleset={r} rulesets={rulesets} />
           ))}
       </Section>
     </div>

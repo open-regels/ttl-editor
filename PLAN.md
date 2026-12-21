@@ -818,14 +818,27 @@ feature branch is created. Nothing starts before the current QA work has landed.
     `chan:c05134f579`.
   - Not in the prototype: creating a ruleset with an instrument, the local variant of a
     reused ruleset, SHACL in the browser, and publishing.
-- **Next, from the review of the prototype** (P1–P5):
-  - the package panel (4.6) with every file of 6.3, fixture content for the rulesets, and
-    a zip download built with `fflate`, including the option for other services'
-    rulesets;
-  - the organisation's CPOV description and a logo link on Service;
-  - reuse as an always-created local variant, produced by contract management;
-  - `isBasedOn` between rules in Insight, with the fixtures linking `recht-op-subsidie`
-    and `subsidiebedrag` to `artikel-2` and `artikel-4`.
+- **Done, from the review of the prototype** (P1–P5):
+  - The package panel (4.6) shows every file of 6.3, and downloads `service-model.zip`,
+    built in the browser with `fflate`. A choice includes none, the direct, or all of the
+    other services' rulesets; the walk over `isBasedOn` keeps a visited set.
+  - The rulesets' files hold their CPRMV RDF from the fixtures, with `isBasedOn` between
+    rules. Their original serialisations (`/raw/{id}`) join in phase 4.
+  - `organisation.ttl` is the organisation as CPOV, with its jurisdiction as
+    `dct:spatial`: that is CPSV-AP 3.2.0's property, not the `cv:spatial` of the current
+    editor. Its output for the example is kept in `examples/v2/organisation.generated.ttl`,
+    which `validate.sh` checks against CPSV-AP.
+  - The logo is set by a link and downloaded into the package, with `prov:wasDerivedFrom`
+    and `prov:generatedAtTime`. Most sites do not let a browser download their images, so
+    until the server-side fetch exists the user can choose the saved file; the link is
+    still recorded. The homepage suggestion is shown, disabled.
+  - Reuse always creates a local variant (`{lineage}_{organisation code}_{date}_1`),
+    produced by contract management. Removing what produces it removes it from every
+    process. A ruleset of another service attached directly is an error under Check.
+  - Insight shows per rule what it is based on and which rules use it, and "no source
+    given" where a ruleset that is based on another does not say it per rule. A new
+    fixture, a national legal source behind the ISDE model, shows the difference between
+    "direct" and "all".
 
 **Phase 2: a real RDF core**
 

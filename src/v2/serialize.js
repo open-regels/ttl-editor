@@ -5,7 +5,7 @@
 // The output for exampleDraft() is kept in examples/v2/service-description.generated.ttl,
 // and examples/v2/validate.sh checks it is the same graph as the hand-written example.
 
-import { rulesetIri } from './fixtures/registry';
+import { METHODS, rulesetIri } from './fixtures/registry';
 import {
   catalogId,
   catalogServiceIri,
@@ -13,9 +13,12 @@ import {
   derivedLanguages,
   derivedLegalResources,
   derivedRequires,
+  logoFileName,
+  organisationOf,
   outputIri,
   processIri,
   processTitle,
+  resolveRuleset,
   rulesetsOf,
   serviceIri,
 } from './model';
@@ -71,8 +74,8 @@ function block(subject, predicates) {
   return `${subject}\n${lines.join(' ;\n')} .\n`;
 }
 
-const prefixLines = () =>
-  PREFIXES.map((p) => `@prefix ${`${p}:`.padEnd(14)}${iri(NS[p])} .`).join('\n') + '\n';
+export const prefixLines = (prefixes = PREFIXES) =>
+  prefixes.map((p) => `@prefix ${`${p}:`.padEnd(14)}${iri(NS[p])} .`).join('\n') + '\n';
 
 /** The catalog version (a cprmv:ServiceCatalog) that lists this service. */
 export function catalogTurtle(draft, otherServices = []) {
@@ -179,4 +182,117 @@ export function generateTurtle(draft, { catalog = true } = {}) {
   sections.push('# --- The service description: plain CPSV-AP.\n');
   sections.push(serviceTurtle(draft));
   return sections.join('\n');
+}
+
+// ---------------------------------------------------------------------------- package files
+// The other files of the service model package (PLAN.md, 6.3).
+
+/** The catalog version on its own: catalog.ttl. */
+export const catalogFile = (draft, otherServices) =>
+  `${prefixLines(['cprmv', 'cprmvmethods', 'xsd'])}\n${catalogTurtle(draft, otherServices)}`;
+
+/** The service description on its own: service-description.ttl. */
+export const serviceDescriptionFile = (draft) => generateTurtle(draft, { catalog: false });
+
+/**
+ * organisation.ttl: the competent authority as CPOV, from ROO and read-only, plus the logo
+ * the user set. It belongs to the catalog version, not to the service (PLAN.md, 6.3).
+ */
+export function organisationFile(draft) {
+  const org = organisationOf(draft);
+  const { logo } = draft;
+  const logoIri = logo ? iri(logoFileName(logo)) : null;
+  const parts = [
+    prefixLines(['cv', 'dct', 'skos', 'foaf', 'prov', 'xsd']),
+    '# --- The competent authority as ROO describes it: read-only, never edited here.\n',
+    block(iri(org.iri), [
+      ['a', ['cv:PublicOrganisation']],
+      ['skos:prefLabel', [literal(org.name, 'nl')]],
+      ['foaf:homepage', [iri(org.homepage)]],
+      ['dct:spatial', org.spatial.map(iri)],
+      // The one fact ROO does not hold. The IRI is relative to the package; where the
+      // package is served is open decision D13.
+      ['foaf:logo', logoIri ? [logoIri] : []],
+    ]),
+  ];
+  if (logo) {
+    parts.push(
+      block(logoIri, [
+        ['prov:wasDerivedFrom', [iri(logo.source)]],
+        ['prov:generatedAtTime', [`"${logo.retrievedAt}"^^xsd:dateTime`]],
+      ])
+    );
+  }
+  return parts.join('\n');
+}
+
+/** A rule's IRI: the ruleset's, with the rule as a rule path (D11). */
+const ruleIri = (rulesetId, ruleId) => iri(`${rulesetIri(rulesetId)},${ruleId}`);
+
+/**
+ * rulesets/{id}.ttl: a ruleset's CPRMV RDF, as /rules/{id}?format=turtle would return it.
+ * Fixture content in the prototype; the original serialisation (/raw/{id}) joins in phase 4.
+ */
+export function rulesetFile(draft, id) {
+  const r = resolveRuleset(draft, id);
+  const parts = [
+    prefixLines(['cprmv', 'cprmvmethods', 'cprmvp', 'dct', 'xsd']),
+    block(iri(rulesetIri(r.id)), [
+      ['a', ['cprmv:RuleSet']],
+      ['cprmv:id', [literal(r.id)]],
+      ['dct:title', [literal(r.title, r.language)]],
+      ['cprmv:hasMethod', [METHODS[r.method].term]],
+      ['cprmv:validFrom', [`"${r.validFrom}"^^xsd:date`]],
+      ['cprmv:isOutputOf', r.outputOf ? [iri(r.outputOf)] : []],
+      ['cprmv:isBasedOn', r.isBasedOn.map((base) => iri(rulesetIri(base)))],
+      [
+        'cprmv:hasPart',
+        r.rules.length ? [`( ${r.rules.map((rule) => ruleIri(r.id, rule.id)).join(' ')} )`] : [],
+      ],
+    ]),
+  ];
+  if (r.implicitFrom)
+    parts.push(
+      `# No cprmv:hasPart: this local variant has the method of ${r.implicitFrom}, so under\n` +
+        '# cprmv:isBasedOn all its rules are part of this ruleset implicitly.\n'
+    );
+  for (const rule of r.rules) {
+    parts.push(
+      block(ruleIri(r.id, rule.id), [
+        ['a', ['cprmv:Rule']],
+        ['cprmv:id', [literal(rule.id)]],
+        ['cprmv:definition', [literal(rule.text)]],
+        ['cprmv:isBasedOn', (rule.basedOn ?? []).map((b) => ruleIri(b.ruleset, b.rule))],
+      ])
+    );
+  }
+  return parts.join('\n');
+}
+
+/**
+ * manifest.ttl: what the package holds, and which rulesets it only refers to. Its form is to
+ * be settled with CPRMV together with the package format (PLAN.md, section 7, item 8);
+ * checksums are written by the publish step.
+ */
+export function manifestFile(draft, { files, references }) {
+  const parts = [
+    prefixLines(['dct', 'dcat']),
+    block('<>', [
+      ['a', ['dcat:Dataset']],
+      ['dct:title', [literal(`Service model package: ${draft.title.nl}`, 'nl')]],
+      ['dct:subject', [iri(serviceIri(draft))]],
+      ['dct:hasPart', files.map((f) => iri(f.path))],
+      // referenced, not included: each is in its own service's package
+      ['dct:references', references.map((id) => iri(rulesetIri(id)))],
+    ]),
+  ];
+  for (const f of files.filter((file) => file.ruleset)) {
+    parts.push(
+      block(iri(f.path), [
+        ['dct:subject', [iri(rulesetIri(f.ruleset))]],
+        ['dct:format', [literal('text/turtle')]],
+      ])
+    );
+  }
+  return parts.join('\n');
 }
