@@ -2,6 +2,105 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.5",
+      "status": "Released",
+      "date": "19 dec 2026",
+      "commits": [
+        {
+          "sha": "9e4c646",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update lucide-react to 1.88.0 (#340)",
+          "details": ["The icon library the editor ships with, from 1.87.0. Lockfile only."]
+        },
+        {
+          "sha": "8a0f0aa",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "Each version keeps its own notes, and a damaged version list stops publishing",
+          "details": [
+            "The notes and the example mark are kept per version number. Before, those of one version were filled in for the next, so the real rules could be published as an example, or the other way round.",
+            "A version always names the decision that has the version tag, not the one chosen to evaluate; an application that looks the version up would otherwise not find it. A published list that is damaged, or that stands in two graphs, now stops every publish of that service, with a message that says what to check. Before, a DMN without a version number could replace it.",
+            "\"Clear Imported DMN Data\" also empties the DMN tab, so a file from before the import does not come back."
+          ]
+        },
+        {
+          "sha": "98f925a",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Publishing keeps the earlier versions of a service's rules",
+          "details": [
+            "Publishing replaces everything the dataset holds for a service, so earlier versions would be lost. The editor now first reads the published versions from the chosen dataset and sends them along. The new version becomes the current one.",
+            "Publishing stops with a message when the number is already used for another deployment, when the DMN has no version number but the service has published versions, when the CPRMV 0.3.2 export is chosen, or when the published versions cannot be read. A service without versions is still published in that last case, with a warning."
+          ]
+        },
+        {
+          "sha": "26d0572",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The DMN tab shows the version of the rules",
+          "details": [
+            "The DMN tab shows the version number of the rules, taken from the version tag in the DMN. Authors can say what changed and mark a version as an example; other versions in the file are listed read only. The preview and the download include the list once the DMN is deployed. An uploaded DMN without a version tag gets a line on how to add one.",
+            "Uploading a DMN over another one now clears the deployment and test result of the old file. They were kept, and would have been published as those of the new file. A test deployment is remembered as such, because it is deleted after a while and cannot be published as a version."
+          ]
+        },
+        {
+          "sha": "667c665",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "The .ttl holds the list of versions, and an import reads it back",
+          "details": [
+            "A publication can now list every version of its rules: the number, the date, what changed, whether it is for real use, the previous version and the deployment that runs it. The service names the current one. The list uses DCAT and ADMS terms. A version is not typed as a decision model, because the Linked Data Explorer would then list each one as a decision of its own.",
+            "An import takes the list out of the file before the rest is parsed, so it cannot end up in the preserved DMN. A service without versions, and the CPRMV 0.3.2 export, generate the same file as before."
+          ]
+        },
+        {
+          "sha": "3598d27",
+          "author": "Steven Gort",
+          "type": "feat",
+          "subject": "Read and merge the versions of published rules",
+          "details": [
+            "The groundwork for the version list (#339): the version number comes from camunda:versionTag on the entry decision of the DMN, and a new version goes on top of the earlier ones, which stay as they were. A DMN that is not deployed, a temporary test deployment, and another deployment under a published number are refused with a message for the user."
+          ]
+        },
+        {
+          "sha": "e0674de",
+          "author": "Steven Gort",
+          "type": "fix",
+          "subject": "An object or list as outcome is written as valid Turtle",
+          "details": [
+            "After a test of a decision that gives an object or a list, the .ttl held the line \"schema:value [object Object]\". No Turtle parser reads that, so the file could not be published until somebody removed the line by hand. Such a value, for an input or an outcome, is now written as JSON text. Other values do not change."
+          ]
+        },
+        {
+          "sha": "c199ac7",
+          "author": "Steven Gort",
+          "type": "docs",
+          "subject": "References to this repository point at open-regels",
+          "details": [
+            "The repository moved from sgort/ttl-editor to open-regels/ttl-editor. The issue links, comments and prose that named the old location are updated, including the account the Renovate app must be installed on. Earlier changelog entries and the links to sgort/linked-data-explorer are left as they were."
+          ]
+        },
+        {
+          "sha": "bac3da4",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Lock file maintenance (#284)",
+          "details": [
+            "The refresh of the transitive tree: 53 packages updated and 1 added, none removed and none downgraded. Development dependencies only, so nothing the editor ships changes. The dependency gate found every changed version old enough."
+          ]
+        },
+        {
+          "sha": "abc5322",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update prettier to 3.10.2 (#335)",
+          "details": ["The code formatter, from 3.10.1. Development only, lockfile only."]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.4",
       "status": "Released",
       "date": "17 dec 2026",

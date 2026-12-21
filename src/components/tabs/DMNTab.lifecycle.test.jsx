@@ -344,3 +344,99 @@ describe('clearing the file', () => {
     );
   });
 });
+
+describe('the version of the rules', () => {
+  const versionProps = (number) => ({
+    ownVersion: { number, deploymentId: 'dep-1', notes: '', example: false },
+    ruleVersions: { current: null, versions: [], draft: null },
+    setRuleVersions: vi.fn(),
+  });
+  const renderWithVersion = (dmnData) => {
+    const props = {
+      dmnData: { ...defaultDmnData, ...dmnData },
+      setDmnData: vi.fn(),
+      setConcepts: vi.fn(),
+      ...versionProps('2026.2'),
+    };
+    render(<DMNTab {...props} />);
+    return props;
+  };
+
+  test('shows on the normal tab', () => {
+    mockBackend();
+    renderWithVersion();
+
+    expect(screen.getByRole('heading', { name: 'Version 2026.2' })).toBeInTheDocument();
+  });
+
+  test('shows with an imported DMN, and clearing that DMN leaves the versions alone', () => {
+    mockBackend();
+    const { setDmnData, setRuleVersions } = renderWithVersion({
+      isImported: true,
+      importedDmnBlocks: '<x> a <y> .',
+    });
+
+    expect(screen.getByRole('heading', { name: 'Version 2026.2' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Imported DMN Data' }));
+
+    expect(setDmnData).toHaveBeenCalled();
+    expect(setRuleVersions).not.toHaveBeenCalled();
+  });
+});
+
+describe('clearing the imported DMN', () => {
+  test('does not bring back the file that was open before the import', async () => {
+    mockBackend();
+    const { rerender, props } = renderTab();
+    await uploadDmn(withDecision, 'old.dmn');
+
+    const imported = { ...defaultDmnData, isImported: true, importedDmnBlocks: '<x> a <y> .' };
+    rerender(<DMNTab {...props} dmnData={imported} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Imported DMN Data' }));
+    rerender(<DMNTab {...props} />);
+
+    expect(screen.queryByText('old.dmn')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Choose a file')).toBeInTheDocument();
+  });
+});
+
+describe('a DMN without a version number', () => {
+  test('gets a line on how to add one, only once there is a file', () => {
+    mockBackend();
+    const { rerender, props } = renderTab();
+    expect(screen.queryByText('No version number.')).not.toBeInTheDocument();
+
+    rerender(<DMNTab {...props} dmnData={{ ...props.dmnData, content: withDecision }} />);
+    expect(screen.getByText('No version number.')).toBeInTheDocument();
+  });
+});
+
+describe('uploading a DMN over another one', () => {
+  test('drops the deployment and test result of the one before', async () => {
+    // Kept, they would be published as those of the new file.
+    mockBackend();
+    const { props } = renderTab({
+      deployed: true,
+      deploymentId: 'dep-old',
+      deployedAt: '2026-12-10T19:07:35Z',
+      deploymentTenant: 'TestOnly',
+      lastTestResult: [{ a: { value: 1 } }],
+      lastTestTimestamp: '2026-12-10T19:08:00Z',
+      testBody: '{}',
+    });
+    await uploadDmn();
+
+    expect(props.setDmnData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fileName: 'model.dmn',
+        deployed: false,
+        deploymentId: null,
+        deployedAt: null,
+        deploymentTenant: null,
+        lastTestResult: null,
+        lastTestTimestamp: null,
+        testBody: null,
+      })
+    );
+  });
+});

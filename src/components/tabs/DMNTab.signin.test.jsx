@@ -280,3 +280,31 @@ describe('where test deploys are not offered', () => {
     expect(screen.queryByRole('button', { name: /Test deploy/ })).toBeNull();
   });
 });
+
+describe('what a deployment records', () => {
+  const renderAndDeploy = async (button) => {
+    const setDmnData = vi.fn();
+    render(<DMNTab dmnData={dmnData} setDmnData={setDmnData} setConcepts={vi.fn()} />);
+    await uploadDmn();
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    await waitFor(() =>
+      expect(setDmnData).toHaveBeenCalledWith(expect.objectContaining({ deployed: true }))
+    );
+    return setDmnData.mock.calls.at(-1)[0];
+  };
+
+  test('a test deployment keeps its tenant, so it is never taken for a real one', async () => {
+    setAuthState(SIGNED_OUT);
+    mockBackend();
+
+    expect((await renderAndDeploy(/Test deploy to Operaton/)).deploymentTenant).toBe('TestOnly');
+  });
+
+  test("an author's deployment has no tenant", async () => {
+    mockBackend({
+      deploy: () => Promise.resolve(respond({ success: true, data: { deploymentId: 'dep-1' } })),
+    });
+
+    expect((await renderAndDeploy(/^Deploy to Operaton/)).deploymentTenant).toBeNull();
+  });
+});

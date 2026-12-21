@@ -2,6 +2,7 @@
 
 import { getConfig } from '../config';
 import parseTTLEnhanced from '../parseTTL.enhanced';
+import { EMPTY_RULE_VERSIONS } from './ruleVersions';
 
 /**
  * Parse and normalize TTL content for the editor
@@ -81,6 +82,8 @@ export const parseTTL = (ttlContent) => {
         certificationNote: parsed.vendorService?.certification?.certificationNote || '',
       },
     },
+
+    ruleVersions: { ...EMPTY_RULE_VERSIONS, ...parsed.ruleVersions },
 
     // Pass through DMN preservation fields (Option 3)
     hasDmnData: parsed.hasDmnData || false,
@@ -197,6 +200,7 @@ export const applyImportedData = (importedData, setters) => {
     setVendorService,
     setDmnData,
     setIknowMappingConfig,
+    setRuleVersions,
   } = setters;
 
   // Apply all parsed data to state
@@ -212,6 +216,7 @@ export const applyImportedData = (importedData, setters) => {
   setCost(importedData.cost);
   setOutput(importedData.output);
   setVendorService(importedData.vendorService);
+  setRuleVersions(importedData.ruleVersions);
   // Reset iKnow config on import
   setIknowMappingConfig({ mappings: {} });
 
