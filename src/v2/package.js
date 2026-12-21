@@ -4,14 +4,7 @@
 
 import { strToU8, zipSync } from 'fflate';
 
-import { CURRENT_CATALOG } from './fixtures/registry';
-import {
-  includedExternalIds,
-  logoFileName,
-  organisationIri,
-  ownRulesetIds,
-  referencedRulesetIds,
-} from './model';
+import { includedExternalIds, logoFileName, ownRulesetIds, referencedRulesetIds } from './model';
 import {
   catalogFile,
   manifestFile,
@@ -35,10 +28,9 @@ export const PACKAGE_FOLDER = 'service-model';
  * its base64 data. Needs an organisation.
  */
 export function packageFiles(draft, include = 'none') {
-  const other = CURRENT_CATALOG[organisationIri(draft)]?.services;
   const files = [
     { path: 'service-description.ttl', kind: 'turtle', content: serviceDescriptionFile(draft) },
-    { path: 'catalog.ttl', kind: 'turtle', content: catalogFile(draft, other) },
+    { path: 'catalog.ttl', kind: 'turtle', content: catalogFile(draft) },
     { path: 'organisation.ttl', kind: 'turtle', content: organisationFile(draft) },
   ];
   if (draft.logo) {

@@ -1,9 +1,12 @@
 import { organisationByIri, rulesetById } from './fixtures/registry';
 import {
+  addedRequires,
+  allRequires,
   attachedIdFor,
   attachRuleset,
   channelIri,
   closure,
+  derivedRequirements,
   derivedRequires,
   detachRuleset,
   exampleDraft,
@@ -116,6 +119,22 @@ describe('reuse through local variants (principle 5)', () => {
     expect(derivedRequires(draft)).toEqual([
       'https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/',
     ]);
+    expect(derivedRequirements(draft)).toEqual([
+      { service: 'https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/', rulesets: [ISDE] },
+    ]);
+    // added by hand: never the service itself, and a derived one counts once, as derived
+    draft.requires = ['https://example.org/other/', serviceIri(draft), derivedRequires(draft)[0]];
+    expect(addedRequires(draft)).toEqual(['https://example.org/other/']);
+    expect(allRequires(draft)).toEqual([
+      'https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/',
+      'https://example.org/other/',
+    ]);
+  });
+
+  test('a ruleset not described yet derives no required service', () => {
+    const draft = exampleDraft();
+    draft.rulesets.push({ id: 'CVDR999999_1', process: 'execution', role: 'follows' });
+    expect(derivedRequires(draft)).toEqual([]);
   });
 
   test('a ruleset of the own service is attached as is', () => {

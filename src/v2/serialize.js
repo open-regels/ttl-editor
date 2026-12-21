@@ -8,12 +8,12 @@
 
 import { methodOf, rulesetIri } from './fixtures/registry';
 import {
+  allRequires,
   catalogId,
   catalogServiceIri,
   channelIri,
   derivedLanguages,
   derivedLegalResources,
-  derivedRequires,
   logoFileName,
   organisationIri,
   organisationOf,
@@ -56,7 +56,11 @@ const rulesetNode = (id) => n(rulesetIri(id));
 
 // ---------------------------------------------------------------------------- quads
 
-/** The catalog version (a cprmv:ServiceCatalog) that lists this service. */
+/**
+ * The catalog version (a cprmv:ServiceCatalog). With the organisation's other services it is the
+ * whole version, as Publish writes it to the register; without them it is this service's view of
+ * it, as the package holds it, like the CPRMV API's rule path {catalog id},{service id} (D11).
+ */
 export function catalogQuads(draft, otherServices = []) {
   const t = new Triples();
   const id = catalogId(draft);
@@ -67,7 +71,10 @@ export function catalogQuads(draft, otherServices = []) {
     .add(s, n('cprmv:isOutputOf'), n(catalogServiceIri(draft)))
     .add(s, n('cprmv:validFrom'), typed(draft.catalog.validFrom, 'xsd:date'))
     .add(s, n('cprmv:publishedOn'), typed(draft.catalog.publishedOn, 'xsd:date'));
-  t.add(s, n('cprmv:hasPart'), t.list([serviceIri(draft), ...otherServices].map(n)));
+  // This service once, where the previous version had it (a change), or last (a new service).
+  const own = serviceIri(draft);
+  const parts = otherServices.includes(own) ? otherServices : [...otherServices, own];
+  t.add(s, n('cprmv:hasPart'), t.list(parts.map(n)));
   return t.quads;
 }
 
@@ -97,7 +104,7 @@ export function serviceQuads(draft) {
     )
     // derived from the attached rulesets, never typed in:
     .add(s, n('cv:hasLegalResource'), derivedLegalResources(draft).map(n))
-    .add(s, n('dct:requires'), derivedRequires(draft).map(n))
+    .add(s, n('dct:requires'), allRequires(draft).map(n))
     .add(
       s,
       n('dct:language'),
@@ -212,9 +219,23 @@ export function generateTurtle(draft, { catalog = true } = {}) {
 // ---------------------------------------------------------------------------- package files
 // The other files of the service model package (PLAN.md, 6.3).
 
-/** The catalog version on its own: catalog.ttl. */
-export const catalogFile = (draft, otherServices) =>
-  writeTurtle([{ quads: catalogQuads(draft, otherServices) }], ['cprmv', 'cprmvmethods', 'xsd']);
+/**
+ * catalog.ttl: the catalog version's own metadata, with this service as its one part. The whole
+ * version lists all of the organisation's services and lives in the register; a package carries
+ * only its own service, as a single rule comes wrapped in its ruleset (PLAN.md, 6.3).
+ */
+export const catalogFile = (draft) =>
+  writeTurtle(
+    [
+      {
+        comment:
+          '--- One service of this catalog version: the version lists every service of the\n' +
+          '    organisation, and the register holds it whole.',
+        quads: catalogQuads(draft),
+      },
+    ],
+    ['cprmv', 'cprmvmethods', 'xsd']
+  );
 
 /** The service description on its own: service-description.ttl. */
 export const serviceDescriptionFile = (draft) => generateTurtle(draft, { catalog: false });

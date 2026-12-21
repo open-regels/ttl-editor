@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { attachRuleset, exampleDraft } from './model';
 import {
+  catalogFile,
+  catalogTurtle,
   generateTurtle,
   manifestFile,
   organisationFile,
@@ -74,6 +76,58 @@ describe('serviceTurtle', () => {
       '# D5, not yet in the graph: <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering/kanaal/web> url "https://example.org/loket"'
     );
     expect(turtle).not.toMatch(/^[^#\n].*example\.org\/loket/m);
+  });
+});
+
+describe('required services', () => {
+  test('those added by hand follow the derived ones, each once', () => {
+    const draft = exampleDraft();
+    attachRuleset(draft, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1', 'execution', 'follows');
+    draft.requires = [
+      'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+      'https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/',
+    ];
+    const turtle = serviceTurtle(draft).replace(/\s+/g, ' ');
+    expect(turtle).toContain(
+      'dct:requires <https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/> , <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/>'
+    );
+    expect(
+      turtle.split('https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/')
+    ).toHaveLength(2);
+  });
+});
+
+describe('the catalog version', () => {
+  const OWN = '<https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/>';
+  test('the package holds only this service of it', () => {
+    const file = catalogFile(exampleDraft());
+    expect(file).toContain(
+      '# --- One service of this catalog version: the version lists every service of the\n' +
+        '#     organisation, and the register holds it whole.'
+    );
+    expect(file).toContain(`cprmv:hasPart ( ${OWN} )`);
+  });
+
+  test('the whole version keeps a changed service in its place, once', () => {
+    const own = OWN.slice(1, -1);
+    expect(
+      catalogTurtle(exampleDraft(), [
+        own,
+        'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+      ])
+    ).toContain(
+      `cprmv:hasPart ( ${OWN} <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/> )`
+    );
+  });
+
+  test('a new service comes after the others', () => {
+    expect(
+      catalogTurtle(exampleDraft(), [
+        'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+      ])
+    ).toContain(
+      `cprmv:hasPart ( <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/> ${OWN} )`
+    );
   });
 });
 

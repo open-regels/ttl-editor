@@ -142,6 +142,14 @@ describe('V2App', () => {
     const dialog = screen.getByRole('dialog', { name: 'Publish a new catalog version' });
     expect(within(dialog).getByText('SC_pv24_2026-03-01_1')).toBeInTheDocument();
     expect(within(dialog).getByText('SC_pv24_2026-01-15_1')).toBeInTheDocument();
+    // the whole version: this service changed in its place, the other one unchanged
+    expect(within(dialog).getByText('changed: its new description')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Subsidie zonnepanelen op bedrijfsdaken (placeholder)')
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/cprmv:hasPart/)).toHaveTextContent(
+      /thuisbatterij\/> <.*zonnepanelen-bedrijfsdaken_PLACEHOLDER\/>/
+    );
     expect(
       within(dialog).getByRole('button', { name: /Publish \(not in the prototype\)/ })
     ).toBeDisabled();

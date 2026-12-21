@@ -390,11 +390,29 @@ export const CONCEPTS = {
   subsidiebedrag: 'Subsidiebedrag: het toegekende bedrag',
 };
 
-/** The other services of the organisation's current catalog version, which a publish keeps unchanged. */
+/**
+ * The organisation's current catalog version, as the register would give it (phase 7 reads
+ * it there): the services it lists, which a publish keeps unchanged but for this one. It
+ * already lists the example's service, since a change is the usual case. The second service
+ * is a placeholder.
+ */
 export const CURRENT_CATALOG = {
   'https://identifier.overheid.nl/tooi/id/provincie/pv24': {
     id: 'SC_pv24_2026-01-15_1',
     validFrom: '2026-01-15',
-    services: [],
+    services: [
+      {
+        iri: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
+        title: 'Subsidie thuisbatterij',
+      },
+      {
+        iri: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+        title: 'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+      },
+    ],
   },
 };
+
+/** The services of the organisation's current catalog version, or none. */
+export const currentServices = (organisationIri) =>
+  CURRENT_CATALOG[organisationIri]?.services ?? [];

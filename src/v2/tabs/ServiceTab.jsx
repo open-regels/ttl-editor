@@ -1,10 +1,12 @@
 import { Download, Loader2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { currentServices } from '../fixtures/registry';
 import {
+  addedRequires,
   derivedLanguages,
   derivedLegalResources,
-  derivedRequires,
+  derivedRequirements,
   LOGO_TYPES,
   organisationOf,
   processTitle,
@@ -465,11 +467,122 @@ function Keywords({ draft, update }) {
   );
 }
 
+/** A service's title where the editor knows it: the organisation's catalog, else its IRI. */
+const serviceTitle = (draft, iri) =>
+  currentServices(organisationOf(draft)?.iri).find((sv) => sv.iri === iri)?.title ?? iri;
+
+/**
+ * dct:requires: the services this one makes use of. Most are derived from the rulesets
+ * (principle 5); one with no ruleset between the two, such as an earlier service whose decision
+ * is a precondition, is added by hand: picked from the organisation's catalog or pasted.
+ * Context only: the order in which they run is the BPMN's.
+ */
+function RequiredServices({ draft, update }) {
+  const [pasted, setPasted] = useState('');
+  const derived = derivedRequirements(draft);
+  const added = addedRequires(draft);
+  const own = serviceIri(draft);
+  const taken = new Set([own, ...derived.map((r) => r.service), ...added]);
+  const offered = currentServices(organisationOf(draft)?.iri).filter((sv) => !taken.has(sv.iri));
+  const valid = /^https?:\/\/\S+$/.test(pasted.trim());
+  const add = (iri) =>
+    update((d) => {
+      if (!d.requires.includes(iri)) d.requires.push(iri);
+    });
+  return (
+    <Section
+      title="Required services"
+      hint="The services this one makes use of (dct:requires). Context only: the order they run in is the BPMN's."
+    >
+      <p className="text-sm font-medium text-gray-700">From the rulesets</p>
+      {derived.length ? (
+        <ul className="text-sm mb-3">
+          {derived.map(({ service, rulesets }) => (
+            <li key={service}>
+              {serviceTitle(draft, service)}{' '}
+              <span className="text-xs text-gray-500">
+                (it produced <span className="font-mono">{rulesets.join(', ')}</span>)
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-gray-500 mb-3">None: no ruleset comes from another service.</p>
+      )}
+      <p className="text-sm font-medium text-gray-700">Added by hand</p>
+      {added.length ? (
+        <ul className="text-sm mb-2">
+          {added.map((iri) => (
+            <li key={iri} className="flex items-center gap-2">
+              <span>{serviceTitle(draft, iri)}</span>
+              <button
+                type="button"
+                className={dangerLink}
+                aria-label={`Remove required service ${serviceTitle(draft, iri)}`}
+                onClick={() => update((d) => (d.requires = d.requires.filter((s) => s !== iri)))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-gray-500 mb-2">
+          None. Add one only where no ruleset links the two services.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {offered.length > 0 && (
+          <>
+            <label htmlFor="v2-requires-pick" className="sr-only">
+              A service of the organisation&apos;s catalog
+            </label>
+            <select
+              id="v2-requires-pick"
+              className="px-2 py-2 border border-gray-300 rounded-lg"
+              value=""
+              onChange={(e) => e.target.value && add(e.target.value)}
+            >
+              <option value="">Add one of {organisationOf(draft).name}&apos;s services…</option>
+              {offered.map((sv) => (
+                <option key={sv.iri} value={sv.iri}>
+                  {sv.title}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <label htmlFor="v2-requires-uri" className="sr-only">
+          The IRI of a required service
+        </label>
+        <input
+          id="v2-requires-uri"
+          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm"
+          placeholder="or paste a service IRI (https://…)"
+          value={pasted}
+          onChange={(e) => setPasted(e.target.value)}
+        />
+        <button
+          type="button"
+          className={secondaryButton}
+          disabled={!valid || taken.has(pasted.trim())}
+          aria-label="Add the pasted service"
+          onClick={() => {
+            add(pasted.trim());
+            setPasted('');
+          }}
+        >
+          Add
+        </button>
+      </div>
+    </Section>
+  );
+}
+
 export default function ServiceTab({ draft, update }) {
   const iri = serviceIri(draft);
   const languages = derivedLanguages(draft);
   const legal = derivedLegalResources(draft);
-  const requires = derivedRequires(draft);
   return (
     <div>
       <OrganisationPicker draft={draft} update={update} />
@@ -537,17 +650,15 @@ export default function ServiceTab({ draft, update }) {
         ))}
       </Section>
 
+      <RequiredServices draft={draft} update={update} />
+
       <Section title="Derived" hint="Never typed in: these follow from the attached rulesets.">
         <Derived label="Languages (from the rulesets)">
           {languages.length ? languages.map((l) => LANGUAGES[l].label).join(', ') : 'none yet'}
         </Derived>
         <Derived label="Legal resources">{legal.length ? legal.join(', ') : 'none yet'}</Derived>
-        <Derived label="Required services">
-          {requires.length ? requires.join(', ') : 'none: no ruleset comes from another service'}
-        </Derived>
         <p className="text-sm text-gray-600 mt-2">
-          <Badge>Removed</Badge> Cost, the language field and the required-services list: see
-          PLAN.md, section 4.1.
+          <Badge>Removed</Badge> Cost and the language field: see PLAN.md, section 4.1.
         </p>
       </Section>
     </div>

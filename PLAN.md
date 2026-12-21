@@ -178,7 +178,9 @@ They are rewritten as part of phase 8, not patched before then.
      dependencies, shown and not edited. Example: the AOW age decision model brings its
      legal source.
    - If a dependency is the output of another service (`cprmv:isOutputOf`), that service
-     becomes a `dct:requires` of this one, **derived, not typed in**.
+     becomes a `dct:requires` of this one, **derived, not typed in**. A required service
+     with no ruleset between the two, such as an earlier service whose decision is a
+     precondition, is added by hand (4.1).
    - **Reuse always means a local variant.** A ruleset produced by another service is never
      followed directly. Attaching it creates a ruleset of this service that
      `cprmv:isBasedOn` the original, **even when it is not altered**. The competent
@@ -266,7 +268,12 @@ They are rewritten as part of phase 8, not patched before then.
     describe real fees.
   - **Language.** It moves to the rulesets (section 4.2). The service's languages are
     derived.
-  - **Required services.** They are derived (principle 5).
+- **Required services** (`dct:requires`), as v1 has them, context only: the order in which
+  services run is the BPMN's.
+  - Most are **derived** (principle 5), shown read-only with the rulesets that cause them.
+  - One with no ruleset between the two services is **added by hand**: picked from the
+    organisation's catalog, or pasted as an IRI. A derived one is never also kept as
+    added by hand, and the service never requires itself.
 
 ### 4.2 Rulesets (the one overview)
 
@@ -754,7 +761,7 @@ with a package format (D4, D11). It holds:
 ```
 service-model/
   service-description.ttl                         # the cpsv:PublicService entry above, its processes and channels
-  catalog.ttl                                     # the catalog version's own metadata (id, validFrom, method)
+  catalog.ttl                                     # the catalog version's own metadata (id, validFrom, method), with this service as its one part
   organisation.ttl                                # CPOV cv:PublicOrganisation from ROO, read-only, plus foaf:logo
   logo.png                                        # (or .svg) downloaded from the link the user gave
   rulesets/                                       # the rulesets this service produces, local variants included
@@ -768,6 +775,16 @@ service-model/
 
 Each ruleset comes in its original serialisation (`/raw/{id}`) plus its CPRMV RDF
 (`/rules/{id}?format=turtle`).
+
+**The catalog in the package holds one service.** `catalog.ttl` is the catalog version's
+own metadata with this service as its only part, the same view the rule path
+`{catalog id},{service id}` gives, as a single rule comes wrapped in its ruleset. The whole
+version lists every service of the organisation, which can be many; it lives in the
+register, which Publish writes it to (phase 7), not in each package. Services this one
+depends on are found through its `dct:requires`, not through the catalog. The file says in a
+comment that it is a view. `cprmv:hasPart` is a list, though, so a consumer cannot tell a
+view from a version with one service; a marker for that is asked of CPRMV (section 7, item
+8).
 
 **The organisation and its logo.** `organisation.ttl` belongs to the catalog version, not
 to the service: a catalog is one organisation's. A change in ROO, or a new logo, is
@@ -856,7 +873,8 @@ The editor depends on these. Each becomes an issue in its repository, written in
    today, and offers that one when it is newer (phase 4).
 8. **A method that reads service catalog versions** from the register (D4). It serves:
    - a catalog version, whole;
-   - one service in it, through a rule path;
+   - one service in it, through a rule path, marked as a view: its `hasPart` lists only
+     that service, so without a marker it reads as a version of one service (6.3);
    - the **package** format of 6.3.
 
    Also: finish `get_services_by_organisation` and `get_rulesets_by_service` for this
@@ -1197,6 +1215,8 @@ Only once v2 and the LDE changes of section 7 are operational, tested and accept
 then v1 and the LDE keep working as they are.
 
 - An importer for v1 TTL. It maps:
+  - v1's required services (`dct:requires`): those the rulesets derive are dropped, the
+    rest become required services added by hand;
   - title, description, keywords and thematic area (OWMS terms are flagged for a manual
     choice);
   - the organisation, to TOOI through ROO;

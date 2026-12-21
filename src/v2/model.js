@@ -103,6 +103,9 @@ export function exampleDraft() {
     // The organisation's logo, which ROO does not provide (PLAN.md, 4.1):
     // { source, retrievedAt, type, data (base64) }, or null.
     logo: null,
+    // Services this one requires that no ruleset links it to (dct:requires, by hand); the
+    // rest is derived (principle 5, derivedRequires).
+    requires: [],
     // The catalog version a publish would create (written by the publish step).
     catalog: { validFrom: '2026-03-01', publishedOn: '2026-02-16', index: 1 },
   };
@@ -321,23 +324,38 @@ export function derivedLegalResources(draft) {
 }
 
 /**
- * dct:requires: services that produced a ruleset this service uses or directly depends on
- * (principle 5), such as the service behind the original of a local variant.
+ * The derived dct:requires with their cause: each service that produced a ruleset this service
+ * uses or directly depends on (principle 5), such as the service behind the original of a local
+ * variant, with those rulesets. [{ service, rulesets }]
  */
-export function derivedRequires(draft) {
+export function derivedRequirements(draft) {
   const own = serviceIri(draft);
-  const used = attachedRulesetIds(draft).flatMap((id) => [
-    id,
-    ...resolveRuleset(draft, id).isBasedOn,
-  ]);
-  return [
-    ...new Set(
-      used
-        .map((id) => resolveRuleset(draft, id).outputOf)
-        .filter((service) => service && service !== own)
-    ),
-  ];
+  const causes = new Map();
+  // A ruleset not described yet (Open asks the CPRMV API for it afterwards) derives nothing yet.
+  for (const id of attachedRulesetIds(draft))
+    for (const used of [id, ...(resolveRuleset(draft, id)?.isBasedOn ?? [])]) {
+      const service = resolveRuleset(draft, used)?.outputOf;
+      if (!service || service === own) continue;
+      if (!causes.has(service)) causes.set(service, new Set());
+      causes.get(service).add(used);
+    }
+  return [...causes].map(([service, rulesets]) => ({ service, rulesets: [...rulesets] }));
 }
+
+/** dct:requires, derived: the services of derivedRequirements. */
+export const derivedRequires = (draft) => derivedRequirements(draft).map((r) => r.service);
+
+/**
+ * The services required by hand: those of draft.requires no ruleset already links this one to
+ * (a derived one is shown as derived), and never the service itself.
+ */
+export function addedRequires(draft) {
+  const derived = new Set(derivedRequires(draft));
+  return (draft.requires ?? []).filter((s) => !derived.has(s) && s !== serviceIri(draft));
+}
+
+/** Every dct:requires the description states: the derived ones, then those added by hand. */
+export const allRequires = (draft) => [...derivedRequires(draft), ...addedRequires(draft)];
 
 // ---------------------------------------------------------------------------- the package
 

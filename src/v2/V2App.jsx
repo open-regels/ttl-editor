@@ -20,12 +20,13 @@ import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
 import { lookUpRuleset } from './cprmv';
-import { CURRENT_CATALOG } from './fixtures/registry';
+import { CURRENT_CATALOG, currentServices } from './fixtures/registry';
 import {
   catalogId,
   exampleDraft,
   organisationOf,
   rememberRuleset,
+  serviceIri,
   unknownRulesetIds,
 } from './model';
 import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
@@ -124,6 +125,9 @@ function CheckPanel({ draft, findings, onGoTo, onClose }) {
 function PublishDialog({ draft, findings, onClose }) {
   const org = organisationOf(draft);
   const current = CURRENT_CATALOG[org.iri];
+  const own = serviceIri(draft);
+  const others = currentServices(org.iri).filter((sv) => sv.iri !== own);
+  const isChange = currentServices(org.iri).some((sv) => sv.iri === own);
   const errors = findings.filter((f) => f.level === 'error');
   return (
     <Dialog title="Publish a new catalog version" onClose={onClose}>
@@ -144,14 +148,25 @@ function PublishDialog({ draft, findings, onClose }) {
         <dd className="font-mono">{current?.id ?? 'nothing: the first version'}</dd>
         <dt className="text-gray-500">Valid from</dt>
         <dd>{draft.catalog.validFrom}</dd>
+        <dt className="text-gray-500">This service</dt>
+        <dd>{isChange ? 'changed: its new description' : 'new in this version'}</dd>
+        <dt className="text-gray-500">Unchanged</dt>
+        <dd>{others.length ? others.map((sv) => sv.title).join(', ') : 'no other services'}</dd>
       </dl>
+      <p className="text-xs text-gray-500 mb-3">
+        The package&apos;s catalog.ttl holds only this service&apos;s part of the version, as the
+        CPRMV API gives one rule wrapped in its ruleset; the whole version is the register&apos;s.
+      </p>
       {errors.length > 0 && (
         <p className="text-sm text-red-700 mb-3">
           {errors.length} error{errors.length > 1 ? 's' : ''} to fix first: run Check.
         </p>
       )}
       <pre className="text-xs bg-gray-900 text-gray-100 p-3 rounded overflow-x-auto mb-4">
-        {catalogTurtle(draft, current?.services)}
+        {catalogTurtle(
+          draft,
+          currentServices(org.iri).map((sv) => sv.iri)
+        )}
       </pre>
       <div className="flex justify-end gap-2">
         <button type="button" className={secondaryButton} onClick={onClose}>

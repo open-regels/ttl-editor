@@ -2,14 +2,15 @@
 // serialize.js. Downloading a package and opening it again gives the same draft, which
 // read.test.js checks (PLAN.md, phase 2: the round trip).
 //
-// Only what the editor edits is read. What it derives (cv:hasLegalResource, dct:requires,
-// dct:language) and what it takes from elsewhere (the organisation's description, the
+// Only what the editor edits is read. What it derives (cv:hasLegalResource, the derived
+// dct:requires, dct:language) and what it takes from elsewhere (the organisation's description, the
 // rulesets' metadata) is written again from its sources, not taken from the files.
 
 import { unzipSync } from 'fflate';
 
 import { rulesetById } from './fixtures/registry';
 import {
+  derivedRequires,
   LOGO_TYPES,
   logoFileName,
   organisationSlugFromServiceIri,
@@ -208,7 +209,7 @@ export function readPackage(files) {
   const authority = value(quads, service, 'cv:hasCompetentAuthority');
   const { processes, rulesets } = readProcesses(quads, service, d5Details(text));
   const produced = [...new Set(rulesets.filter((r) => r.role === 'produces').map((r) => r.id))];
-  return serviceDescription({
+  const draft = serviceDescription({
     organisation: authority ? readOrganisation(files, authority, service) : null,
     slug: slugFromServiceIri(service.value),
     identifier: value(quads, service, 'dct:identifier'),
@@ -225,6 +226,13 @@ export function readPackage(files) {
     logo: authority ? readLogo(files, authority) : null,
     catalog: readCatalog(files),
   });
+  // dct:requires that no attached ruleset derives were added by hand. A ruleset the CPRMV API
+  // describes only after Open may derive one of them later: it then shows as derived.
+  const derived = new Set(derivedRequires(draft));
+  draft.requires = objects(quads, service, 'dct:requires')
+    .map((o) => o.value)
+    .filter((iri) => !derived.has(iri));
+  return draft;
 }
 
 const BINARY = /\.(png|svg|jpe?g|webp|gif)$/;

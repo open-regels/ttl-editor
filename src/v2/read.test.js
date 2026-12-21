@@ -20,6 +20,10 @@ function fullDraft() {
     data: PNG,
   };
   draft.title.en = '';
+  // a service required by hand, next to the one the ISDE variant derives
+  draft.requires = [
+    'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+  ];
   draft.keywords.push({ value: 'batterij, "thuis"', lang: 'nl' });
   const execution = draft.processes.execution;
   execution.outputs.push({ id: 'afwijzing', title: '', conformsTo: null });
@@ -68,6 +72,16 @@ describe('the typed model', () => {
     expect(draft.title).toEqual({ nl: '', en: '' });
     expect(draft.processes.execution).toEqual({ description: '', outputs: [], channels: [] });
     expect(draft.logo).toBeNull();
+  });
+});
+
+describe('readPackage, required services', () => {
+  test('a dct:requires the rulesets derive is not read as one added by hand', () => {
+    const draft = fullDraft();
+    draft.requires.push('https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/');
+    expect(readPackage(packageFiles(draft)).requires).toEqual([
+      'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+    ]);
   });
 });
 

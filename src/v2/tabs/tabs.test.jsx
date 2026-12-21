@@ -48,6 +48,65 @@ const fetchAnswering = (type, { ok = true } = {}) =>
     blob: async () => new Blob(['img'], { type }),
   }));
 
+describe('ServiceTab, required services', () => {
+  test('the derived ones say which ruleset causes them', () => {
+    renderTab(ServiceTab, reuseIsde);
+    expect(screen.getByText(/it produced/)).toHaveTextContent(`it produced ${ISDE}`);
+  });
+
+  test('one of the organisation’s services is added by hand, and removed again', () => {
+    renderTab(ServiceTab);
+    expect(screen.getByText('None: no ruleset comes from another service.')).toBeInTheDocument();
+    const pick = screen.getByLabelText("A service of the organisation's catalog");
+    // the service itself is not offered
+    expect(
+      within(pick)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual([
+      "Add one of Provincie Flevoland's services…",
+      'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+    ]);
+    fireEvent.change(pick, {
+      target: {
+        value:
+          'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+      },
+    });
+    expect(draftNow().requires).toEqual([
+      'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+    ]);
+    expect(
+      screen.queryByLabelText("A service of the organisation's catalog")
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove required service Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+      })
+    );
+    expect(draftNow().requires).toEqual([]);
+  });
+
+  test('a pasted IRI is added once, and only an http(s) one', () => {
+    renderTab(ServiceTab, (d) => (d.organisation = { ...d.organisation, iri: 'https://x/org' }));
+    expect(
+      screen.queryByLabelText("A service of the organisation's catalog")
+    ).not.toBeInTheDocument();
+    const field = screen.getByLabelText('The IRI of a required service');
+    const add = screen.getByRole('button', { name: 'Add the pasted service' });
+    fireEvent.change(field, { target: { value: 'not an iri' } });
+    expect(add).toBeDisabled();
+    fireEvent.change(field, { target: { value: ' https://example.org/svc/ ' } });
+    fireEvent.click(add);
+    expect(draftNow().requires).toEqual(['https://example.org/svc/']);
+    expect(field).toHaveValue('');
+    // the IRI is its title where the catalog does not know it
+    expect(screen.getByText('https://example.org/svc/')).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: 'https://example.org/svc/' } });
+    expect(add).toBeDisabled();
+  });
+});
+
 describe('ServiceTab', () => {
   test('a chosen theme is switched off again', () => {
     renderTab(ServiceTab);
