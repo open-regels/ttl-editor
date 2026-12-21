@@ -243,8 +243,11 @@ export function moveToVersion(draft, oldId, newer) {
  */
 export function isForeign(draft, r) {
   if (r.variant || draft.rulesets.some((a) => a.id === r.id && a.role === 'produces')) return false;
-  if (r.owner !== organisationIri(draft)) return true;
   const own = serviceIri(draft);
+  // The output of this very service is its own, whatever name the API gives its owner: a service
+  // has one competent authority, and the API's owner is only a label ("Provincie Flevoland (oid)").
+  if (own && r.outputOf === own) return false;
+  if (r.owner !== organisationIri(draft)) return true;
   return Boolean(own && r.outputOf && r.outputOf !== own);
 }
 

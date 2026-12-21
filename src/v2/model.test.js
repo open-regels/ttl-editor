@@ -137,6 +137,23 @@ describe('reuse through local variants (principle 5)', () => {
     expect(derivedRequires(draft)).toEqual([]);
   });
 
+  test('the output of this service is its own, whatever the API calls its owner', () => {
+    const draft = exampleDraft();
+    const id = 'DMN1.3_dRr_2026-12-21_1';
+    draft.registry[id] = {
+      ...rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1'),
+      id,
+      lineage: 'DMN1.3_dRr',
+      owner: null,
+      ownerName: 'Provincie Flevoland (oid)',
+      outputOf: serviceIri(draft),
+      source: 'cprmv',
+    };
+    expect(isForeign(draft, draft.registry[id])).toBe(false);
+    expect(attachRuleset(draft, id, 'execution', 'follows')).toBe(id);
+    expect(draft.variants).toEqual([]);
+  });
+
   test('a ruleset of the own service is attached as is', () => {
     const draft = exampleDraft();
     draft.rulesets = [];

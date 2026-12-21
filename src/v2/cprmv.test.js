@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   apiBase,
+  basedOnOf,
   CPRMV_API,
   describeMethod,
   DEV_PROXY,
+  isDeploymentDmnId,
   isRulesetId,
   lineageOf,
   loadMethods,
@@ -133,6 +135,14 @@ describe('a ruleset from the API', () => {
     expect(r.methodInfo).toBeUndefined();
   });
 
+  test('the rules are a tree: each part with its own text', () => {
+    const [, article10] = rulesetFromAnswer(answers.cvdr, cvdr, flevoland).rules;
+    expect(article10.own).toMatch(/^Om voor een subsidie in aanmerking te kunnen komen/);
+    expect(article10.parts.length).toBeGreaterThan(0);
+    expect(article10.parts[0]).toMatchObject({ basedOn: [] });
+    expect(article10.parts[0]).not.toHaveProperty('text');
+  });
+
   test('of another organisation, or without one chosen, the owner is only a name', () => {
     const other = { ...flevoland, iri: 'x', name: 'Gemeente Lelystad' };
     expect(rulesetFromAnswer(answers.cvdr, cvdr, other)).toMatchObject({
@@ -194,6 +204,116 @@ describe('a ruleset from the API', () => {
       echelon: null,
       methodInfo: { label: 'new-method', kind: 'Ruleset', methodKinds: [] },
     });
+  });
+});
+
+describe('a decision model from the API', () => {
+  const dmn13 = describeMethod(answers.methods, 'dmn13');
+
+  test('its rules without the diagram and the empty parts', () => {
+    const r = rulesetFromAnswer(answers.dmn, dmn13);
+    expect(r.rules.map((rule) => rule.id)).toEqual([
+      'SubsidieConstantenThuisbatterij',
+      'RechtOpSubsidieThuisbatterij',
+      'InputData_AanvragerFailliet',
+    ]);
+    const ids = JSON.stringify(r.rules);
+    expect(ids).not.toMatch(/DMN(Diagram|Shape|Edge)_/);
+    expect(ids).not.toContain('"id":""');
+  });
+
+  test('its parameters, as far as the tree tells them (open-regels/cprmv#101)', () => {
+    const { parameters } = rulesetFromAnswer(answers.dmn, dmn13);
+    expect(parameters.filter((p) => p.role === 'input').map((p) => p.name)).toEqual([
+      'aanvragerFailliet',
+      'provincieWoning',
+      'relatieTotWoning',
+      'toestemmingEigenaar',
+      'rekeningNaamKomtOvereen',
+    ]);
+    expect(parameters.find((p) => p.name === 'aanvragerFailliet')).toEqual({
+      name: 'aanvragerFailliet',
+      role: 'input',
+      type: null,
+      concept: null,
+      decisions: ['RechtOpSubsidieThuisbatterij'],
+      named: true,
+    });
+    // outputs carry only their id; a decision without inputs or requirements gives fixed values
+    expect(
+      parameters.filter((p) => p.role !== 'input').map((p) => [p.role, p.name, p.named])
+    ).toEqual([
+      ['constant', 'Output_Constanten_SubsidiePercentage', false],
+      ['constant', 'Output_Constanten_SubsidieMinimum', false],
+      ['constant', 'Output_Constanten_SubsidieMaximum', false],
+      ['constant', 'Output_Constanten_MinimaleNoodzakelijkeKosten', false],
+      ['output', 'Output_RechtOpSubsidie', false],
+      ['output', 'Output_Reden', false],
+    ]);
+  });
+
+  test('without decision tables: the decisions are its outputs and its input data its inputs', () => {
+    const { parameters } = rulesetFromAnswer(answers.dmnLiteral, dmn13);
+    expect(parameters.map((p) => [p.role, p.name, p.decisions])).toEqual([
+      ['constant', 'parameters_2026', ['parameters_2026']],
+      ['output', 'tariefgroep', ['tariefgroep']],
+      ['input', 'InputData_persoon', []],
+    ]);
+  });
+
+  test('another method has no parameters from its rules', () => {
+    expect(
+      rulesetFromAnswer(answers.cvdr, describeMethod(answers.methods, 'cvdr')).parameters
+    ).toEqual([]);
+  });
+});
+
+describe('what a rule is based on', () => {
+  test('a rule path, as an IRI or as it is, its parts decoded', () => {
+    expect(basedOnOf('https://cprmv.open-regels.nl/rules/CVDR750157_1,Artikel%2010.')).toEqual({
+      ruleset: 'CVDR750157_1',
+      rule: 'Artikel 10.',
+    });
+    expect(basedOnOf('CVDR750157_1,Artikel 10.,lid 1.')).toEqual({
+      ruleset: 'CVDR750157_1',
+      rule: 'Artikel 10.,lid 1.',
+    });
+    expect(
+      basedOnOf({ 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id': 'X_1,r%' })
+    ).toEqual({ ruleset: 'X_1', rule: 'r%' });
+  });
+
+  test('a ruleset alone, or nothing, is no rule', () => {
+    expect(basedOnOf('CVDR750157_1')).toBeNull();
+    expect(basedOnOf({})).toBeNull();
+    expect(basedOnOf(',x')).toBeNull();
+  });
+
+  test('a rule that states it keeps it', () => {
+    const C = 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#';
+    const answer = structuredClone(answers.dmn);
+    const parts = answer[`${C}hasPart`];
+    parts.RechtOpSubsidieThuisbatterij[`${C}isBasedOn`] =
+      'https://cprmv.open-regels.nl/rules/CVDR750157_1,Artikel%2010.';
+    const r = rulesetFromAnswer(answer, describeMethod(answers.methods, 'dmn13'));
+    expect(r.rules[1].basedOn).toEqual([{ ruleset: 'CVDR750157_1', rule: 'Artikel 10.' }]);
+  });
+});
+
+describe('a deployment-based DMN id', () => {
+  const id =
+    'DMN1.3_4edd50ee-f951-11f1-938d-9ede454954c0R4edd50f3-f951-11f1-938d-9ede454954c0_2026-12-21_1';
+  test('is told from a key-based one', () => {
+    expect(isDeploymentDmnId(id)).toBe(true);
+    expect(isDeploymentDmnId('DMN1.3_RechtOpSubsidieThuisbatterij_2026-12-16_27')).toBe(false);
+  });
+
+  test('has no versions to compare, and the API is not asked', async () => {
+    const fetchImpl = vi.fn();
+    await expect(newerVersion({ id, lineage: lineageOf(id) }, { fetchImpl })).rejects.toThrow(
+      'its id names one deployment, which has no versions'
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
 

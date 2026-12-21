@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
+import { beforeAll, vi } from 'vitest';
 
 import { lookUpRuleset, newerVersion } from '../cprmv';
+import answers from '../fixtures/cprmv-answers.json';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
 import { attachRuleset, exampleDraft } from '../model';
 import { describeOrganisation, searchOrganisations } from '../organisations';
@@ -584,9 +586,21 @@ describe('ChannelsTab', () => {
 });
 
 describe('InsightTab', () => {
-  test('the example has no conflicts', () => {
+  test('the example’s only conflict: two fixed values with no concept to say what they mean', () => {
     renderTab(InsightTab);
+    expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
+      /^2 parameters have no source: no concept says what they mean\.$/
+    );
+  });
+
+  test('without parameters there are no conflicts', () => {
+    renderTab(InsightTab, (d) => (d.rulesets = d.rulesets.filter((a) => a.id === 'CVDR750157_1')));
     expect(screen.getByText('None found.')).toBeInTheDocument();
+    expect(screen.getByText('None: no attached ruleset names parameters.')).toBeInTheDocument();
+    expect(
+      screen.getByText('None published yet: no attached semantic ruleset gives concepts.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('None attached.')).toBeInTheDocument();
   });
 
   test('rules show the rule they are based on, and the rules that use them', () => {
@@ -616,6 +630,85 @@ describe('InsightTab', () => {
     expect(
       screen.getByText(/All the rules of Beslismodel investeringssubsidie/)
     ).toBeInTheDocument();
+  });
+
+  describe('with a decision model the CPRMV API describes', () => {
+    let live;
+    beforeAll(async () => {
+      // the real client, which setupTests.js replaces
+      const cprmv = await vi.importActual('../cprmv');
+      live = cprmv.rulesetFromAnswer(answers.dmn, cprmv.describeMethod(answers.methods, 'dmn13'));
+    });
+    const withLive = (d) => {
+      d.registry[live.id] = live;
+      attach(d, live.id);
+    };
+
+    test('its parameters: names where the tree gives them, ids where it does not', () => {
+      renderTab(InsightTab, withLive);
+      const row = (name) => screen.getByRole('row', { name: new RegExp(`^${name} `) });
+      expect(row('aanvragerFailliet')).toHaveTextContent(
+        /^aanvragerFailliet\s*inputnot givenno sourceRechtOpSubsidieThuisbatterij/
+      );
+      expect(row('Output_RechtOpSubsidie')).toHaveTextContent(/id: name not given\s*output/);
+      expect(row('Output_Constanten_SubsidieMinimum')).toHaveTextContent('fixed value');
+      expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
+        '13 parameters have no source'
+      );
+    });
+
+    test('its rules: decisions without a source are marked, the parts nested', () => {
+      renderTab(InsightTab, withLive);
+      const rules = screen.getByRole('group', { name: live.title });
+      expect(within(rules).getByText('CPRMV API')).toBeInTheDocument();
+      expect(within(rules).getAllByText('no source given')).toHaveLength(2);
+      expect(
+        within(rules).getByText('DecisionTable_RechtOpSubsidieThuisbatterij')
+      ).toBeInTheDocument();
+      expect(within(rules).getByRole('link', { name: /Change it in Operaton/ })).toHaveAttribute(
+        'href',
+        'https://operaton.open-regels.nl/operaton/app/cockpit/'
+      );
+    });
+  });
+
+  test('a ruleset attached to two processes has one parameter table, naming both', () => {
+    renderTab(InsightTab);
+    expect(screen.getAllByRole('table', { name: /^Parameters of / })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { name: /^Beslismodel subsidie thuisbatterij/ })
+    ).toHaveTextContent('Contract management, Execution');
+  });
+
+  test('a legal source links to its publication; a fixture to nothing', () => {
+    renderTab(InsightTab);
+    const regulation = screen.getByRole('group', {
+      name: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
+    });
+    expect(
+      within(regulation).getByRole('link', { name: /Change it in its publication/ })
+    ).toHaveAttribute('href', 'https://lokaleregelgeving.overheid.nl/CVDR750157/1');
+    const model = screen.getByRole('group', { name: 'Beslismodel subsidie thuisbatterij' });
+    expect(within(model).getByText('fixture')).toBeInTheDocument();
+    expect(within(model).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  test('a binding ruleset is listed', () => {
+    renderTab(InsightTab, (d) => {
+      d.registry.BIND_1 = {
+        ...rulesetById('CVDR750157_2'),
+        id: 'BIND_1',
+        title: 'Koppeling begrippen',
+        echelon: 'Ontologic',
+        rules: [],
+      };
+      attach(d, 'BIND_1');
+    });
+    expect(screen.getByText('Koppeling begrippen')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Linked Data Explorer' })).toHaveAttribute(
+      'href',
+      'https://linkeddata.open-regels.nl/'
+    );
   });
 
   test('a concept named by two parameters without a binding is a conflict', () => {

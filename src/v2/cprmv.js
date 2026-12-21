@@ -7,6 +7,7 @@
 // and a deployed editor that cannot reach it says so. Only this module knows where a ruleset
 // comes from.
 
+import { dmnParameters } from './dmn13';
 import { METHODS } from './fixtures/registry';
 
 export const CPRMV_API = 'https://acc.cprmv.open-regels.nl';
@@ -55,6 +56,52 @@ const entry = (o, name) =>
     ? Object.entries(o).find(([k]) => localName(k) === name)?.[1]
     : undefined;
 const titleOf = (o) => Object.entries(o).find(([k]) => /title$/i.test(localName(k)))?.[1];
+
+/** Layout only: DMN's diagram elements, which dmn13 gives as rules (open-regels/cprmv#101). */
+const DIAGRAM = /^DMN(Diagram|Shape|Edge|Label|Style)_/;
+
+/**
+ * What a rule is based on, as { ruleset, rule }: a rule path (`{ruleset},{rule}`), as an IRI
+ * under /rules/ or as it is. `rule` is the rest of the path, encoded parts decoded.
+ */
+export function basedOnOf(value) {
+  const path = String(typeof value === 'object' && value ? (entry(value, 'id') ?? '') : value)
+    .replace(RULES, '')
+    .split(',')
+    .map((part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    });
+  return path.length > 1 && path[0] ? { ruleset: path[0], rule: path.slice(1).join(',') } : null;
+}
+
+/**
+ * A ruleset's rules as a tree: { id, own (its own definition), parts, basedOn }, and on the
+ * top level also `text`, its own definition followed by that of its parts. Parts that carry
+ * nothing (an empty id and text) and diagram elements are left out.
+ */
+function readRules(hasPart, top = true) {
+  return Object.entries(hasPart ?? {}).flatMap(([key, rule]) => {
+    const id = entry(rule, 'id') ?? key;
+    const own = String(entry(rule, 'definition') ?? '').trim();
+    const sub = entry(rule, 'hasPart');
+    const parts = readRules(sub, false);
+    // nothing left once the diagram is left out, such as DMN's diagram container
+    if ((!id && !own && !parts.length) || DIAGRAM.test(id)) return [];
+    return [
+      {
+        id,
+        ...(top ? { text: ruleText(rule) } : {}),
+        own,
+        parts,
+        basedOn: [entry(rule, 'isBasedOn') ?? []].flat().map(basedOnOf).filter(Boolean),
+      },
+    ];
+  });
+}
 
 /** A rule's text: its own definition, then that of its parts, in order. */
 function ruleText(rule) {
@@ -192,6 +239,7 @@ export function rulesetFromAnswer(answer, method, organisation = null) {
   const sameOrganisation =
     organisation && ownerName && ownerName.toLowerCase() === organisation.name.toLowerCase();
   const service = entry(entry(answer, 'isOutputOf'), 'id');
+  const rules = readRules(entry(answer, 'hasPart'));
   const r = {
     id,
     lineage: lineageOf(id),
@@ -205,11 +253,9 @@ export function rulesetFromAnswer(answer, method, organisation = null) {
     ownerName: sameOrganisation ? organisation.name : ownerName,
     outputOf: service && !service.startsWith(`${UPL}${name}/`) ? service : null,
     isBasedOn: [entry(answer, 'isBasedOn') ?? []].flat().map((v) => String(v).replace(RULES, '')),
-    rules: Object.entries(entry(answer, 'hasPart') ?? {}).map(([key, rule]) => ({
-      id: entry(rule, 'id') ?? key,
-      text: ruleText(rule),
-    })),
-    parameters: [],
+    rules,
+    // A decision model's inputs, outputs and fixed values, as far as its rule tree tells them.
+    parameters: name === 'dmn13' ? dmnParameters(rules) : [],
     concepts: [],
     source: 'cprmv',
   };
@@ -286,7 +332,15 @@ export async function lookUpRuleset(text, { organisation = null, fetchImpl = fet
  * null. Versions are the registry's (PLAN.md, 4.2): the API lists none yet, but answers a
  * lineage with its current version.
  */
+/** A DMN id built on one deployment and resource: it has no versions (open-regels/cprmv#81). */
+export const isDeploymentDmnId = (id) => /^DMN1\.3_[0-9a-f-]{36}R[0-9a-f-]{36}_/.test(id);
+
 export async function newerVersion(r, options = {}) {
+  if (isDeploymentDmnId(r.id))
+    throw new Error(
+      'its id names one deployment, which has no versions; the decision key\u2019s id ' +
+        '(DMN1.3_{key}) has them'
+    );
   const current = await currentVersion(r.lineage, options);
   return current.id !== r.id && (current.validFrom ?? '') > (r.validFrom ?? '') ? current : null;
 }

@@ -276,7 +276,7 @@ function AboutDialog({ onClose }) {
       <div className="text-sm text-gray-700 space-y-3">
         <p>
           This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
-          CPRMV 0.4.4 (PLAN.md in the repository), at phase 4b. It shows how the new editor would
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 5. It shows how the new editor would
           look and work, and the service model package it would write.
         </p>
         <p>
@@ -298,6 +298,12 @@ function AboutDialog({ onClose }) {
           the module for its CPRMV method, a link to its own application, or for a DMN, the
           IOU&apos;s Operaton through the Linked Data Explorer&apos;s backend. Publishing for real
           needs an author&apos;s sign-in; drafting needs none.
+        </p>
+        <p>
+          Phase 5 put the Insight tab on the CPRMV API: the rules of every attached ruleset as a
+          tree, and a decision model&apos;s inputs, outputs and fixed values as far as the API gives
+          them. What it does not give yet (names, types, which decision uses which input, the rule a
+          decision is based on) is marked, and asked of CPRMV in open-regels/cprmv#101.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
@@ -368,7 +374,7 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype (PLAN.md, phases 1 to 4b). Organisations and themes are live, from TOOI and ROO,
+          Prototype (PLAN.md, phases 1 to 5). Organisations and themes are live, from TOOI and ROO,
           and rulesets from the CPRMV API where it has them; the rest is fixture data. Nothing is
           saved, and only a DMN is published.
         </div>

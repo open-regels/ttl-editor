@@ -2,7 +2,7 @@
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
 review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0 to 4b are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+Phases 0 to 5 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
 merged into `acc` together, later.
 
 Inputs:
@@ -894,6 +894,10 @@ The editor depends on these. Each becomes an issue in its repository, written in
     always naming a service with the right competent authority. The Rulesets tab's
     dependency tree, the derived `dct:requires`, the package's references and the LDE's
     chains are all built on them.
+12. **A dmn13 answer that names a DMN's parameters** (open-regels/cprmv#101): the element
+    kind as a property, the names, labels and types of decisions, inputs and outputs, the
+    requirements between them, and rule-level `cprmv:isBasedOn`; without the diagram
+    elements and empty parts. The Insight tab's parameters (phase 5) are built on it.
 
 CPRMV is developed in step with this plan: each phase that depends on a CPRMV change waits
 for it, or works on fixtures until it lands.
@@ -981,7 +985,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0 to 4b are done.
+Phases 0 to 5 are done.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1190,6 +1194,43 @@ Phases 0 to 4b are done.
 - Rules, parameters and concepts from the attached rulesets.
 - `isBasedOn` between rules, where the rulesets state it.
 - Show bindings and conflicts.
+- **Done.** The Insight tab reads what the CPRMV API says of the attached rulesets; a
+  ruleset still served from the fixtures is marked as such.
+  - **A survey first**, on four real rulesets: `CVDR750157_1`, `BWBR0015703`, and two
+    decision models in Operaton, the home battery subsidy (decision tables) and a tax
+    prognosis (literal expressions). Regulations and laws give a clean tree of articles,
+    `lid` and `onderdeel` with their text. The dmn13 answer turns each DMN XML element into
+    a rule with an id and a text only, so names, types and the requirements between
+    decisions and inputs are lost, and diagram elements come along as rules. This was
+    raised as open-regels/cprmv#101, with what would fix it.
+  - **Rules** are read as a tree: each part with its own text, collapsed per ruleset.
+    Diagram elements and empty parts are left out. A rule's `cprmv:isBasedOn` is read as
+    a rule path (`{ruleset},{rule}`). No live rule states one yet, so a decision of a
+    decision model, or a rule of any ruleset that is not a legal source, is marked "no
+    source given". The example's decision model is still a fixture and keeps its links to
+    articles 10 and 5.
+  - **Parameters** of a decision model come only from the API's tree (`src/v2/dmn13.js`),
+    never from the DMN XML. Inputs are named by their input expression. Outputs carry only
+    their id, marked "name not given". A decision with no inputs and no requirements gives
+    fixed values. A model without decision tables shows its input data as its inputs. The
+    element kinds are read from the modeller's id prefixes until #101 gives them as a
+    property.
+  - Parameters are listed **per ruleset**, under its title and the processes it is
+    attached to, so a ruleset attached to two processes is listed once.
+  - A ruleset that `isOutputOf` this very service is its own, whatever the API calls its
+    owner. The API names the owner of the real DMN "Provincie Flevoland (oid)", which did
+    not match the organisation's name, so attaching it made a local variant.
+  - **Conflicts**: two versions of one lineage, a concept with two names and no binding,
+    and parameters with no concept. With the API giving no concepts yet, every live
+    parameter counts as one.
+  - **Concepts** come only from attached semantic rulesets, and there are none live yet;
+    the placeholder concepts on the real regulation's fixture are gone. **Bindings** list
+    attached ontologic rulesets, and point to the Linked Data Explorer for composing
+    chains.
+  - **Change it in …** links each live ruleset to where it is owned: a legal source to its
+    publication, a decision model to Operaton.
+  - Seen on the way: the API's `isOutputOf` holds the producing service, and that embeds
+    the whole ruleset again, which doubles the size of an answer.
 
 **Phase 6: Channels tab**
 

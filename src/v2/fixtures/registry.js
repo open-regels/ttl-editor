@@ -158,7 +158,8 @@ export const RULESETS = [
       },
     ],
     parameters: [],
-    concepts: ['thuisbatterij', 'zonnepaneel', 'aanschafprijs'],
+    // the API gives no concepts for a regulation (PLAN.md, 4.4)
+    concepts: [],
     source: 'cprmv',
   },
   {
