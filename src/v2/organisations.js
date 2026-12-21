@@ -1,0 +1,138 @@
+// The competent authority, live (PLAN.md, 4.1 and phase 3): searched by name or code, and
+// described as the register of public organisations (ROO) describes it.
+//
+// PLAN.md routes this through the CPRMV API's ROO method. That API has no CORS and no search
+// yet (open-regels/cprmv#80), so until it does the editor asks the sources behind it, both of
+// which a browser may call:
+// - the search: TOOI's SPARQL endpoint, which holds every TOOI organisation;
+// - the description: ROO's own API, api-organisaties.overheid.nl, by TOOI URI (no key needed).
+// Only this module knows where an organisation comes from.
+
+export const TOOI_SPARQL = 'https://standaarden.overheid.nl/tooi/sparql';
+export const ROO_API = 'https://api-organisaties.overheid.nl/v1/overheidsorganisaties';
+
+const NLD = 'http://publications.europa.eu/resource/authority/country/NLD';
+const TOOI_ID = 'https://identifier.overheid.nl/tooi/id/';
+
+/** The government level follows from the kind of organisation in its TOOI IRI; never asked for. */
+export const GOVERNMENT_LEVEL = {
+  provincie: 'Provincial',
+  gemeente: 'Municipal',
+  waterschap: 'Water authority',
+  ministerie: 'National',
+  zbo: 'Independent administrative body',
+  so: 'Joint arrangement',
+  col: 'Caribbean public body',
+};
+
+export const governmentLevel = (type) => GOVERNMENT_LEVEL[type] ?? 'Other public body';
+
+/** How many hits a search shows, and from how many characters it searches. */
+export const SEARCH_LIMIT = 20;
+export const SEARCH_MIN_LENGTH = 2;
+
+/** Text as a SPARQL string literal: what the user typed can never end the string. */
+export const sparqlString = (text) =>
+  `"${text.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;
+
+/** The kind of organisation and its code, from the TOOI URI: …/tooi/id/{type}/{code}. */
+export function partsOfIri(iri) {
+  const [type, code] = iri.startsWith(TOOI_ID) ? iri.slice(TOOI_ID.length).split('/') : [];
+  return { type: type ?? '', code: code ?? '' };
+}
+
+/** The register's lower-case "provincie Flevoland" as a name: "Provincie Flevoland". */
+const asName = (label) => label.charAt(0).toUpperCase() + label.slice(1);
+
+/**
+ * The organisation's part of a service IRI (pattern: open decision D1): its name without the
+ * kind of organisation, in lower case, without accents, words joined by hyphens.
+ */
+export const slugOf = (name) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+export function searchQuery(text) {
+  const q = sparqlString(text.trim().toLowerCase());
+  return `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX tooiont: <https://identifier.overheid.nl/tooi/def/ont/>
+SELECT ?uri ?label ?short WHERE {
+  ?uri a ?type ; rdfs:label ?label ; tooiont:organisatiecode ?code .
+  OPTIONAL { ?uri tooiont:voorkeursnaamExclSoort ?short }
+  FILTER NOT EXISTS { ?uri tooiont:einddatum ?end }
+  FILTER(STRSTARTS(STR(?type), STR(tooiont:)))
+  FILTER(CONTAINS(LCASE(STR(?label)), ${q}) || LCASE(STR(?code)) = ${q})
+} ORDER BY STRLEN(STR(?label)) ?label LIMIT ${SEARCH_LIMIT}`;
+}
+
+/**
+ * Organisations whose name contains the text, or whose code it is: [{ iri, code, type, name,
+ * slug, level }], shortest name first. Organisations that no longer exist are left out.
+ */
+export async function searchOrganisations(text, { signal, fetchImpl = fetch } = {}) {
+  if (text.trim().length < SEARCH_MIN_LENGTH) return [];
+  const response = await fetchImpl(TOOI_SPARQL, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/sparql-results+json',
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ query: searchQuery(text) }).toString(),
+    signal,
+  });
+  if (!response.ok) throw new Error(`TOOI answered ${response.status}`);
+  const { results } = await response.json();
+  const seen = new Set();
+  return results.bindings
+    .filter((b) => !seen.has(b.uri.value) && seen.add(b.uri.value))
+    .map((b) => {
+      const { type, code } = partsOfIri(b.uri.value);
+      return {
+        iri: b.uri.value,
+        code,
+        type,
+        name: asName(b.label.value),
+        slug: slugOf(b.short?.value ?? b.label.value),
+        level: governmentLevel(type),
+      };
+    });
+}
+
+/** The organisation's website, from ROO's contact details: the general one first. */
+function homepageOf(contact) {
+  const sites = contact?.internetadressen ?? [];
+  return (sites.find((s) => s.label === 'algemeen') ?? sites[0])?.url ?? null;
+}
+
+/**
+ * The organisation as the draft holds it, from a search hit and what ROO adds:
+ * { iri, code, name, type, slug, homepage, spatial }. ROO does not hold every TOOI
+ * organisation; for one it does not know, the hit is enough, without a homepage.
+ * Jurisdiction: ROO gives the country; the organisation's own territory joins once the
+ * register provides it (PLAN.md, 4.1).
+ */
+export async function describeOrganisation(hit, { signal, fetchImpl = fetch } = {}) {
+  const base = `${ROO_API}/${encodeURIComponent(hit.iri)}`;
+  const get = async (url) => {
+    const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`ROO answered ${response.status}`);
+    return response.json();
+  };
+  const [details, contact] = await Promise.all([get(base), get(`${base}/contact`)]);
+  const name = details?.label ? asName(details.label) : hit.name;
+  const short = details?.voorkeursnaamExclSoort ?? details?.officieleNaamExclSoort;
+  return {
+    iri: hit.iri,
+    code: details?.organisatiecode ?? hit.code,
+    name,
+    type: hit.type,
+    slug: short ? slugOf(short) : hit.slug,
+    homepage: homepageOf(contact),
+    spatial: [NLD],
+  };
+}

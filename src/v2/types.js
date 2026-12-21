@@ -27,7 +27,14 @@ import { PROCESSES } from './vocab';
  *   The organisation's logo: where and when it was downloaded, its image type, base64 data.
  * @typedef {{ validFrom: string, publishedOn: string, index: number }} CatalogVersion
  * @typedef {{
- *   organisation: string | null, slug: string, identifier: string,
+ *   iri: string, code: string, name: string, type: string, slug: string,
+ *   homepage: string | null, spatial: string[],
+ * }} Organisation
+ *   The competent authority as ROO describes it, read-only (organisations.js): its TOOI IRI,
+ *   its organisation code and kind (both from the IRI), its name, its part of the service IRI
+ *   (open decision D1), its website, and its jurisdiction (dct:spatial).
+ * @typedef {{
+ *   organisation: Organisation | null, slug: string, identifier: string,
  *   title: LangText, description: LangText, themes: string[], keywords: Keyword[],
  *   rulesets: RulesetRef[], processes: Record<string, Process>, variants: Variant[],
  *   logo: Logo | null, catalog: CatalogVersion,
@@ -96,10 +103,21 @@ export const canonicalRulesets = (refs) =>
     )
     .map(({ ref }) => ref);
 
+/** @returns {Organisation} */
+export const organisation = (value) => ({
+  iri: value.iri,
+  code: value.code,
+  name: text(value.name),
+  type: value.type,
+  slug: value.slug,
+  homepage: value.homepage || null,
+  spatial: [...(value.spatial ?? [])],
+});
+
 /** A draft in its canonical shape: the one read.js gives back. @returns {ServiceDescription} */
 export function serviceDescription(value) {
   return {
-    organisation: value.organisation ?? null,
+    organisation: value.organisation ? organisation(value.organisation) : null,
     slug: text(value.slug),
     identifier: text(value.identifier),
     title: langText(value.title),

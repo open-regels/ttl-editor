@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
+import { organisationByIri } from '../fixtures/registry';
 import { attachRuleset, exampleDraft } from '../model';
+import { describeOrganisation, searchOrganisations } from '../organisations';
+import { BUILT_IN_TOP, loadTopList } from '../themes';
 import ChannelsTab from './ChannelsTab';
 import InsightTab from './InsightTab';
 import RulesetsTab from './RulesetsTab';
@@ -51,6 +54,69 @@ describe('ServiceTab', () => {
     expect(draftNow().themes).toEqual(['c_d363776f']);
   });
 
+  test('theme groups start closed; choosing one opens it, closing it drops its narrower themes', async () => {
+    renderTab(ServiceTab, (d) => (d.themes = []));
+    const wonen = screen.getByRole('button', { name: 'Wonen' });
+    expect(wonen).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Woningmarkt' })).not.toBeInTheDocument();
+
+    fireEvent.click(wonen);
+    expect(draftNow().themes).toEqual(['c_124eaf3a']);
+    const group = screen.getByRole('group', { name: 'Narrower themes of Wonen' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Woningmarkt' }));
+    expect(draftNow().themes).toEqual(['c_124eaf3a', 'c_17a86a17']);
+    expect(screen.getByRole('button', { name: 'Woningmarkt' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Woningmarkt' }));
+    expect(draftNow().themes).toEqual(['c_124eaf3a']);
+    fireEvent.click(screen.getByRole('button', { name: 'Woningmarkt' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wonen' }));
+    expect(draftNow().themes).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Woningmarkt' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/The TOOI resolver did not answer: the TOP list is the copy/)
+    ).toBeInTheDocument();
+  });
+
+  test('a narrower theme alone keeps its group open; a theme outside the list can be removed', () => {
+    renderTab(ServiceTab, (d) => (d.themes = ['c_17a86a17', 'c_00000000']));
+    expect(screen.getByRole('button', { name: 'Wonen' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Woningmarkt' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /remove .*c_00000000/ }));
+    expect(draftNow().themes).toEqual(['c_17a86a17']);
+  });
+
+  test('says when the TOP list comes from the resolver', async () => {
+    loadTopList.mockResolvedValueOnce({ concepts: BUILT_IN_TOP, source: 'resolver' });
+    renderTab(ServiceTab);
+    expect(
+      await screen.findByText('The TOP list as the TOOI resolver gives it today.')
+    ).toBeInTheDocument();
+  });
+
+  test('says when the organisation search or the description fails', async () => {
+    renderTab(ServiceTab, (d) => (d.organisation = null));
+    const search = screen.getByLabelText('Search an organisation');
+    searchOrganisations.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(search, { target: { value: 'utrecht' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('The search failed: offline.');
+
+    fireEvent.change(search, { target: { value: 'gm0344' } });
+    describeOrganisation.mockRejectedValueOnce(new Error('ROO answered 500'));
+    fireEvent.click(await screen.findByRole('button', { name: /Gemeente Utrecht/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Gemeente Utrecht could not be described: ROO answered 500. Try again.'
+    );
+    expect(screen.getByRole('button', { name: /Gemeente Utrecht/ })).toBeEnabled();
+    expect(draftNow().organisation).toBeNull();
+  });
+
   test('keywords: Add takes the chosen language; empty and duplicate keywords are ignored', () => {
     renderTab(ServiceTab);
     const input = screen.getByLabelText('New keyword');
@@ -77,18 +143,28 @@ describe('ServiceTab', () => {
     expect(draftNow().slug).toBe('thuis-batterij-');
   });
 
-  test('organisations are found by name or by code, and a choice stores the TOOI IRI', () => {
+  test('organisations are found by name or by code, and a choice stores the organisation', async () => {
     renderTab(ServiceTab, (d) => (d.organisation = null));
     const search = screen.getByLabelText('Search an organisation');
     expect(screen.getByText('Choose an organisation and a short name.')).toBeInTheDocument();
 
     fireEvent.change(search, { target: { value: 'nowhere' } });
+    expect(await screen.findByText('No organisations found.')).toBeInTheDocument();
     expect(screen.queryAllByRole('button', { name: /Gemeente|Provincie/ })).toHaveLength(0);
 
+    fireEvent.change(search, { target: { value: 'utrecht' } });
+    expect(await screen.findByText('2 organisations found.')).toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'gm0344' } });
-    fireEvent.click(screen.getByRole('button', { name: /Gemeente Utrecht/ }));
-    expect(draftNow().organisation).toBe('https://identifier.overheid.nl/tooi/id/gemeente/gm0344');
+    expect(screen.getByText(/Searching TOOI/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Gemeente Utrecht/ }));
+    // the description replaces the search
+    expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument();
     expect(screen.getByText('Municipal')).toBeInTheDocument();
+    expect(draftNow().organisation).toMatchObject({
+      iri: 'https://identifier.overheid.nl/tooi/id/gemeente/gm0344',
+      code: 'gm0344',
+      homepage: 'https://www.utrecht.nl',
+    });
   });
 
   test('derived values say so when nothing is attached, and name a required service', () => {
@@ -202,7 +278,7 @@ describe('RulesetsTab', () => {
 
   test('another organisation reusing the province’s model names the province', () => {
     renderTab(RulesetsTab, (d) => {
-      d.organisation = 'https://identifier.overheid.nl/tooi/id/gemeente/gm0344';
+      d.organisation = organisationByIri('https://identifier.overheid.nl/tooi/id/gemeente/gm0344');
       d.rulesets = [];
       attachRuleset(d, 'DMN1.3_PLACEHOLDER_2026-03-01_1', 'execution', 'follows');
     });

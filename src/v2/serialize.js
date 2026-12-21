@@ -15,6 +15,7 @@ import {
   derivedLegalResources,
   derivedRequires,
   logoFileName,
+  organisationIri,
   organisationOf,
   outputIri,
   processIri,
@@ -78,7 +79,7 @@ export function serviceQuads(draft) {
     .add(s, n('dct:identifier'), draft.identifier ? lit(draft.identifier) : null)
     .add(s, n('dct:title'), langStrings(draft.title))
     .add(s, n('dct:description'), langStrings(draft.description))
-    .add(s, n('cv:hasCompetentAuthority'), n(draft.organisation))
+    .add(s, n('cv:hasCompetentAuthority'), n(organisationIri(draft)))
     .add(
       s,
       n('cv:thematicArea'),
@@ -120,7 +121,7 @@ export function processQuads(draft, process) {
     )
     .add(s, n('dct:title'), lit(processTitle(draft, process.key), 'nl'))
     .add(s, n('dct:description'), state.description ? lit(state.description, 'nl') : null)
-    .add(s, n('cv:hasCompetentAuthority'), n(draft.organisation))
+    .add(s, n('cv:hasCompetentAuthority'), n(organisationIri(draft)))
     .add(s, n('cpsv:produces'), [
       ...ids('produces'),
       ...state.outputs.map((o) => n(outputIri(draft, process.key, o.id))),
@@ -148,7 +149,7 @@ export function channelQuads(draft, processKey, channel) {
     .add(s, n('dct:identifier'), lit(channel.id))
     .add(s, n('dct:type'), n(`chan:${channelTypeByKey(channel.type).code}`))
     .add(s, n('dct:description'), channel.description ? lit(channel.description, 'nl') : null)
-    .add(s, n('cv:ownedBy'), channel.ownedByOrganisation ? n(draft.organisation) : null);
+    .add(s, n('cv:ownedBy'), channel.ownedByOrganisation ? n(organisationIri(draft)) : null);
   if (channel.openingHours) {
     t.add(
       s,
@@ -233,7 +234,7 @@ export function organisationQuads(draft) {
   // channel is owned by the organisation (cv:ownedBy).
   t.add(s, rdf.type, [n('cv:PublicOrganisation'), n('org:Organization')])
     .add(s, n('skos:prefLabel'), lit(org.name, 'nl'))
-    .add(s, n('foaf:homepage'), n(org.homepage))
+    .add(s, n('foaf:homepage'), org.homepage ? n(org.homepage) : null)
     .add(s, n('dct:spatial'), org.spatial.map(n))
     // The one fact ROO does not hold.
     .add(s, n('foaf:logo'), logoNode);

@@ -1,10 +1,8 @@
 // Namespaces and code lists for the v2 prototype (PLAN.md, sections 4 and 6).
 //
-// The code lists are real: the TOOI TOP list as the PRA uses it
-// (pra/scripts/gen-taxonomies.mjs, TOOI thesaurus `tooitop` 1.1.5), and the
-// Europass communication channel types as the EU Publications Office's SPARQL
-// endpoint returns them (scheme http://data.europa.eu/snb/com-channel/25831c2,
-// read 18 December 2026). Phase 3 loads them live; the prototype carries copies.
+// The code lists are real: the Europass communication channel types as the EU Publications
+// Office's SPARQL endpoint returns them (scheme http://data.europa.eu/snb/com-channel/25831c2,
+// read 18 December 2026). The TOOI TOP list is in themes.js, which loads it live.
 
 export const NS = {
   cprmv: 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#',
@@ -65,28 +63,6 @@ export const ECHELONS = [
   { key: 'Operable', label: 'Operable', hint: 'Deployed and executable' },
   { key: 'Support', label: 'Support', hint: 'Explanation, Q&A' },
 ];
-
-/** TOOI TOP list: the 16 top concepts. */
-export const TOP_THEMES = [
-  ['c_391585db', 'Overheidsfinanciën', 'Public finances'],
-  ['c_d4890526', 'Sociale zekerheid', 'Social security'],
-  ['c_9d1917e9', 'Werk', 'Work'],
-  ['c_124eaf3a', 'Wonen', 'Housing'],
-  ['c_d0463fb7', 'Zorg en gezondheid', 'Care and health'],
-  ['c_c232ae4a', 'Onderwijs en wetenschap', 'Education and science'],
-  ['c_849842ac', 'Verkeer', 'Traffic and transport'],
-  ['c_d363776f', 'Economie', 'Economy'],
-  ['c_399f194b', 'Migratie en integratie', 'Migration and integration'],
-  ['c_afa30a11', 'Natuur en milieu', 'Nature and environment'],
-  ['c_0361ffb3', 'Cultuur en recreatie', 'Culture and recreation'],
-  ['c_cfc7d5ab', 'Ruimte en infrastructuur', 'Spatial planning and infrastructure'],
-  ['c_d58b78ca', 'Openbare orde en veiligheid', 'Public order and safety'],
-  ['c_f4679acc', 'Recht', 'Law and justice'],
-  ['c_f47ad6ca', 'Internationaal', 'International affairs'],
-  ['c_3eb6243b', 'Organisatie en bedrijfsvoering', 'Government organisation and operations'],
-].map(([code, nl, en]) => ({ code, nl, en }));
-
-export const themeByCode = (code) => TOP_THEMES.find((t) => t.code === code);
 
 /**
  * Europass channel types that fit a public service. `pra` is the editor's own

@@ -1,14 +1,17 @@
-import { governmentLevel, searchOrganisations, searchRulesets } from './registry';
+import { fixtureOrganisations, ORGANISATIONS, searchRulesets } from './registry';
 
 describe('the fixture registry', () => {
-  test('the government level follows the TOOI organisation type', () => {
-    expect(governmentLevel('provincie')).toBe('Provincial');
-    expect(governmentLevel('zbo')).toBe('Other public body');
+  test('a short search finds no organisation, and an empty one every ruleset', async () => {
+    expect(await fixtureOrganisations.searchOrganisations(' u ')).toEqual([]);
+    expect(await fixtureOrganisations.searchOrganisations('gm0344')).toHaveLength(1);
+    expect(searchRulesets('').length).toBeGreaterThan(4);
   });
 
-  test('an empty search finds no organisation, and every ruleset', () => {
-    expect(searchOrganisations('  ')).toEqual([]);
-    expect(searchRulesets('').length).toBeGreaterThan(4);
+  test('an organisation is described as the fixture holds it, as a copy', async () => {
+    const hit = (await fixtureOrganisations.searchOrganisations('Lelystad'))[0];
+    const described = await fixtureOrganisations.describeOrganisation(hit);
+    expect(described).toEqual(ORGANISATIONS[3]);
+    expect(described).not.toBe(ORGANISATIONS[3]);
   });
 
   test('rulesets are found by title or by id, ignoring case', () => {

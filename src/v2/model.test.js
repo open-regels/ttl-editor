@@ -1,3 +1,4 @@
+import { organisationByIri } from './fixtures/registry';
 import {
   attachedIdFor,
   attachRuleset,
@@ -100,7 +101,7 @@ describe('reuse through local variants (principle 5)', () => {
         'Beslismodel investeringssubsidie duurzame energie (andere organisatie) (local variant)',
       method: 'dmn13',
       status: 'draft',
-      owner: draft.organisation,
+      owner: draft.organisation.iri,
       outputOf: serviceIri(draft),
       isBasedOn: [ISDE],
       rules: [],
@@ -151,7 +152,7 @@ describe('reuse through local variants (principle 5)', () => {
 
   test('another organisation reusing the province’s model gets a variant under its own code', () => {
     const draft = exampleDraft();
-    draft.organisation = UTRECHT;
+    draft.organisation = organisationByIri(UTRECHT);
     draft.rulesets = [];
     expect(attachRuleset(draft, 'DMN1.3_PLACEHOLDER_2026-03-01_1', 'execution', 'follows')).toBe(
       'DMN1.3_PLACEHOLDER_gm0344_2026-03-01_1'

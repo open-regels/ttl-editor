@@ -1,5 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 
+import { organisationByIri } from './fixtures/registry';
 import { attachRuleset, exampleDraft } from './model';
 import { packageFiles, zipPackage } from './package';
 import { serviceDescriptionFile } from './serialize';
@@ -53,7 +54,9 @@ describe('packageFiles', () => {
 
   test('an organisation without a catalog yet gets a first catalog version', () => {
     const draft = exampleDraft();
-    draft.organisation = 'https://identifier.overheid.nl/tooi/id/gemeente/gm0995';
+    draft.organisation = organisationByIri(
+      'https://identifier.overheid.nl/tooi/id/gemeente/gm0995'
+    );
     expect(packageFiles(draft)[1].content).toContain('cprmv:id "SC_gm0995_2026-03-01_1"');
   });
 });

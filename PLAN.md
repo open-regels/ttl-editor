@@ -2,8 +2,8 @@
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
 review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0, 1 and 2 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there
-and merged into `acc` together, later.
+Phases 0 to 3 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+merged into `acc` together, later.
 
 Inputs:
 
@@ -224,7 +224,8 @@ They are rewritten as part of phase 8, not patched before then.
 
 ### 4.1 Service
 
-- **Organisation:** a search field backed by the CPRMV API's ROO method. A choice stores
+- **Organisation:** a search field backed by the CPRMV API's ROO method; until that API
+  allows it, by TOOI and ROO directly (phase 3). A choice stores
   the **TOOI IRI** (for example `https://identifier.overheid.nl/tooi/id/provincie/pv24`).
   - The organisation's description is taken from ROO and shown **read-only**: name, type,
     homepage, and whatever else ROO provides. The package gets it as a CPOV
@@ -252,9 +253,10 @@ They are rewritten as part of phase 8, not patched before then.
   - The Organization tab disappears.
 - **Identifier, title, short description:** one value per language (`rdf:langString`).
   These are the only free-text fields that matter.
-- **Thematic area:** a multi-select from the TOOI TOP list (16 top concepts, with narrower
-  concepts available), loaded from the TOOI resolver (Turtle). This is the same list the
-  PRA uses (`../pra/scripts/gen-taxonomies.mjs`). OWMS is not offered.
+- **Thematic area:** a multi-select from the TOOI TOP list, loaded from the TOOI resolver
+  (Turtle): 16 top concepts as groups that start collapsed. Choosing a top concept opens its
+  group, so a narrower concept can be chosen too. This is the same list the PRA uses
+  (`../pra/scripts/gen-taxonomies.mjs`). OWMS is not offered.
 - **Keywords:** a chip input, so each keyword is its own `dcat:keyword` literal with a
   language. The PRA catalogue search should use them (PRA follow-up).
 - **Service IRI:** shown, not typed. The pattern is open decision D1.
@@ -816,7 +818,8 @@ The editor depends on these. Each becomes an issue in its repository, written in
 **CPRMV API**
 
 5. **CORS headers.** The editor runs in the browser. The PRA already needs a stopgap for
-   this.
+   this. Items 5 and 6 are requested in open-regels/cprmv#80 (comment of 21 December
+   2026); until they land, the editor reaches TOOI and ROO directly (phase 3).
 6. **An organisation search** over the ROO method: by name, returning TOOI IRI, name and
    type. Today there is only the whole catalogue (heavy) or a lookup by code or URI. For
    the package, the lookup also returns the organisation as a CPOV
@@ -888,8 +891,8 @@ before v1 is retired (phase 8):
    (D4, D13), instead of replacing a service's graph in place (principle 3).
 5. **The resource id from a deploy**, as long as ids are deployment-based: `/v1/dmns/deploy`
    returns only `deploymentId`. A key-based id (item 10) makes this unnecessary.
-6. **Server-side help for the editor** (D14): the ROO proxy, the logo download, and later
-   the logo suggestion.
+6. **Server-side help for the editor** (D14): the logo download, and later the logo
+   suggestion. A ROO proxy is not needed: TOOI and ROO allow the browser (phase 3).
 7. Its documentation, whose overview has the CPSV editor publish "TTL + DMN" to TriplyDB.
 
 **v1 and the LDE keep working as they are** until v2, with these LDE changes, is
@@ -940,7 +943,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0, 1 and 2 are done.
+Phases 0 to 3 are done.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1043,6 +1046,25 @@ Phases 0, 1 and 2 are done.
 - Government level and jurisdiction derived; keywords as chips.
 - The organisation's CPOV description from ROO; the logo by link, downloaded, with the
   suggestion from the homepage once the server side exists.
+- **Done**, without a proxy: the sources the CPRMV API's ROO method reads allow a browser,
+  so the editor asks them directly, behind one module (`src/v2/organisations.js`), until the
+  CPRMV API has CORS and a search (open-regels/cprmv#80, where the editor's requests are
+  listed):
+  - The search runs on TOOI's SPARQL endpoint (`standaarden.overheid.nl/tooi/sparql`), by
+    part of the name or by organisation code, while the user types. Organisations that no
+    longer exist (`tooiont:einddatum`) are left out.
+  - The description comes from ROO's own API (`api-organisaties.overheid.nl`, by TOOI URI,
+    no key): the name and the website. ROO does not hold every TOOI organisation; for one it
+    does not know, the search hit is enough, without a homepage. The government level
+    follows from the kind of organisation in the TOOI IRI.
+  - The draft now holds the organisation itself, as ROO describes it, not only its IRI, and
+    Open reads it back from `organisation.ttl`.
+  - The TOP list is loaded from the resolver once per session, with a copy in the editor
+    (version 1.1.5, 92 concepts) for when it does not answer. The list has Dutch labels
+    only: the top concepts have English names of the editor's own, the narrower ones are
+    shown in Dutch.
+  - Not done: the logo suggestion and the server-side logo download, which need the
+    editor's server (D14). Until then the user chooses the saved file, as in phase 1.
 
 **Phase 4: Rulesets tab, live**
 
@@ -1117,7 +1139,7 @@ then v1 and the LDE keep working as they are.
 ## 10. Risks
 
 - **The CPRMV API is not ready** (CORS, search, packages). This is mitigated by the phase 1
-  fixtures and a backend proxy. The editor's timing follows CPRMV's 0.4.5 roadmap
+  fixtures and, for organisations, by reaching TOOI and ROO directly (phase 3). The editor's timing follows CPRMV's 0.4.5 roadmap
   (Q1 2027).
 - **Users lose features they use.**
   - DMN publishing stays, as the Operaton publisher module; DMN testing and the iKnow

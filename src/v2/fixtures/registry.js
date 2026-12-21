@@ -10,10 +10,11 @@ const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
 const NLD = 'http://publications.europa.eu/resource/authority/country/NLD';
 
 /**
- * Organisations as the ROO method would return them. TOOI organisation codes follow
- * the CBS province and municipality codes; pv24 (Flevoland) is still to be checked
- * against ROO (PLAN.md, 6.2). `spatial` is the jurisdiction (dct:spatial): ROO gives the
- * country; an organisation's own territory joins once the register provides it (PLAN.md, 4.1).
+ * Organisations as organisations.js describes them from TOOI and ROO (checked against both on
+ * 21 December 2026). The editor searches the live register; these serve the example, the
+ * owners of the fixture rulesets, and the tests. `spatial` is the jurisdiction (dct:spatial):
+ * ROO gives the country; an organisation's own territory joins once the register provides it
+ * (PLAN.md, 4.1).
  */
 export const ORGANISATIONS = [
   {
@@ -54,24 +55,16 @@ export const ORGANISATIONS = [
   },
 ];
 
-/** The government level follows from the TOOI organisation type; it is never asked for. */
-export const GOVERNMENT_LEVEL = {
-  provincie: 'Provincial',
-  gemeente: 'Municipal',
-  waterschap: 'Water authority',
-  ministerie: 'National',
-};
-
-export const governmentLevel = (type) => GOVERNMENT_LEVEL[type] ?? 'Other public body';
-
 export const organisationByIri = (iri) => ORGANISATIONS.find((o) => o.iri === iri);
 
-export const searchOrganisations = (query) => {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  return ORGANISATIONS.filter(
-    (o) => o.name.toLowerCase().includes(q) || o.code.toLowerCase() === q
-  );
+/** organisations.js on these fixtures, for the tests: the same answers, without the network. */
+export const fixtureOrganisations = {
+  searchOrganisations: async (text) => {
+    const q = text.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return ORGANISATIONS.filter((o) => o.name.toLowerCase().includes(q) || o.code === q);
+  },
+  describeOrganisation: async (hit) => structuredClone(organisationByIri(hit.iri)),
 };
 
 /**

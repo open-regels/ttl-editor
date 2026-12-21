@@ -1,6 +1,7 @@
-// The v2 CPSV editor prototype (PLAN.md, phases 1 and 2): four tabs, Check and Publish,
-// on fixture data, with an RDF core: the package is written as RDF, read back by Open, and
-// validated with SHACL under Check. Opened at /?v2, next to the current editor (decision D9).
+// The v2 CPSV editor prototype (PLAN.md, phases 1 to 3): four tabs, Check and Publish, with an
+// RDF core: the package is written as RDF, read back by Open, and validated with SHACL under
+// Check. The Service tab is live (organisations and the TOP list); the rest is fixture data.
+// Opened at /?v2, next to the current editor (decision D9).
 // No sign-in: drafting is anonymous.
 
 import {
@@ -252,7 +253,7 @@ function AboutDialog({ onClose }) {
       <div className="text-sm text-gray-700 space-y-3">
         <p>
           This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
-          CPRMV 0.4.4 (PLAN.md in the repository), at phase 2. It shows how the new editor would
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 3. It shows how the new editor would
           look and work, and the service model package it would write.
         </p>
         <p>
@@ -261,9 +262,13 @@ function AboutDialog({ onClose }) {
           with SHACL in the browser.
         </p>
         <p>
-          <strong>Everything comes from fixtures:</strong> organisations, rulesets, rules,
-          parameters and concepts. Ruleset ids carry _PLACEHOLDER. Nothing is fetched, saved or
-          published. The code lists are real: the TOOI TOP list and the Europass channel types.
+          Phase 3 made the Service tab live: the organisation is searched in TOOI and described by
+          ROO, and the themes are the TOOI TOP list from its resolver.
+        </p>
+        <p>
+          <strong>The rest comes from fixtures:</strong> rulesets, rules, parameters and concepts.
+          Ruleset ids carry _PLACEHOLDER. Nothing is saved or published. The Europass channel types
+          are real, as a copy.
         </p>
         <p>
           With the example unchanged, the Turtle on the right is the same graph as
@@ -316,8 +321,8 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype on fixture data (PLAN.md, phases 1 and 2). Nothing is fetched, saved or
-          published, except a logo you ask it to download.
+          Prototype (PLAN.md, phases 1 to 3). Organisations and themes are live, from TOOI and ROO;
+          rulesets are fixture data. Nothing is saved or published.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>

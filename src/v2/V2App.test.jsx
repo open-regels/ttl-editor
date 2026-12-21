@@ -145,7 +145,7 @@ describe('V2App', () => {
     ).toBeDisabled();
   });
 
-  test('without an organisation the Turtle asks for one, and Reset brings the example back', () => {
+  test('without an organisation the Turtle asks for one, and Reset brings the example back', async () => {
     render(<V2App />);
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(
@@ -157,7 +157,8 @@ describe('V2App', () => {
     fireEvent.change(screen.getByLabelText('Search an organisation'), {
       target: { value: 'Lelystad' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Gemeente Lelystad/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gemeente Lelystad/ }));
+    await screen.findByText('Gemeente Lelystad');
     expect(turtle()).toContain(
       '<https://identifier.overheid.nl/tooi/id/upl/gemeente/lelystad/thuisbatterij/>'
     );
@@ -208,7 +209,7 @@ describe('V2App, around the tabs', () => {
     expect(screen.queryByText('Check', { selector: 'h2' })).not.toBeInTheDocument();
   });
 
-  test('Publish counts the errors to fix, and a first version replaces nothing', () => {
+  test('Publish counts the errors to fix, and a first version replaces nothing', async () => {
     render(<V2App />);
     fireEvent.change(screen.getByLabelText('Identifier'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
@@ -221,7 +222,8 @@ describe('V2App, around the tabs', () => {
     fireEvent.change(screen.getByLabelText('Search an organisation'), {
       target: { value: 'Lelystad' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Gemeente Lelystad/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gemeente Lelystad/ }));
+    await screen.findByText('Gemeente Lelystad');
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog');
     // the identifier, and the province's regulation, which Lelystad cannot follow directly

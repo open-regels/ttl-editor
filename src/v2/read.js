@@ -9,7 +9,13 @@
 import { unzipSync } from 'fflate';
 
 import { rulesetById } from './fixtures/registry';
-import { LOGO_TYPES, logoFileName, slugFromServiceIri } from './model';
+import {
+  LOGO_TYPES,
+  logoFileName,
+  organisationSlugFromServiceIri,
+  slugFromServiceIri,
+} from './model';
+import { partsOfIri } from './organisations';
 import { PACKAGE_FOLDER } from './package';
 import { n, parseTurtle, rdf } from './rdf';
 import { D5_COMMENT, D5_FIELDS } from './serialize';
@@ -135,6 +141,25 @@ function readVariants(files, produced) {
   return variants;
 }
 
+/**
+ * The competent authority: its description from organisation.ttl, and what its IRI and the
+ * service IRI tell. Without organisation.ttl, the IRIs alone, with the code as the name.
+ */
+function readOrganisation(files, iri, service) {
+  const org = graph(files, 'organisation.ttl', { required: false });
+  const s = n(iri);
+  const { code, type } = partsOfIri(iri);
+  return {
+    iri,
+    code,
+    type,
+    name: (org && value(org.quads, s, 'skos:prefLabel')) || code,
+    slug: organisationSlugFromServiceIri(service.value),
+    homepage: (org && value(org.quads, s, 'foaf:homepage')) || null,
+    spatial: org ? objects(org.quads, s, 'dct:spatial').map((o) => o.value) : [],
+  };
+}
+
 function readLogo(files, organisation) {
   const org = graph(files, 'organisation.ttl', { required: false });
   const node = org && objects(org.quads, n(organisation), 'foaf:logo')[0];
@@ -177,11 +202,11 @@ export function readPackage(files) {
     .find((s) => objects(quads, s, 'dct:type').length === 0);
   if (!service) throw new PackageError('service-description.ttl holds no cpsv:PublicService.');
 
-  const organisation = value(quads, service, 'cv:hasCompetentAuthority') ?? null;
+  const authority = value(quads, service, 'cv:hasCompetentAuthority');
   const { processes, rulesets } = readProcesses(quads, service, d5Details(text));
   const produced = [...new Set(rulesets.filter((r) => r.role === 'produces').map((r) => r.id))];
   return serviceDescription({
-    organisation,
+    organisation: authority ? readOrganisation(files, authority, service) : null,
     slug: slugFromServiceIri(service.value),
     identifier: value(quads, service, 'dct:identifier'),
     title: langText(quads, service, 'dct:title'),
@@ -194,7 +219,7 @@ export function readPackage(files) {
     rulesets,
     processes,
     variants: readVariants(files, produced),
-    logo: organisation ? readLogo(files, organisation) : null,
+    logo: authority ? readLogo(files, authority) : null,
     catalog: readCatalog(files),
   });
 }

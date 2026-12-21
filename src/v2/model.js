@@ -2,7 +2,7 @@
 // (PLAN.md, 6.2), and what is derived from it. Phase 2 types it and puts an RDF
 // store behind it; the shape stays.
 
-import { organisationByIri, rulesetById } from './fixtures/registry';
+import { ORGANISATIONS, rulesetById } from './fixtures/registry';
 import { LANGUAGES, PROCESSES } from './vocab';
 
 const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
@@ -10,7 +10,7 @@ const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
 /** The draft the prototype opens with: the example of PLAN.md, section 6.2. */
 export function exampleDraft() {
   return {
-    organisation: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    organisation: structuredClone(ORGANISATIONS[0]),
     slug: 'thuisbatterij',
     identifier: 'flevoland-thuisbatterij',
     title: { nl: 'Subsidie thuisbatterij', en: 'Home battery subsidy' },
@@ -109,9 +109,13 @@ export function exampleDraft() {
 // ---------------------------------------------------------------------------- IRIs
 // The IRI pattern is open decision D1; it lives here and nowhere else.
 
+/** The competent authority as the draft holds it (types.js, Organisation), or null. */
 export function organisationOf(draft) {
-  return organisationByIri(draft.organisation);
+  return draft.organisation ?? null;
 }
+
+/** Its TOOI IRI, the identifier the description refers to; null without one. */
+export const organisationIri = (draft) => draft.organisation?.iri ?? null;
 
 export function serviceIri(draft) {
   const org = organisationOf(draft);
@@ -121,6 +125,9 @@ export function serviceIri(draft) {
 
 /** The short name in a service IRI of this pattern: its last path segment. */
 export const slugFromServiceIri = (iri) => /\/([^/]+)\/$/.exec(iri)?.[1] ?? '';
+
+/** The organisation's part of a service IRI of this pattern: the segment before the short name. */
+export const organisationSlugFromServiceIri = (iri) => /\/([^/]+)\/[^/]+\/$/.exec(iri)?.[1] ?? '';
 
 /** Null while there is no service IRI (no organisation or short name yet). */
 export function processIri(draft, processKey) {
@@ -167,7 +174,7 @@ function variantRuleset(draft, variant) {
     title: `${original.title} (local variant)`,
     validFrom: draft.catalog.validFrom,
     status: 'draft',
-    owner: draft.organisation,
+    owner: organisationIri(draft),
     ownerName: undefined,
     outputOf: serviceIri(draft),
     isBasedOn: [original.id],
@@ -190,7 +197,7 @@ export function resolveRuleset(draft, id) {
  */
 export function isForeign(draft, r) {
   if (r.variant || draft.rulesets.some((a) => a.id === r.id && a.role === 'produces')) return false;
-  if (r.owner !== draft.organisation) return true;
+  if (r.owner !== organisationIri(draft)) return true;
   const own = serviceIri(draft);
   return Boolean(own && r.outputOf && r.outputOf !== own);
 }

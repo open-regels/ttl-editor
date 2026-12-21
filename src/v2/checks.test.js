@@ -1,4 +1,5 @@
 import { runChecks } from './checks';
+import { organisationByIri } from './fixtures/registry';
 import { attachRuleset, exampleDraft } from './model';
 
 const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
@@ -110,7 +111,9 @@ describe('runChecks', () => {
 
     // the same happens to the province's regulation when the organisation changes
     const moved = exampleDraft();
-    moved.organisation = 'https://identifier.overheid.nl/tooi/id/gemeente/gm0995';
+    moved.organisation = organisationByIri(
+      'https://identifier.overheid.nl/tooi/id/gemeente/gm0995'
+    );
     expect(messages(moved, 'error')).toEqual([
       expect.stringMatching(/^CVDR_PLACEHOLDER_2026-03-01_1 comes from another service/),
     ]);

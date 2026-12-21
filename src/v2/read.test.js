@@ -148,10 +148,36 @@ describe('readPackage', () => {
     });
   });
 
-  test('a package without organisation.ttl has no logo', () => {
+  test('reads back an organisation from the live register, also one without a homepage', () => {
+    const draft = exampleDraft();
+    draft.organisation = {
+      iri: 'https://identifier.overheid.nl/tooi/id/so/so0910',
+      code: 'so0910',
+      name: 'Gemeentelijke Gezondheidsdienst Flevoland',
+      type: 'so',
+      slug: 'gemeentelijke-gezondheidsdienst-flevoland',
+      homepage: null,
+      spatial: ['http://publications.europa.eu/resource/authority/country/NLD'],
+    };
+    draft.rulesets = [];
+    draft.variants = [];
+    expect(readPackage(packageFiles(draft))).toEqual(serviceDescription(draft));
+  });
+
+  test('a package without organisation.ttl has no logo, and knows the organisation by its IRIs', () => {
     const draft = exampleDraft();
     const files = packageFiles(draft).filter((f) => f.path !== 'organisation.ttl');
-    expect(readPackage(files).logo).toBeNull();
+    const read = readPackage(files);
+    expect(read.logo).toBeNull();
+    expect(read.organisation).toEqual({
+      iri: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+      code: 'pv24',
+      name: 'pv24',
+      type: 'provincie',
+      slug: 'flevoland',
+      homepage: null,
+      spatial: [],
+    });
   });
 });
 
