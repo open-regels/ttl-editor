@@ -136,6 +136,24 @@ describe('the organisation description', () => {
     expect(org).toMatchObject({ name: 'Gemeente Utrecht', code: 'gm0344', homepage: null });
   });
 
+  test('a record ROO refuses (403) is the search hit, with the homepage from /contact', async () => {
+    const org = await describeOrganisation(hit, {
+      fetchImpl: answering(
+        json({}, 403),
+        json({ internetadressen: [{ url: 'https://www.utrecht.nl', label: 'algemeen' }] })
+      ),
+    });
+    expect(org).toEqual({
+      iri: GM0344,
+      code: 'gm0344',
+      name: 'Gemeente Utrecht',
+      type: 'gemeente',
+      slug: 'utrecht',
+      homepage: 'https://www.utrecht.nl',
+      spatial: ['http://publications.europa.eu/resource/authority/country/NLD'],
+    });
+  });
+
   test('ROO without websites gives no homepage', async () => {
     const org = await describeOrganisation(hit, {
       fetchImpl: answering(json({ label: 'gemeente Utrecht' }), json({})),

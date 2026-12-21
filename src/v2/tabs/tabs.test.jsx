@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
-import { organisationByIri } from '../fixtures/registry';
+import { lookUpRuleset, newerVersion } from '../cprmv';
+import { organisationByIri, rulesetById } from '../fixtures/registry';
 import { attachRuleset, exampleDraft } from '../model';
 import { describeOrganisation, searchOrganisations } from '../organisations';
 import { BUILT_IN_TOP, loadTopList } from '../themes';
@@ -258,7 +259,7 @@ describe('ServiceTab, the logo', () => {
 describe('RulesetsTab', () => {
   test('marks a dependency that is not attached, a draft, and a ruleset attached directly', () => {
     renderTab(RulesetsTab, (d) => {
-      d.rulesets = d.rulesets.filter((r) => !r.id.startsWith('CVDR_'));
+      d.rulesets = d.rulesets.filter((r) => !r.id.startsWith('CVDR'));
       attach(d, 'QA_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1', 'contractManagement', 'produces');
       attach(d, ISDE);
     });
@@ -322,31 +323,123 @@ describe('RulesetsTab', () => {
 
   test('nothing can be attached before the organisation is chosen', () => {
     renderTab(RulesetsTab, (d) => (d.organisation = null));
-    fireEvent.click(screen.getByRole('button', { name: /Subsidieregeling thuisbatterij/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     expect(screen.getByRole('button', { name: 'Attach' })).toBeDisabled();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   test('contract management can produce or follow; execution always follows', () => {
     renderTab(RulesetsTab, (d) => (d.rulesets = []));
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'regeling' } });
-    fireEvent.click(screen.getByRole('button', { name: /Subsidieregeling thuisbatterij/ }));
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     fireEvent.click(screen.getByLabelText('Contract management'));
     fireEvent.click(screen.getByLabelText(/follows it/));
     fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
     expect(draftNow().rulesets).toEqual([
-      { id: 'CVDR_PLACEHOLDER_2026-03-01_1', process: 'contractManagement', role: 'follows' },
+      { id: 'CVDR750157_1', process: 'contractManagement', role: 'follows' },
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: /Subsidieregeling thuisbatterij/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     fireEvent.click(screen.getByLabelText(/produces it/));
     fireEvent.click(screen.getByLabelText('Execution'));
     expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
     expect(draftNow().rulesets[1]).toEqual({
-      id: 'CVDR_PLACEHOLDER_2026-03-01_1',
+      id: 'CVDR750157_1',
       process: 'execution',
       role: 'follows',
+    });
+  });
+
+  describe('live from the CPRMV API', () => {
+    const lelystad = organisationByIri('https://identifier.overheid.nl/tooi/id/gemeente/gm0995');
+
+    test('a regulation offers the newer version in effect; moving changes every use of it', async () => {
+      renderTab(RulesetsTab);
+      const note = await screen.findByRole('note');
+      expect(note).toHaveTextContent(
+        'A newer version is in effect: CVDR750157_2, valid from 2026-10-01. Every process that uses this version moves with it.'
+      );
+      fireEvent.click(within(note).getByRole('button', { name: 'Move to CVDR750157_2' }));
+      expect(draftNow().rulesets).toContainEqual({
+        id: 'CVDR750157_2',
+        process: 'contractManagement',
+        role: 'follows',
+      });
+      expect(draftNow().rulesets.some((a) => a.id === 'CVDR750157_1')).toBe(false);
+      expect(draftNow().registry).toHaveProperty('CVDR750157_2');
+      expect(await screen.findByText('No newer version is in effect.')).toBeInTheDocument();
+      // the decision model is still based on version 1: that is the registry's to say
+      expect(screen.getAllByText('not attached').length).toBeGreaterThan(0);
+    });
+
+    test('says so when the API cannot tell whether a newer version is in effect', async () => {
+      newerVersion.mockRejectedValueOnce(new Error('the CPRMV API answered 503'));
+      renderTab(RulesetsTab);
+      expect(
+        await screen.findByText(
+          'The CPRMV API could not say whether a newer version is in effect: the CPRMV API answered 503.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    test('a local variant offers to be based on the newer version of its original', async () => {
+      renderTab(RulesetsTab, (d) => {
+        d.organisation = structuredClone(lelystad);
+        d.rulesets = [];
+        attachRuleset(d, 'CVDR750157_1', 'execution', 'follows');
+      });
+      const note = await screen.findByRole('note');
+      expect(note).toHaveTextContent('The local variant would be based on it instead.');
+      fireEvent.click(within(note).getByRole('button', { name: 'Move to CVDR750157_2' }));
+      expect(draftNow().variants[0].basedOn).toBe('CVDR750157_2');
+    });
+
+    test('a ruleset is looked up by id, and attached with what the API says', async () => {
+      const live = {
+        ...rulesetById('CVDR750157_2'),
+        id: 'CVDR999_1',
+        lineage: 'CVDR999',
+        title: 'Een andere regeling',
+      };
+      lookUpRuleset.mockResolvedValueOnce(live);
+      renderTab(RulesetsTab, (d) => (d.rulesets = []));
+      fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'CVDR999_1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+      expect(screen.getByText('Asking the CPRMV API for CVDR999_1…')).toHaveAttribute(
+        'role',
+        'status'
+      );
+      expect(
+        await screen.findByText('The CPRMV API describes CVDR999_1, valid from 2026-10-01.')
+      ).toBeInTheDocument();
+      const hit = screen.getByRole('button', { name: /^Een andere regeling/ });
+      expect(hit).toHaveAttribute('aria-pressed', 'true');
+      expect(within(hit).getByText('CPRMV API')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+      expect(draftNow().rulesets).toEqual([
+        { id: 'CVDR999_1', process: 'execution', role: 'follows' },
+      ]);
+      expect(draftNow().registry.CVDR999_1.title).toBe('Een andere regeling');
+      expect(lookUpRuleset).toHaveBeenCalledWith('CVDR999_1', {
+        organisation: expect.objectContaining({ code: 'pv24' }),
+      });
+    });
+
+    test('a look-up the API cannot answer says why, and the Enter key looks up too', async () => {
+      renderTab(RulesetsTab);
+      const input = screen.getByLabelText('Ruleset');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(lookUpRuleset).not.toHaveBeenCalled();
+      fireEvent.change(input, { target: { value: 'nope' } });
+      fireEvent.keyDown(input, { key: 'a' });
+      expect(lookUpRuleset).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'nope could not be looked up: the CPRMV API does not know nope.'
+      );
+      fireEvent.change(input, { target: { value: 'nope2' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
   });
 
@@ -442,7 +535,8 @@ describe('InsightTab', () => {
     expect(
       screen.getAllByText(
         (_, el) =>
-          el.textContent === 'based on artikel-2 in Subsidieregeling thuisbatterij Flevoland'
+          el.textContent ===
+          'based on Artikel 10. in Nadere regels Subsidie Thuisbatterij Provincie Flevoland'
       )
     ).not.toHaveLength(0);
     expect(

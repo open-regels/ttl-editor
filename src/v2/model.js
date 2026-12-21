@@ -39,7 +39,7 @@ export function exampleDraft() {
         process: 'contractManagement',
         role: 'produces',
       },
-      { id: 'CVDR_PLACEHOLDER_2026-03-01_1', process: 'contractManagement', role: 'follows' },
+      { id: 'CVDR750157_1', process: 'contractManagement', role: 'follows' },
       { id: 'DMN1.3_PLACEHOLDER_2026-03-01_1', process: 'execution', role: 'follows' },
       {
         id: 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1',
@@ -98,6 +98,8 @@ export function exampleDraft() {
     },
     // Local variants of rulesets produced by other services (principle 5): { id, lineage, basedOn }.
     variants: [],
+    // Rulesets fetched from the CPRMV API, by id (types.js, ServiceDescription).
+    registry: {},
     // The organisation's logo, which ROO does not provide (PLAN.md, 4.1):
     // { source, retrievedAt, type, data (base64) }, or null.
     logo: null,
@@ -166,7 +168,7 @@ export function catalogServiceIri(draft) {
  * rules implicitly (`implicitFrom`) and copies none.
  */
 function variantRuleset(draft, variant) {
-  const original = rulesetById(variant.basedOn);
+  const original = registryRuleset(draft, variant.basedOn);
   return {
     ...original,
     id: variant.id,
@@ -184,10 +186,51 @@ function variantRuleset(draft, variant) {
   };
 }
 
+/** A registry ruleset by id: as the CPRMV API gave it to this draft, or a fixture. */
+export const registryRuleset = (draft, id) => draft.registry?.[id] ?? rulesetById(id);
+
 /** A ruleset by id: one of the draft's local variants, or one from the registry. */
 export function resolveRuleset(draft, id) {
   const variant = draft.variants.find((v) => v.id === id);
-  return variant ? variantRuleset(draft, variant) : rulesetById(id);
+  return variant ? variantRuleset(draft, variant) : registryRuleset(draft, id);
+}
+
+/** Ids the draft refers to that it knows nothing of: Open fetches them from the CPRMV API. */
+export function unknownRulesetIds(draft) {
+  const ids = [...draft.rulesets.map((a) => a.id), ...draft.variants.map((v) => v.basedOn)].filter(
+    (id) => !draft.variants.some((v) => v.id === id)
+  );
+  return [...new Set(ids)].filter((id) => !registryRuleset(draft, id));
+}
+
+/** Keep what the CPRMV API said of a ruleset in the draft (mutates it); fixtures are known already. */
+export function rememberRuleset(draft, r) {
+  const fixture = rulesetById(r.id);
+  if (fixture && fixture.source !== 'cprmv') return;
+  draft.registry = { ...draft.registry, [r.id]: r };
+}
+
+/**
+ * Move every use of a ruleset to a newer version of its lineage (mutates the draft): its
+ * attachments, the outputs that conform to it, and the local variants based on it. Moving is a
+ * change to the service description, so a new catalog version (PLAN.md, 4.2). Rulesets that are
+ * based on the old version keep saying so: they are the registry's.
+ */
+export function moveToVersion(draft, oldId, newer) {
+  rememberRuleset(draft, newer);
+  const seen = new Set();
+  draft.rulesets = draft.rulesets
+    .map((a) => (a.id === oldId ? { ...a, id: newer.id } : a))
+    .filter((a) => {
+      const key = `${a.id} ${a.process} ${a.role}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  for (const process of Object.values(draft.processes))
+    for (const output of process.outputs)
+      if (output.conformsTo === oldId) output.conformsTo = newer.id;
+  for (const v of draft.variants) if (v.basedOn === oldId) v.basedOn = newer.id;
 }
 
 /**
@@ -217,7 +260,7 @@ function addAttachment(draft, id, process, role) {
  * organisation.
  */
 export function attachRuleset(draft, id, process, role) {
-  const r = rulesetById(id);
+  const r = registryRuleset(draft, id);
   if (!isForeign(draft, r)) {
     addAttachment(draft, id, process, role);
     return id;

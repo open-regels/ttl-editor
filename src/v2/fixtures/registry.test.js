@@ -19,6 +19,6 @@ describe('the fixture registry', () => {
       'DMN1.3_PLACEHOLDER_2026-03-01_1',
       'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1',
     ]);
-    expect(searchRulesets('cvdr_').map((r) => r.id)).toEqual(['CVDR_PLACEHOLDER_2026-03-01_1']);
+    expect(searchRulesets('cvdr750157').map((r) => r.id)).toEqual(['CVDR750157_1', 'CVDR750157_2']);
   });
 });

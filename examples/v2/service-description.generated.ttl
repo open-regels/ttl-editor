@@ -41,7 +41,7 @@
     dct:hasPart <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/contractbeheer> ,
                 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering> ,
                 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning> ;
-    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> ;
+    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR750157/1> ;
     dct:language lang:NLD ,
                  lang:ENG .
 
@@ -55,7 +55,7 @@
     cpsv:produces <https://cprmv.open-regels.nl/rules/DMN1.3_PLACEHOLDER_2026-03-01_1> ,
                   <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
                   <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
-    cprmvp:follows <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1> .
+    cprmvp:follows <https://cprmv.open-regels.nl/rules/CVDR750157_1> .
 
 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering>
     a cpsv:PublicService ;

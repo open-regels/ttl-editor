@@ -1,4 +1,4 @@
-import { organisationByIri } from './fixtures/registry';
+import { organisationByIri, rulesetById } from './fixtures/registry';
 import {
   attachedIdFor,
   attachRuleset,
@@ -10,12 +10,16 @@ import {
   includedExternalIds,
   isForeign,
   logoFileName,
+  moveToVersion,
   outputIri,
   ownRulesetIds,
   processIri,
   referencedRulesetIds,
+  registryRuleset,
+  rememberRuleset,
   resolveRuleset,
   serviceIri,
+  unknownRulesetIds,
 } from './model';
 
 const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
@@ -52,7 +56,7 @@ describe('reuse through local variants (principle 5)', () => {
     expect(isForeign(draft, resolveRuleset(draft, ISDE))).toBe(true);
     expect(isForeign(draft, resolveRuleset(draft, 'DMN1.3_PLACEHOLDER_2026-03-01_1'))).toBe(false);
     // the regulation: own organisation, not produced by any service
-    expect(isForeign(draft, resolveRuleset(draft, 'CVDR_PLACEHOLDER_2026-03-01_1'))).toBe(false);
+    expect(isForeign(draft, resolveRuleset(draft, 'CVDR750157_1'))).toBe(false);
 
     // what the service produces stays its own when the short name, and so its IRI, changes
     draft.slug = 'thuisbatterij-2';
@@ -117,9 +121,9 @@ describe('reuse through local variants (principle 5)', () => {
   test('a ruleset of the own service is attached as is', () => {
     const draft = exampleDraft();
     draft.rulesets = [];
-    attachRuleset(draft, 'CVDR_PLACEHOLDER_2026-03-01_1', 'contractManagement', 'follows');
+    attachRuleset(draft, 'CVDR750157_1', 'contractManagement', 'follows');
     expect(draft.rulesets).toEqual([
-      { id: 'CVDR_PLACEHOLDER_2026-03-01_1', process: 'contractManagement', role: 'follows' },
+      { id: 'CVDR750157_1', process: 'contractManagement', role: 'follows' },
     ]);
     expect(draft.variants).toEqual([]);
   });
@@ -168,7 +172,7 @@ describe('the package contents', () => {
       'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1',
       'EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1',
     ]);
-    expect(referencedRulesetIds(draft)).toEqual(['CVDR_PLACEHOLDER_2026-03-01_1']);
+    expect(referencedRulesetIds(draft)).toEqual(['CVDR750157_1']);
   });
 
   test('none, direct or all of the other rulesets are included', () => {
@@ -176,9 +180,9 @@ describe('the package contents', () => {
     attachRuleset(draft, ISDE, 'execution', 'follows');
     expect(ownRulesetIds(draft)).toContain(VARIANT);
     expect(includedExternalIds(draft, 'none')).toEqual([]);
-    expect(includedExternalIds(draft, 'direct')).toEqual(['CVDR_PLACEHOLDER_2026-03-01_1', ISDE]);
+    expect(includedExternalIds(draft, 'direct')).toEqual(['CVDR750157_1', ISDE]);
     expect(includedExternalIds(draft, 'all')).toEqual([
-      'CVDR_PLACEHOLDER_2026-03-01_1',
+      'CVDR750157_1',
       ISDE,
       'BWB_ISDE_PLACEHOLDER_2026-01-01_1',
     ]);
@@ -192,5 +196,46 @@ describe('the package contents', () => {
   test('the logo file is named after its type', () => {
     expect(logoFileName({ type: 'image/svg+xml' })).toBe('logo.svg');
     expect(logoFileName({ type: 'image/png' })).toBe('logo.png');
+  });
+});
+
+describe('rulesets from the CPRMV API', () => {
+  const v2 = () => structuredClone(rulesetById('CVDR750157_2'));
+  const live = () => ({ ...v2(), id: 'CVDR999_1', lineage: 'CVDR999' });
+
+  test('the draft keeps what the API said; a fictional fixture is never replaced', () => {
+    const draft = exampleDraft();
+    rememberRuleset(draft, live());
+    rememberRuleset(draft, { ...rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1'), title: 'x' });
+    expect(Object.keys(draft.registry)).toEqual(['CVDR999_1']);
+    expect(registryRuleset(draft, 'CVDR999_1').lineage).toBe('CVDR999');
+    expect(registryRuleset(draft, 'DMN1.3_PLACEHOLDER_2026-03-01_1').title).not.toBe('x');
+  });
+
+  test('what the draft refers to and knows nothing of, variants left out', () => {
+    const draft = exampleDraft();
+    expect(unknownRulesetIds(draft)).toEqual([]);
+    draft.rulesets.push({ id: 'CVDR999_1', process: 'execution', role: 'follows' });
+    draft.variants.push({ id: 'V_pv24_2026-03-01_1', lineage: 'V_pv24', basedOn: 'X_1' });
+    draft.rulesets.push({
+      id: 'V_pv24_2026-03-01_1',
+      process: 'contractManagement',
+      role: 'produces',
+    });
+    expect(unknownRulesetIds(draft)).toEqual(['CVDR999_1', 'X_1']);
+  });
+
+  test('moving to a newer version moves attachments, outputs and variants, once each', () => {
+    const draft = exampleDraft();
+    draft.rulesets.push({ id: 'CVDR750157_2', process: 'contractManagement', role: 'follows' });
+    draft.processes.execution.outputs[0].conformsTo = 'CVDR750157_1';
+    draft.variants.push({ id: 'V_1', lineage: 'V', basedOn: 'CVDR750157_1' });
+    moveToVersion(draft, 'CVDR750157_1', v2());
+    expect(draft.rulesets.filter((a) => a.id.startsWith('CVDR'))).toEqual([
+      { id: 'CVDR750157_2', process: 'contractManagement', role: 'follows' },
+    ]);
+    expect(draft.processes.execution.outputs[0].conformsTo).toBe('CVDR750157_2');
+    expect(draft.variants[0].basedOn).toBe('CVDR750157_2');
+    expect(draft.registry).toHaveProperty('CVDR750157_2');
   });
 });

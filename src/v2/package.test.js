@@ -28,9 +28,7 @@ describe('packageFiles', () => {
     expect(files[0].content).toBe(serviceDescriptionFile(exampleDraft()));
     expect(files[1].content).toContain('cprmv:ServiceCatalog');
     const manifest = files.at(-1).content;
-    expect(manifest).toContain(
-      'dct:references <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1>'
-    );
+    expect(manifest).toContain('dct:references <https://cprmv.open-regels.nl/rules/CVDR750157_1>');
   });
 
   test('a logo and included rulesets of other services join the package', () => {
@@ -42,7 +40,7 @@ describe('packageFiles', () => {
       expect.arrayContaining([
         'logo.png',
         'rulesets/DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1.ttl',
-        'external/CVDR_PLACEHOLDER_2026-03-01_1.ttl',
+        'external/CVDR750157_1.ttl',
         'external/DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1.ttl',
         'external/BWB_ISDE_PLACEHOLDER_2026-01-01_1.ttl',
       ])

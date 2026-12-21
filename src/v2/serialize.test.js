@@ -120,12 +120,12 @@ describe('rulesetFile', () => {
     const turtle = rulesetFile(exampleDraft(), 'DMN1.3_PLACEHOLDER_2026-03-01_1');
     expect(turtle).toContain('cprmv:hasMethod cprmvmethods:dmn13');
     expect(turtle).toContain(
-      'cprmv:isBasedOn <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1,artikel-2>'
+      'cprmv:isBasedOn <https://cprmv.open-regels.nl/rules/CVDR750157_1,Artikel%2010.>'
     );
   });
 
   test('a legal source has no producing service and its rules no source', () => {
-    const turtle = rulesetFile(exampleDraft(), 'CVDR_PLACEHOLDER_2026-03-01_1');
+    const turtle = rulesetFile(exampleDraft(), 'CVDR750157_1');
     expect(turtle).not.toContain('cprmv:isOutputOf');
     expect(turtle).not.toContain('cprmv:isBasedOn');
   });

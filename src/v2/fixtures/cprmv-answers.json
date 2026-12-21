@@ -1,0 +1,285 @@
+{
+  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, and the /methods nodes the tests need.",
+  "cvdr": {
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "CVDR750157_1",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#validFrom": "2026-01-12",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/cvdr",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "https://identifier.overheid.nl/tooi/id/upl/cvdr/CVDR750157_1",
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#providedBy": {
+        "http://standaarden.overheid.nl/owms/terms/authority": {
+          "http://standaarden.overheid.nl/owms/terms/Provincie": "Flevoland"
+        }
+      },
+      "http://purl.org/vocab/cpsv#produces": "http://opencatalogi.open-regels.nl/CVDR750157_1"
+    },
+    "https://identifier.overheid.nl/tooi/thes/cvdrid": "CVDR750157_1",
+    "https://identifier.overheid.nl/tooi/thes/cvdrtitle": "Nadere regels Subsidie Thuisbatterij Provincie Flevoland",
+    "https://identifier.overheid.nl/tooi/thes/cvdrinwerkingtreding": "2026-01-12",
+    "https://identifier.overheid.nl/tooi/thes/cvdrterugwerkendekrachtDatum": "",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
+      "Artikel 5.": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "Artikel 5.",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#definition": "De hoogte van de subsidie voor een thuisbatterij bedraagt 25% van de subsidiabele kosten, met een minimumbedrag van € 750 en een maximumbedrag van € 1.250. "
+      },
+      "Artikel 10.": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "Artikel 10.",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#definition": "Om voor een subsidie in aanmerking te kunnen komen, moeten de activiteiten waarvoor subsidie wordt aangevraagd voldoen aan de volgende subsidiecriteria:",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
+          "onderdeel 1.": {
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule",
+            "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "onderdeel 1.",
+            "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#definition": "Opslagcapaciteit:"
+          },
+          "onderdeel 2.": {
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule",
+            "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "onderdeel 2.",
+            "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#definition": "De aanvrager beschikt over een zonnepaneleninstallatie of over bewijs van aanbetaling niet ouder dan 3 maanden waaruit blijkt dat de zonnepaneleninstallatie recent is aangeschaft;"
+          }
+        }
+      }
+    }
+  },
+  "bwb": {
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "BWBR0015703_2026-07-01_0",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#validFrom": "2026-07-01",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/bwb",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "https://identifier.overheid.nl/tooi/id/upl/bwb/BWBR0015703",
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#providedBy": {
+        "http://standaarden.overheid.nl/owms/terms/authority": "Sociale Zaken en Werkgelegenheid"
+      },
+      "http://purl.org/vocab/cpsv#produces": "http://opencatalogi.open-regels.nl/BWBR0015703-2026-07-01"
+    },
+    "https://identifier.overheid.nl/tooi/thes/bwbid": "BWBR0015703",
+    "https://identifier.overheid.nl/tooi/thes/bwbinwerkingtreding": "2026-07-01",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
+      "Hoofdstuk 1": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "Hoofdstuk 1"
+      }
+    }
+  },
+  "methods": [
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "FormalisationMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesFrom": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#NaturalEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SemanticEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OntologicEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#LogicEchelon"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#LogicEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/repository-overheid-nl-cvdr",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/frbr-sru",
+        "https://cprmv.open-regels.nl/0.4.4/methods/cvdr"
+      ],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "RuleMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "repository.overheid.nl-cvdr"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CVDR publicaties op repository.overheid.nl (NL)"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/dmn13",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "RuleMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "en",
+          "@value": "dmn13"
+        },
+        {
+          "@language": "nl",
+          "@value": "dmn13"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "DMN 1.3 on operaton.open-regels.nl (experimental)"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/bwb",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "RuleMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "bwb"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "BWB (NL)"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#AnalysisMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://cprmv.open-regels.nl/0.4.4/methods/cvdr",
+      "@type": [
+        "https://cprmv.open-regels.nl/0.4.4/methods/module",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod",
+        "https://cprmv.open-regels.nl/0.4.4/serve-api/core-xml"
+      ],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "RuleMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": [
+        {
+          "@language": "nl",
+          "@value": "cvdr"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#label": [
+        {
+          "@value": "CVDR (NL)"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#AnalysisMethod"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#AnalysisMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "AnalysisMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesFrom": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#NaturalEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SemanticEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OntologicEchelon"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#NaturalEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SemanticEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OntologicEchelon"
+        }
+      ]
+    },
+    {
+      "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#PublicationMethod",
+      "@type": ["http://www.w3.org/2004/02/skos/core#Concept"],
+      "http://www.w3.org/2004/02/skos/core#prefLabel": [
+        {
+          "@language": "en",
+          "@value": "PublicationMethod"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesFrom": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#NaturalEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#SemanticEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OntologicEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#LogicEchelon"
+        },
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ],
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#refinesTowards": [
+        {
+          "@id": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#OperableEchelon"
+        }
+      ]
+    }
+  ]
+}

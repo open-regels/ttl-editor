@@ -87,9 +87,9 @@ describe('runChecks', () => {
 
   test('names a missing legal source of the own organisation', () => {
     const draft = exampleDraft();
-    draft.rulesets = draft.rulesets.filter((r) => !r.id.startsWith('CVDR_'));
+    draft.rulesets = draft.rulesets.filter((r) => !r.id.startsWith('CVDR'));
     expect(messages(draft, 'warning')).toEqual([
-      'DMN1.3_PLACEHOLDER_2026-03-01_1 is based on CVDR_PLACEHOLDER_2026-03-01_1, which is not attached.',
+      'DMN1.3_PLACEHOLDER_2026-03-01_1 is based on CVDR750157_1, which is not attached.',
     ]);
   });
 
@@ -115,7 +115,7 @@ describe('runChecks', () => {
       'https://identifier.overheid.nl/tooi/id/gemeente/gm0995'
     );
     expect(messages(moved, 'error')).toEqual([
-      expect.stringMatching(/^CVDR_PLACEHOLDER_2026-03-01_1 comes from another service/),
+      expect.stringMatching(/^CVDR750157_1 comes from another service/),
     ]);
   });
 

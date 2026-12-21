@@ -37,8 +37,11 @@ import { PROCESSES } from './vocab';
  *   organisation: Organisation | null, slug: string, identifier: string,
  *   title: LangText, description: LangText, themes: string[], keywords: Keyword[],
  *   rulesets: RulesetRef[], processes: Record<string, Process>, variants: Variant[],
- *   logo: Logo | null, catalog: CatalogVersion,
+ *   registry: Record<string, object>, logo: Logo | null, catalog: CatalogVersion,
  * }} ServiceDescription
+ *   `registry` holds the rulesets fetched from the CPRMV API that the draft refers to, by id
+ *   (cprmv.js): what the API said of them, so the editor need not ask again. It is not part of
+ *   the package; Open asks the API again for what it refers to.
  */
 
 const text = (value) => (value ?? '').trim();
@@ -129,6 +132,7 @@ export function serviceDescription(value) {
       PROCESSES.map((p) => [p.key, processState(value.processes?.[p.key])])
     ),
     variants: (value.variants ?? []).map(variant),
+    registry: structuredClone(value.registry ?? {}),
     logo: value.logo ? { ...value.logo } : null,
     catalog: { ...value.catalog },
   };

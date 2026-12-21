@@ -1,22 +1,69 @@
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import { METHODS, ownerName, rulesetById, searchRulesets } from '../fixtures/registry';
+import { lookUpRuleset, newerVersion } from '../cprmv';
+import { methodOf, ownerName, searchRulesets } from '../fixtures/registry';
 import {
   attachedIdFor,
   attachedRulesetIds,
   attachRuleset,
   detachRuleset,
   isForeign,
+  moveToVersion,
   organisationOf,
+  registryRuleset,
+  rememberRuleset,
   resolveRuleset,
   rulesetsOf,
 } from '../model';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
 
-const kindOf = (r) => METHODS[r.method].kind;
-const shortLabel = (r) => `${kindOf(r)} (${r.language})`;
+const kindOf = (r) => methodOf(r).kind;
+const shortLabel = (r) => (r.language ? `${kindOf(r)} (${r.language})` : kindOf(r));
+
+/**
+ * Whether a newer version of a registry ruleset is in effect, by the CPRMV API (PLAN.md, 4.2).
+ * Moving to it changes the service description; `moveLabel` says what the move does.
+ */
+function Versions({ draft, update, of, moveLabel }) {
+  const [state, setState] = useState({ id: null, status: 'checking' });
+  const org = organisationOf(draft);
+  useEffect(() => {
+    let live = true;
+    newerVersion(of, { organisation: org }).then(
+      (newer) => live && setState({ id: of.id, status: newer ? 'newer' : 'current', newer }),
+      (error) => live && setState({ id: of.id, status: 'failed', error })
+    );
+    return () => {
+      live = false;
+    };
+  }, [of, org]);
+  const shown = state.id === of.id ? state : { status: 'checking' };
+  if (shown.status === 'checking')
+    return <p className="text-xs text-gray-500 mt-1">Asking the CPRMV API for newer versions…</p>;
+  if (shown.status === 'failed')
+    return (
+      <p className="text-xs text-gray-500 mt-1">
+        The CPRMV API could not say whether a newer version is in effect: {shown.error.message}.
+      </p>
+    );
+  if (shown.status === 'current')
+    return <p className="text-xs text-gray-500 mt-1">No newer version is in effect.</p>;
+  return (
+    <div role="note" className="text-xs text-amber-900 bg-amber-50 rounded p-2 mt-1">
+      A newer version is in effect: <span className="font-mono">{shown.newer.id}</span>, valid from{' '}
+      {shown.newer.validFrom}. {moveLabel}{' '}
+      <button
+        type="button"
+        className="underline font-medium"
+        onClick={() => update((d) => moveToVersion(d, of.id, shown.newer))}
+      >
+        Move to {shown.newer.id}
+      </button>
+    </div>
+  );
+}
 
 function Matrix({ draft }) {
   return (
@@ -121,9 +168,10 @@ function DependencyTree({ draft, ids, attached, seen = new Set(), depth = 0 }) {
   );
 }
 
-function RulesetRow({ attachment, draft, onRemove }) {
+function RulesetRow({ attachment, draft, update, onRemove }) {
   const r = resolveRuleset(draft, attachment.id);
-  const method = METHODS[r.method];
+  const method = methodOf(r);
+  const original = r.variant ? registryRuleset(draft, r.implicitFrom) : null;
   const foreign = isForeign(draft, r);
   const attached = new Set(attachedRulesetIds(draft));
   const removesVariant =
@@ -142,10 +190,15 @@ function RulesetRow({ attachment, draft, onRemove }) {
             <Badge title="Instrument (CPRMV method)">
               {method.label} · {method.instrument}
             </Badge>
-            <Badge>{r.echelon}</Badge>
-            <Badge>{LANGUAGES[r.language].label}</Badge>
+            <Badge>{r.echelon ?? 'echelon unknown'}</Badge>
+            {r.language && <Badge>{LANGUAGES[r.language].label}</Badge>}
             <Badge>valid from {r.validFrom}</Badge>
             <Badge color={r.status === 'published' ? 'green' : 'amber'}>{r.status}</Badge>
+            {r.source === 'cprmv' && (
+              <Badge color="green" title="Described by the CPRMV API">
+                CPRMV API
+              </Badge>
+            )}
             {method.proposed && <Badge color="amber">method proposed</Badge>}
             {r.variant && (
               <Badge color="purple" title="Reuse: this service is responsible for it">
@@ -156,10 +209,25 @@ function RulesetRow({ attachment, draft, onRemove }) {
           </div>
           {r.variant && (
             <p className="text-xs text-gray-600 mt-1">
-              Reuses {rulesetById(r.implicitFrom).title}, by{' '}
-              {ownerName(rulesetById(r.implicitFrom))}. Same method, so it contains all the
-              original&apos;s rules without copying them.
+              Reuses {original.title}, by {ownerName(original) ?? 'an unnamed owner'}. Same method,
+              so it contains all the original&apos;s rules without copying them.
             </p>
+          )}
+          {r.source === 'cprmv' && !r.variant && (
+            <Versions
+              draft={draft}
+              update={update}
+              of={r}
+              moveLabel="Every process that uses this version moves with it."
+            />
+          )}
+          {original?.source === 'cprmv' && attachment.role === 'produces' && (
+            <Versions
+              draft={draft}
+              update={update}
+              of={original}
+              moveLabel="The local variant would be based on it instead."
+            />
           )}
           <DependencyTree draft={draft} ids={r.isBasedOn} attached={attached} />
         </div>
@@ -182,10 +250,29 @@ function AddRuleset({ draft, update }) {
   const [process, setProcess] = useState('execution');
   const [role, setRole] = useState('follows');
   const [selected, setSelected] = useState(null);
+  // A look-up in the CPRMV API: { query, status: 'looking' | 'found' | 'failed', ruleset, error }.
+  const [lookup, setLookup] = useState(null);
   const results = searchRulesets(query);
   const effectiveRole = process === 'contractManagement' ? role : 'follows';
   const org = organisationOf(draft);
-  const chosen = selected ? rulesetById(selected) : null;
+  const found = lookup?.status === 'found' ? lookup.ruleset : null;
+  const chosen = selected
+    ? found?.id === selected
+      ? found
+      : registryRuleset(draft, selected)
+    : null;
+  const lookUp = () => {
+    const text = query.trim();
+    if (!text) return;
+    setLookup({ query: text, status: 'looking' });
+    lookUpRuleset(text, { organisation: org }).then(
+      (ruleset) => {
+        setLookup({ query: text, status: 'found', ruleset });
+        setSelected(ruleset.id);
+      },
+      (error) => setLookup({ query: text, status: 'failed', error })
+    );
+  };
   const reuse = Boolean(org && chosen && isForeign(draft, chosen));
   const target = selected && attachedIdFor(draft, selected);
   const already = selected
@@ -194,7 +281,7 @@ function AddRuleset({ draft, update }) {
   return (
     <Section
       title="Add a ruleset"
-      hint="Search the rules registry, or paste a CPRMV id. Everything else is fetched, not typed. (Fixture registry in this prototype.)"
+      hint="Look up a CPRMV id or a reference (a link to the publication, a juriconnect reference or an ELI) in the CPRMV API, or pick one of the example's rulesets. Everything else is fetched, not typed."
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2">
@@ -204,18 +291,42 @@ function AddRuleset({ draft, update }) {
           >
             Ruleset
           </label>
-          <input
-            id="v2-ruleset-search"
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-            placeholder="Title or CPRMV id"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelected(null);
-            }}
-          />
+          <div className="flex gap-2">
+            <input
+              id="v2-ruleset-search"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              placeholder="CPRMV id, reference, or a title in the example"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSelected(null);
+                setLookup(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') lookUp();
+              }}
+            />
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={!query.trim() || lookup?.status === 'looking'}
+              onClick={lookUp}
+            >
+              <Search size={16} /> Look up
+            </button>
+          </div>
+          <p role="status" className="text-xs text-gray-600 mt-1 min-h-4">
+            {lookup?.status === 'looking' && `Asking the CPRMV API for ${lookup.query}…`}
+            {lookup?.status === 'found' &&
+              `The CPRMV API describes ${lookup.ruleset.id}, valid from ${lookup.ruleset.validFrom}.`}
+          </p>
+          {lookup?.status === 'failed' && (
+            <p role="alert" className="text-xs text-red-700">
+              {lookup.query} could not be looked up: {lookup.error.message}.
+            </p>
+          )}
           <ul className="mt-2 max-h-56 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg">
-            {results.map((r) => (
+            {[...(found ? [found] : []), ...results.filter((r) => r.id !== found?.id)].map((r) => (
               <li key={r.id}>
                 <button
                   type="button"
@@ -227,6 +338,12 @@ function AddRuleset({ draft, update }) {
                 >
                   <span className="text-sm font-medium">{r.title}</span>{' '}
                   <span className="text-xs text-gray-500">{shortLabel(r)}</span>
+                  {r === found && (
+                    <>
+                      {' '}
+                      <Badge color="green">CPRMV API</Badge>
+                    </>
+                  )}
                   <div className="font-mono text-xs text-gray-500">{r.id}</div>
                 </button>
               </li>
@@ -285,7 +402,10 @@ function AddRuleset({ draft, update }) {
             disabled={!selected || already || !org}
             title={org ? undefined : 'Choose the organisation first'}
             onClick={() => {
-              update((d) => attachRuleset(d, selected, process, effectiveRole));
+              update((d) => {
+                if (chosen === found) rememberRuleset(d, found);
+                attachRuleset(d, selected, process, effectiveRole);
+              });
               setSelected(null);
             }}
           >
@@ -407,6 +527,7 @@ export default function RulesetsTab({ draft, update }) {
                     key={`${a.id}-${a.role}`}
                     attachment={a}
                     draft={draft}
+                    update={update}
                     onRemove={() => update((d) => detachRuleset(d, a))}
                   />
                 ))}

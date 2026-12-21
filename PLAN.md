@@ -2,7 +2,7 @@
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
 review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0 to 3 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+Phases 0 to 4 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
 merged into `acc` together, later.
 
 Inputs:
@@ -273,7 +273,8 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
 
 - **Add a ruleset:**
   1. Search the rules registry, or paste a CPRMV id, a juriconnect reference or an ELI.
-     The API's `/ref` endpoint turns a reference into an id.
+     The API's `/ref` endpoint turns a reference into an id. Until the registry has a
+     search (section 7, item 7), the editor looks up an id or a reference (phase 4).
   2. Choose which **USM process** it belongs to:
      - Contract management
      - Execution (the usual case)
@@ -647,7 +648,7 @@ must be checked against ROO.
                 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering> ,
                 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning> ;
     # derived on publish from the attached rulesets, never typed in:
-    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> ;
+    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR750157/1> ;
     dct:language lang:NLD , lang:ENG .
     # no dct:requires here: no attached ruleset is the output of another service.
     # (AOW example: attaching the SVB's AOW-age model would add
@@ -667,7 +668,7 @@ must be checked against ROO.
         <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
         <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
     cprmvp:follows                                 # the regulation it executes as contract management
-        <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1> .            # natural echelon
+        <https://cprmv.open-regels.nl/rules/CVDR750157_1> .  # natural echelon; real, in CPRMV
 
 # --- USM process 2: execution. Follows published rulesets; delivers through channels.
 
@@ -819,7 +820,10 @@ The editor depends on these. Each becomes an issue in its repository, written in
 
 5. **CORS headers.** The editor runs in the browser. The PRA already needs a stopgap for
    this. Items 5 and 6 are requested in open-regels/cprmv#80 (comment of 21 December
-   2026); until they land, the editor reaches TOOI and ROO directly (phase 3).
+   2026); until they land, the editor reaches TOOI and ROO directly (phase 3). The CORS
+   headers themselves are a pull request in CPRMV, made with phase 4: any origin may read
+   (GET and HEAD), without credentials. Until it is deployed, the editor's dev server
+   proxies the API.
 6. **An organisation search** over the ROO method: by name, returning TOOI IRI, name and
    type. Today there is only the whole catalogue (heavy) or a lookup by code or URI. For
    the package, the lookup also returns the organisation as a CPOV
@@ -830,10 +834,18 @@ The editor depends on these. Each becomes an issue in its repository, written in
    - **`isBasedOn` between rules** returned with each rule, where the ruleset states it.
      The instruments that publish rulesets (the DMN conversion first) are asked to emit
      it.
+   - **The owner of a ruleset as a TOOI IRI.** `/rules` names it only as a label, in
+     `isOutputOf` → `providedBy` → `owms:authority` ("Provincie: Flevoland"). The editor
+     matches that label against the chosen organisation's name, which works for the
+     organisation's own rulesets only (phase 4).
+   - **A title for every ruleset.** CVDR rulesets carry one (`cvdrtitle`); BWB rulesets
+     carry none, so the editor shows the method and the id.
 7. **A rules registry search**: by text, method kind, echelon, organisation and
    `isOutputOf` service. Plus reverse `isBasedOn` queries, which are already on the 0.4.4
    roadmap, and **the versions of a lineage**: every published version with its
-   `validFrom`, so that a PA can follow them (4.2).
+   `validFrom`, so that a PA can follow them (4.2). Until then, the editor asks for the
+   lineage itself (`/rules/CVDR750157`), which the API answers with the version in effect
+   today, and offers that one when it is newer (phase 4).
 8. **A method that reads service catalog versions** from the register (D4). It serves:
    - a catalog version, whole;
    - one service in it, through a rule path;
@@ -943,7 +955,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0 to 3 are done.
+Phases 0 to 4 are done.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1057,6 +1069,10 @@ Phases 0 to 3 are done.
     no key): the name and the website. ROO does not hold every TOOI organisation; for one it
     does not know, the search hit is enough, without a homepage. The government level
     follows from the kind of organisation in the TOOI IRI.
+    Since 21 December 2026 ROO refuses its main record (403) to every request that
+    carries an `Origin` header, so to every browser, while `/contact` still answers. The
+    editor treats that refusal as "not known": the search hit gives the name, `/contact`
+    the homepage. To be reported to KOOP.
   - The draft now holds the organisation itself, as ROO describes it, not only its IRI, and
     Open reads it back from `organisation.ttl`.
   - The TOP list is loaded from the resolver once per session, with a copy in the editor
@@ -1075,6 +1091,37 @@ Phases 0 to 3 are done.
 - A local variant for every reused ruleset.
 - Check for one version per reference date.
 - The versions of a lineage, from the CPRMV API: show them, and offer a newer one.
+
+- **Done.** The Rulesets tab asks the CPRMV API (the acceptance one, which serves 0.4.4;
+  production still serves 0.4.3), behind one module (`src/v2/cprmv.js`):
+  - **Look up** a CPRMV id, or a reference through `/ref`: a link to the publication, a
+    juriconnect reference or an ELI. A reference to an article gives its ruleset. The
+    example's rulesets stay pickable, since there is no registry search yet (section 7,
+    item 7).
+  - Title, method, validity, legal source and rules come from `/rules`; the echelon comes
+    from `/methods`, as the lowest echelon the method's kinds refine towards
+    (`cprmv:refinesTowards`). A method the editor has no entry for is described from
+    `/methods` too.
+  - The owner: `/rules` names it by label only, so the editor matches it against the
+    chosen organisation (section 7, item 6). A legal source's `isOutputOf` is its
+    publication, not a service, and is left out.
+  - **Versions:** for each ruleset from the API, the editor asks for its lineage, which the
+    API answers with the version in effect today. A newer one is offered: "Move to …"
+    moves every use of the ruleset (its attachments, the outputs that conform to it, a
+    local variant based on it). Rulesets based on the old version keep saying so, since
+    that is the registry's to change. One version per reference date was already checked
+    (phase 1).
+  - The draft keeps what the API said of the rulesets it uses. The package refers to them
+    by IRI, so **Open** asks the API again, and says which it could not describe.
+  - **The example's regulation is real:** `CVDR750157_1`, Nadere regels Subsidie
+    Thuisbatterij Provincie Flevoland, the version in effect on the reference date (1
+    March 2026). Version 2 takes effect on 1 October 2026, and is what the tab offers. The
+    decision model is based on its articles 10 and 5. A rule's IRI is the API's rule path,
+    encoded (`…/CVDR750157_1,Artikel%2010.`). The decision model and the explanations are
+    not in the API yet, and stay placeholders.
+  - **CORS:** a pull request in CPRMV adds the headers (section 7, item 5); until it is
+    deployed, the dev server proxies the API (`/cprmv-api`). A deployed editor that cannot
+    reach the API says so per ruleset.
 
 **Phase 4b: ruleset publisher modules**
 
@@ -1139,7 +1186,9 @@ then v1 and the LDE keep working as they are.
 ## 10. Risks
 
 - **The CPRMV API is not ready** (CORS, search, packages). This is mitigated by the phase 1
-  fixtures and, for organisations, by reaching TOOI and ROO directly (phase 3). The editor's timing follows CPRMV's 0.4.5 roadmap
+  fixtures; for organisations, by reaching TOOI and ROO directly (phase 3); and for
+  rulesets, by a CORS pull request in CPRMV and a dev-server proxy until it is deployed
+  (phase 4). The editor's timing follows CPRMV's 0.4.5 roadmap
   (Q1 2027).
 - **Users lose features they use.**
   - DMN publishing stays, as the Operaton publisher module; DMN testing and the iKnow

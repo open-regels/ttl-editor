@@ -4,9 +4,11 @@ Phase 0 of [PLAN.md](../../PLAN.md): the service description the new CPSV editor
 meant to produce, written by hand and validated, before any editor code is written.
 
 The example is the home battery subsidy of Provincie Flevoland (`Subsidie thuisbatterij`),
-which CPRMV's test data and the PRA already use. Its ruleset ids are placeholders
-(`…_PLACEHOLDER`), and the TOOI organisation code `pv24` has not yet been checked
-against ROO.
+which CPRMV's test data and the PRA already use. The regulation is the real one,
+`CVDR750157_1`, the version in effect on the example's reference date (1 March 2026), as the
+CPRMV API serves it. The other ruleset ids are placeholders (`…_PLACEHOLDER`): the decision
+model and the explanations are not in the API yet. The TOOI organisation code `pv24` was
+checked against TOOI and ROO in phase 3.
 
 ## Files
 

@@ -1,6 +1,7 @@
-// The v2 CPSV editor prototype (PLAN.md, phases 1 to 3): four tabs, Check and Publish, with an
+// The v2 CPSV editor prototype (PLAN.md, phases 1 to 4): four tabs, Check and Publish, with an
 // RDF core: the package is written as RDF, read back by Open, and validated with SHACL under
-// Check. The Service tab is live (organisations and the TOP list); the rest is fixture data.
+// Check. The Service tab is live (organisations and the TOP list), and so are the rulesets the
+// CPRMV API has; the rest is fixture data.
 // Opened at /?v2, next to the current editor (decision D9).
 // No sign-in: drafting is anonymous.
 
@@ -18,8 +19,15 @@ import {
 import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
+import { lookUpRuleset } from './cprmv';
 import { CURRENT_CATALOG } from './fixtures/registry';
-import { catalogId, exampleDraft, organisationOf } from './model';
+import {
+  catalogId,
+  exampleDraft,
+  organisationOf,
+  rememberRuleset,
+  unknownRulesetIds,
+} from './model';
 import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
 import { readPackage, unzipPackage } from './read';
 import { catalogTurtle } from './serialize';
@@ -253,7 +261,7 @@ function AboutDialog({ onClose }) {
       <div className="text-sm text-gray-700 space-y-3">
         <p>
           This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
-          CPRMV 0.4.4 (PLAN.md in the repository), at phase 3. It shows how the new editor would
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 4. It shows how the new editor would
           look and work, and the service model package it would write.
         </p>
         <p>
@@ -266,9 +274,15 @@ function AboutDialog({ onClose }) {
           ROO, and the themes are the TOOI TOP list from its resolver.
         </p>
         <p>
-          <strong>The rest comes from fixtures:</strong> rulesets, rules, parameters and concepts.
-          Ruleset ids carry _PLACEHOLDER. Nothing is saved or published. The Europass channel types
-          are real, as a copy.
+          Phase 4 made the Rulesets tab live: a ruleset is added by its CPRMV id or a reference, and
+          its title, method, echelon, validity and rules come from the CPRMV API, which also says
+          when a newer version is in effect. The example&apos;s regulation is the real one.
+        </p>
+        <p>
+          <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
+          yet (the decision model and the PRA&apos;s explanations), and their rules, parameters and
+          concepts. Their ids carry _PLACEHOLDER. Nothing is saved or published. The Europass
+          channel types are real, as a copy.
         </p>
         <p>
           With the example unchanged, the Turtle on the right is the same graph as
@@ -295,7 +309,19 @@ export default function V2App() {
   const openPackage = async (file) => {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      setDraft(readPackage(unzipPackage(bytes)));
+      const opened = readPackage(unzipPackage(bytes));
+      // The package refers to registry rulesets by IRI: the CPRMV API says what they are.
+      const ids = unknownRulesetIds(opened);
+      const found = await Promise.allSettled(
+        ids.map((id) => lookUpRuleset(id, { organisation: opened.organisation }))
+      );
+      const missing = ids.filter((_, i) => found[i].status === 'rejected');
+      if (missing.length)
+        throw new Error(
+          `the CPRMV API did not describe ${missing.join(', ')} (${found.find((f) => f.status === 'rejected').reason.message}).`
+        );
+      for (const f of found) rememberRuleset(opened, f.value);
+      setDraft(opened);
       setOpenError(null);
       setShowCheck(false);
     } catch (error) {
@@ -321,8 +347,9 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype (PLAN.md, phases 1 to 3). Organisations and themes are live, from TOOI and ROO;
-          rulesets are fixture data. Nothing is saved or published.
+          Prototype (PLAN.md, phases 1 to 4). Organisations and themes are live, from TOOI and ROO,
+          and rulesets from the CPRMV API where it has them; the rest is fixture data. Nothing is
+          saved or published.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>

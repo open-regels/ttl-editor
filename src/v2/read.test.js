@@ -1,4 +1,4 @@
-import { attachRuleset, exampleDraft } from './model';
+import { attachRuleset, exampleDraft, unknownRulesetIds } from './model';
 import { packageFiles, zipPackage } from './package';
 import { PackageError, readPackage, unzipPackage } from './read';
 import { serviceDescription } from './types';
@@ -131,21 +131,26 @@ describe('readPackage', () => {
         /holds no cprmv:ServiceCatalog/,
       ],
       ['a logo that is missing', (all) => without(all, 'logo.png'), /logo logo\.png is not in/],
-      [
-        'a ruleset that is no variant',
-        (all) =>
-          replace(
-            all,
-            'rulesets/DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1.ttl',
-            (t) =>
-              `${t}\n<https://cprmv.open-regels.nl/rules/DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1> cprmv:hasPart ( <x> ) .\n`
-          ),
-        /neither a known ruleset nor a local variant/,
-      ],
     ])('%s', (name, change, message) => {
       expect(() => readPackage(change(files()))).toThrow(PackageError);
       expect(() => readPackage(change(files()))).toThrow(message);
     });
+  });
+
+  test('a produced ruleset that is no local variant is left for the CPRMV API to describe', () => {
+    const variant = 'DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1';
+    const draft = readPackage(
+      packageFiles(fullDraft()).map((f) =>
+        f.path === `rulesets/${variant}.ttl`
+          ? {
+              ...f,
+              content: `${f.content}\n<https://cprmv.open-regels.nl/rules/${variant}> cprmv:hasPart ( <x> ) .\n`,
+            }
+          : f
+      )
+    );
+    expect(draft.variants).toEqual([]);
+    expect(unknownRulesetIds(draft)).toEqual([variant]);
   });
 
   test('reads back an organisation from the live register, also one without a homepage', () => {

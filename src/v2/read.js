@@ -124,8 +124,8 @@ function readProcesses(quads, service, details) {
 
 /**
  * The local variants among the rulesets this service produces: each is based on one ruleset
- * and lists no rules of its own (principle 5). In the prototype the registry fixtures hold
- * every other ruleset; from phase 4 the CPRMV API says what a ruleset is.
+ * and lists no rules of its own (principle 5). Any other ruleset it produces is the registry's
+ * to describe: a fixture, or one Open asks the CPRMV API for (V2App, unknownRulesetIds).
  */
 function readVariants(files, produced) {
   const variants = [];
@@ -134,9 +134,12 @@ function readVariants(files, produced) {
     const file = graph(files, `rulesets/${id}.ttl`);
     const node = n(`${RULES}${id}`);
     const basedOn = objects(file.quads, node, 'cprmv:isBasedOn').map((o) => local(o.value, RULES));
-    if (basedOn.length !== 1 || objects(file.quads, node, 'cprmv:hasPart').length)
-      throw new PackageError(`rulesets/${id}.ttl is neither a known ruleset nor a local variant.`);
-    variants.push({ id, lineage: id.replace(/_\d{4}-\d{2}-\d{2}_\d+$/, ''), basedOn: basedOn[0] });
+    if (basedOn.length === 1 && !objects(file.quads, node, 'cprmv:hasPart').length)
+      variants.push({
+        id,
+        lineage: id.replace(/_\d{4}-\d{2}-\d{2}_\d+$/, ''),
+        basedOn: basedOn[0],
+      });
   }
   return variants;
 }

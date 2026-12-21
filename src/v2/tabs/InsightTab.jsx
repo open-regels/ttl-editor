@@ -1,6 +1,6 @@
 import { runChecks, unboundConcepts } from '../checks';
-import { CONCEPTS, METHODS, rulesetById } from '../fixtures/registry';
-import { attachedRulesetIds, resolveRuleset, rulesetsOf } from '../model';
+import { CONCEPTS, methodOf } from '../fixtures/registry';
+import { attachedRulesetIds, registryRuleset, resolveRuleset, rulesetsOf } from '../model';
 import { Badge, Section } from '../ui';
 import { PROCESSES } from '../vocab';
 
@@ -14,14 +14,15 @@ const usedBy = (rulesets, rulesetId, ruleId) =>
       .map((rule) => ({ ruleset: r, rule }))
   );
 
-function RuleLinks({ ruleset, rule, rulesets }) {
+function RuleLinks({ draft, ruleset, rule, rulesets }) {
   const sources = rule.basedOn ?? [];
   const users = usedBy(rulesets, ruleset.id, rule.id);
   return (
     <div className="ml-6 text-xs text-gray-600 space-y-0.5">
       {sources.map((b) => (
         <div key={`${b.ruleset}-${b.rule}`}>
-          based on <span className="font-mono">{b.rule}</span> in {rulesetById(b.ruleset).title}
+          based on <span className="font-mono">{b.rule}</span> in{' '}
+          {registryRuleset(draft, b.ruleset)?.title ?? b.ruleset}
         </div>
       ))}
       {users.map((u) => (
@@ -41,16 +42,16 @@ function RuleLinks({ ruleset, rule, rulesets }) {
   );
 }
 
-function RulesOf({ ruleset, rulesets }) {
+function RulesOf({ draft, ruleset, rulesets }) {
   return (
     <div className="mb-4">
       <h3 className="text-sm font-semibold text-gray-800">
-        {ruleset.title} <Badge>{METHODS[ruleset.method].kind}</Badge>
+        {ruleset.title} <Badge>{methodOf(ruleset).kind}</Badge>
       </h3>
       {ruleset.implicitFrom ? (
         <p className="text-sm text-gray-600 mt-1">
-          All the rules of {rulesetById(ruleset.implicitFrom).title}, implicitly: a local variant
-          with the same method copies none.
+          All the rules of {registryRuleset(draft, ruleset.implicitFrom).title}, implicitly: a local
+          variant with the same method copies none.
         </p>
       ) : (
         <ul className="ml-1 mt-1 space-y-1">
@@ -58,7 +59,7 @@ function RulesOf({ ruleset, rulesets }) {
             <li key={rule.id} className="text-sm">
               <span className="font-mono text-xs text-gray-500 mr-2">{rule.id}</span>
               {rule.text}
-              <RuleLinks ruleset={ruleset} rule={rule} rulesets={rulesets} />
+              <RuleLinks draft={draft} ruleset={ruleset} rule={rule} rulesets={rulesets} />
             </li>
           ))}
         </ul>
@@ -164,7 +165,7 @@ export default function InsightTab({ draft }) {
         {rulesets
           .filter((r) => r.rules.length || r.implicitFrom)
           .map((r) => (
-            <RulesOf key={r.id} ruleset={r} rulesets={rulesets} />
+            <RulesOf key={r.id} draft={draft} ruleset={r} rulesets={rulesets} />
           ))}
       </Section>
     </div>

@@ -11,6 +11,9 @@ import { loadDescriptor, runtimeConfigPlugin } from './scripts/runtime-config.mj
 // docs/superpowers/plans/2026-08-29-vite-migration.md for how it got here and,
 // more usefully, for the traps it documents.
 
+// The CPRMV API the dev server proxies: the one src/v2/cprmv.js names (CPRMV_API).
+const CPRMV_API = 'https://acc.cprmv.open-regels.nl';
+
 export default defineConfig({
   // runtimeConfigPlugin serves /config.js in dev and emits it into dist/, from
   // the VITE_ settings, so the app reads them at start-up instead of having
@@ -34,7 +37,28 @@ export default defineConfig({
   // Keeping 3000 preserves the existing contract and needs no change in the
   // backend repository. strictPort so a silently-reassigned port cannot
   // reintroduce the same failure.
-  server: { port: 3000, strictPort: true },
+  //
+  // The proxy serves the v2 prototype's calls to the CPRMV API (src/v2/cprmv.js, DEV_PROXY and
+  // CPRMV_API), which sends no CORS headers until open-regels/cprmv#80 is deployed. /ref answers
+  // with a redirect to the API's own host; the Location is rewritten to come back through the
+  // proxy, or the browser would follow it cross-origin and be refused.
+  server: {
+    port: 3000,
+    strictPort: true,
+    proxy: {
+      '/cprmv-api': {
+        target: CPRMV_API,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/cprmv-api/, ''),
+        configure: (proxy) =>
+          proxy.on('proxyRes', (response) => {
+            const location = response.headers.location;
+            if (location?.startsWith(CPRMV_API))
+              response.headers.location = `/cprmv-api${location.slice(CPRMV_API.length)}`;
+          }),
+      },
+    },
+  },
   preview: { port: 3000, strictPort: true },
   build: {
     // Vite's default, stated explicitly because it has to agree with

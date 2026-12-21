@@ -111,7 +111,9 @@ function homepageOf(contact) {
 /**
  * The organisation as the draft holds it, from a search hit and what ROO adds:
  * { iri, code, name, type, slug, homepage, spatial }. ROO does not hold every TOOI
- * organisation; for one it does not know, the hit is enough, without a homepage.
+ * organisation; for one it does not know, the hit is enough, without a homepage. The same
+ * holds for a part ROO refuses (403): since 21 December 2026 it refuses its main record to
+ * every request with an Origin header, so to every browser, while /contact still answers.
  * Jurisdiction: ROO gives the country; the organisation's own territory joins once the
  * register provides it (PLAN.md, 4.1).
  */
@@ -119,7 +121,8 @@ export async function describeOrganisation(hit, { signal, fetchImpl = fetch } = 
   const base = `${ROO_API}/${encodeURIComponent(hit.iri)}`;
   const get = async (url) => {
     const response = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal });
-    if (response.status === 404) return null;
+    // Not known (404) or refused (403): the search hit stands in for what is missing.
+    if (response.status === 404 || response.status === 403) return null;
     if (!response.ok) throw new Error(`ROO answered ${response.status}`);
     return response.json();
   };

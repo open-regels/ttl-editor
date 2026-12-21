@@ -6,7 +6,7 @@
 // The output for exampleDraft() is kept in examples/v2/service-description.generated.ttl,
 // and examples/v2/validate.sh checks it is the same graph as the hand-written example.
 
-import { METHODS, rulesetIri } from './fixtures/registry';
+import { methodOf, rulesetIri } from './fixtures/registry';
 import {
   catalogId,
   catalogServiceIri,
@@ -260,7 +260,9 @@ export const organisationFile = (draft) =>
   );
 
 /** A rule's IRI: the ruleset's, with the rule as a rule path (D11). */
-const ruleNode = (rulesetId, ruleId) => n(`${rulesetIri(rulesetId)},${ruleId}`);
+// A rule's IRI is the CPRMV API's path to it (path delimiter ","); a real rule id such as
+// "Artikel 5." holds a space, which an IRI cannot.
+const ruleNode = (rulesetId, ruleId) => n(`${rulesetIri(rulesetId)},${encodeURIComponent(ruleId)}`);
 
 /** A ruleset's CPRMV RDF, as /rules/{id}?format=turtle would return it. */
 export function rulesetQuads(draft, id) {
@@ -270,7 +272,7 @@ export function rulesetQuads(draft, id) {
   t.add(s, rdf.type, n('cprmv:RuleSet'))
     .add(s, n('cprmv:id'), lit(r.id))
     .add(s, n('dct:title'), lit(r.title, r.language))
-    .add(s, n('cprmv:hasMethod'), n(METHODS[r.method].term))
+    .add(s, n('cprmv:hasMethod'), n(methodOf(r).term))
     .add(s, n('cprmv:validFrom'), typed(r.validFrom, 'xsd:date'))
     .add(s, n('cprmv:isOutputOf'), r.outputOf ? n(r.outputOf) : null)
     .add(s, n('cprmv:isBasedOn'), r.isBasedOn.map(rulesetNode));
@@ -288,7 +290,7 @@ export function rulesetQuads(draft, id) {
       );
   }
   // The method, described as the CPRMV API publishes it with a ruleset: its kinds and id.
-  const method = METHODS[r.method];
+  const method = methodOf(r);
   const m = n(method.term);
   t.add(m, rdf.type, n('cprmv:RuleMethod'))
     .add(

@@ -1,8 +1,10 @@
 // Fixture data standing in for the CPRMV API (/rules, /methods, the ROO method)
-// in the v2 prototype (PLAN.md, phase 1). Phases 3 and 4 replace it with live calls.
+// in the v2 prototype (PLAN.md, phase 1). Phases 3 and 4 make organisations and rulesets live
+// (organisations.js, cprmv.js); these remain for the example, the tests, and the rulesets the
+// API does not have yet.
 //
-// Everything here is FICTIONAL unless a comment says otherwise. Ruleset ids carry
-// _PLACEHOLDER, as in examples/v2/service-description.ttl; rule texts, parameters
+// Everything here is FICTIONAL unless a comment says otherwise. The ids of fictional rulesets
+// carry _PLACEHOLDER, as in examples/v2/service-description.ttl; their rule texts, parameters
 // and concepts only illustrate what the Insight tab will show. Do not cite them.
 
 const RULES = 'https://cprmv.open-regels.nl/rules/';
@@ -129,31 +131,58 @@ const thuisbatterij = `${UPL}provincie/flevoland/thuisbatterij/`;
  * produced by another service makes this service require that one (principle 5).
  */
 export const RULESETS = [
+  // REAL: the regulation as the CPRMV API gives it (cprmv.js, checked on 21 December 2026), with
+  // two of its 17 articles, those the decision model is based on. Version 1 is the one in effect
+  // on the example's reference date; version 2 takes effect on 1 October 2026.
   {
-    id: 'CVDR_PLACEHOLDER_2026-03-01_1',
-    lineage: 'CVDR_PLACEHOLDER',
-    title: 'Subsidieregeling thuisbatterij Flevoland',
+    id: 'CVDR750157_1',
+    lineage: 'CVDR750157',
+    title: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
     method: 'cvdr',
     echelon: 'Natural',
     language: 'nl',
-    validFrom: '2026-03-01',
+    validFrom: '2026-01-12',
     status: 'published',
     owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
     outputOf: null,
-    legalResource: 'https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER',
+    legalResource: 'https://lokaleregelgeving.overheid.nl/CVDR750157/1',
     isBasedOn: [],
     rules: [
       {
-        id: 'artikel-2',
-        text: 'Subsidie wordt verstrekt voor de aanschaf van een thuisbatterij bij een woning met zonnepanelen.',
+        id: 'Artikel 5.',
+        text: 'De hoogte van de subsidie voor een thuisbatterij bedraagt 25% van de subsidiabele kosten, met een minimumbedrag van € 750 en een maximumbedrag van € 1.250.',
       },
       {
-        id: 'artikel-4',
-        text: 'De subsidie bedraagt een percentage van de aanschafprijs, tot een maximum.',
+        id: 'Artikel 10.',
+        text: 'Om voor een subsidie in aanmerking te kunnen komen, moeten de activiteiten waarvoor subsidie wordt aangevraagd voldoen aan de volgende subsidiecriteria: Opslagcapaciteit: De aanvrager beschikt over een zonnepaneleninstallatie of over bewijs van aanbetaling niet ouder dan 3 maanden waaruit blijkt dat de zonnepaneleninstallatie recent is aangeschaft; De aanvrager is de woningeigenaar of heeft toestemming van de woningeigenaar; Als de aanvrager huurder is, heeft de aanvrager een lopend energiecontract voor het betreffende adres; Bij de aanvraag dient een bewijs van (aan)betaling maximaal 3 maanden oud te zijn, gerekend vanaf de datum van indiening van de aanvraag, en mag niet zijn gedateerd vóór 1 januari 2026; De aanvrager levert stroom terug of er wordt verwacht dat de aanvrager stroom gaat terugleveren.',
       },
     ],
     parameters: [],
     concepts: ['thuisbatterij', 'zonnepaneel', 'aanschafprijs'],
+    source: 'cprmv',
+  },
+  {
+    id: 'CVDR750157_2',
+    lineage: 'CVDR750157',
+    title: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
+    method: 'cvdr',
+    echelon: 'Natural',
+    language: 'nl',
+    validFrom: '2026-10-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: null,
+    legalResource: 'https://lokaleregelgeving.overheid.nl/CVDR750157/2',
+    isBasedOn: [],
+    rules: [
+      {
+        id: 'Artikel 5.',
+        text: 'De subsidie voor een thuisbatterij bedraagt maximaal 25% van de subsidiabele kosten. De subsidie wordt uitsluitend verstrekt indien de subsidiabele kosten ten minste € 3.000 exclusief btw bedragen. De subsidie bedraagt maximaal € 1.250.',
+      },
+    ],
+    parameters: [],
+    concepts: [],
+    source: 'cprmv',
   },
   {
     id: 'DMN1.3_PLACEHOLDER_2026-03-01_1',
@@ -166,17 +195,17 @@ export const RULESETS = [
     status: 'published',
     owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
     outputOf: thuisbatterij,
-    isBasedOn: ['CVDR_PLACEHOLDER_2026-03-01_1'],
+    isBasedOn: ['CVDR750157_1'],
     rules: [
       {
         id: 'recht-op-subsidie',
         text: 'heeftZonnepanelen = true and opslagcapaciteit > 0',
-        basedOn: [{ ruleset: 'CVDR_PLACEHOLDER_2026-03-01_1', rule: 'artikel-2' }],
+        basedOn: [{ ruleset: 'CVDR750157_1', rule: 'Artikel 10.' }],
       },
       {
         id: 'subsidiebedrag',
         text: 'min(aanschafprijs * percentage, maximumbedrag)',
-        basedOn: [{ ruleset: 'CVDR_PLACEHOLDER_2026-03-01_1', rule: 'artikel-4' }],
+        basedOn: [{ ruleset: 'CVDR750157_1', rule: 'Artikel 5.' }],
       },
     ],
     parameters: [
@@ -316,9 +345,34 @@ export const RULESETS = [
 
 export const rulesetIri = (id) => `${RULES}${id}`;
 
+/** A ruleset's method: the editor's own entry, or what /methods said of one it does not know. */
+export const methodOf = (r) => METHODS[r.method] ?? r.methodInfo;
+
 /** Who publishes a ruleset: an organisation from ROO, or the fixture's own name for one outside it. */
 export const ownerName = (r) => organisationByIri(r.owner)?.name ?? r.ownerName;
 export const rulesetById = (id) => RULESETS.find((r) => r.id === id);
+
+/**
+ * cprmv.js on these fixtures, for the tests: the rulesets that are real (`source: 'cprmv'`), by
+ * id, or by lineage for the version that is in effect today (the latest here).
+ */
+export const fixtureCprmv = {
+  lookUpRuleset: async (text) => {
+    const what = text.trim();
+    const real = RULESETS.filter((r) => r.source === 'cprmv');
+    const found =
+      real.find((r) => r.id === what) ??
+      real
+        .filter((r) => r.lineage === what)
+        .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0];
+    if (!found) throw new Error(`the CPRMV API does not know ${what}`);
+    return structuredClone(found);
+  },
+  newerVersion: async (r) => {
+    const current = await fixtureCprmv.lookUpRuleset(r.lineage);
+    return current.id !== r.id && current.validFrom > r.validFrom ? current : null;
+  },
+};
 
 export const searchRulesets = (query) => {
   const q = query.trim().toLowerCase();

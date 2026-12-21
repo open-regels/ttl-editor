@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
+import { lookUpRuleset } from './cprmv';
+import { rulesetById } from './fixtures/registry';
 import { exampleDraft } from './model';
 import { packageFiles, zipPackage } from './package';
 import { serviceDescriptionFile } from './serialize';
@@ -71,8 +73,8 @@ describe('V2App', () => {
       target: { value: 'direct' },
     });
     expect(screen.getByText('other service')).toBeInTheDocument();
-    openFile('external/CVDR_PLACEHOLDER_2026-03-01_1.ttl');
-    expect(contents('external/CVDR_PLACEHOLDER_2026-03-01_1.ttl')).toContain('artikel-2');
+    openFile('external/CVDR750157_1.ttl');
+    expect(contents('external/CVDR750157_1.ttl')).toContain('Artikel%2010.');
   });
 
   test('a downloaded logo appears in the package and in organisation.ttl', async () => {
@@ -248,6 +250,43 @@ describe('V2App, around the tabs', () => {
     fireEvent.change(screen.getByLabelText(/Open a package/), { target: { files: [file] } });
     expect(await screen.findByDisplayValue('Subsidie thuisbatterij, heropend')).toBeInTheDocument();
     expect(turtle()).toBe(serviceDescriptionFile(draft));
+  });
+
+  describe('Open asks the CPRMV API for the rulesets a package refers to', () => {
+    // A ruleset the fixtures do not hold, as the CPRMV API would describe it.
+    const live = {
+      ...rulesetById('CVDR750157_2'),
+      id: 'CVDR999_1',
+      lineage: 'CVDR999',
+      title: 'Een andere regeling',
+    };
+    const withLive = () => {
+      const draft = exampleDraft();
+      draft.registry = { [live.id]: live };
+      draft.rulesets.push({ id: live.id, process: 'execution', role: 'follows' });
+      return new File([zipPackage(packageFiles(draft))], 'service-model.zip');
+    };
+
+    test('and opens the package with what the API says', async () => {
+      lookUpRuleset.mockResolvedValueOnce(structuredClone(live));
+      render(<V2App />);
+      fireEvent.change(screen.getByLabelText(/Open a package/), {
+        target: { files: [withLive()] },
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Rulesets' }));
+      expect(await screen.findByText('Een andere regeling')).toBeInTheDocument();
+      expect(lookUpRuleset).toHaveBeenCalledWith('CVDR999_1', expect.anything());
+    });
+
+    test('and does not open it when the API cannot describe one', async () => {
+      render(<V2App />);
+      fireEvent.change(screen.getByLabelText(/Open a package/), {
+        target: { files: [withLive()] },
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'service-model.zip could not be opened: the CPRMV API did not describe CVDR999_1 (the CPRMV API does not know CVDR999_1).'
+      );
+    });
   });
 
   test('Open says why a file cannot be opened', async () => {

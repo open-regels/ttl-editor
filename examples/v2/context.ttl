@@ -32,7 +32,7 @@ chan:b37115f83e a skos:Concept .                                # Europass chann
 chan:c05134f579 a skos:Concept .                                # Phone
 chan:c_8106f76d a skos:Concept .                                # Other
 
-<https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> a eli:LegalResource .   # CVDR
+<https://lokaleregelgeving.overheid.nl/CVDR750157/1> a eli:LegalResource .        # CVDR, the regulation (version 1)
 
 # The rulesets the contract management process produces. A cprmv:RuleSet is a cv:Output
 # (CPRMV 0.4.4); the CPRMV API returns the rest of their metadata.

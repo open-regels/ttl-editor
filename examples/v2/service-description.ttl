@@ -1,6 +1,7 @@
 # Example service description for the CPSV editor (v2): Subsidie thuisbatterij, Provincie Flevoland.
 # See PLAN.md, section 6.2, and README.md in this folder for how it is validated.
-# The ruleset ids are placeholders, and the TOOI organisation code pv24 is still to be checked.
+# The regulation (CVDR750157_1) is real; the other ruleset ids are placeholders. pv24 is checked
+# against TOOI and ROO.
 
 @prefix cprmv:        <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#> .
 @prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
@@ -51,7 +52,7 @@
                 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/uitvoering> ,
                 <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/ondersteuning> ;
     # derived on publish from the attached rulesets, never typed in:
-    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR_PLACEHOLDER> ;
+    cv:hasLegalResource <https://lokaleregelgeving.overheid.nl/CVDR750157/1> ;
     dct:language lang:NLD , lang:ENG .
     # no dct:requires here: no attached ruleset is the output of another service.
     # (AOW example: attaching the SVB's AOW-age model would add
@@ -71,7 +72,7 @@
         <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1> ,
         <https://cprmv.open-regels.nl/rules/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1> ;
     cprmvp:follows                                 # the regulation it executes as contract management
-        <https://cprmv.open-regels.nl/rules/CVDR_PLACEHOLDER_2026-03-01_1> .            # natural echelon
+        <https://cprmv.open-regels.nl/rules/CVDR750157_1> .  # natural echelon; real, in CPRMV
 
 # --- USM process 2: execution. Follows published rulesets; delivers through channels.
 

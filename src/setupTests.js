@@ -122,3 +122,14 @@ vi.mock('./v2/themes', async (importOriginal) => {
     loadTopList: vi.fn().mockResolvedValue({ concepts: actual.BUILT_IN_TOP, source: 'built-in' }),
   };
 });
+// The CPRMV API (v2/cprmv.js, phase 4) answers from the fixtures' real rulesets, so the tests
+// stay off the network; cprmv.test.js unmocks it and gives it its own fetch.
+vi.mock('./v2/cprmv', async (importOriginal) => {
+  const actual = await importOriginal();
+  const { fixtureCprmv } = await import('./v2/fixtures/registry');
+  return {
+    ...actual,
+    lookUpRuleset: vi.fn(fixtureCprmv.lookUpRuleset),
+    newerVersion: vi.fn(fixtureCprmv.newerVersion),
+  };
+});

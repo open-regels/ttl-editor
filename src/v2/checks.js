@@ -3,7 +3,7 @@
 //
 // Each finding: { level: 'error' | 'warning' | 'info', tab, message }.
 
-import { METHODS } from './fixtures/registry';
+import { methodOf } from './fixtures/registry';
 import { attachedRulesetIds, isForeign, organisationOf, resolveRuleset, rulesetsOf } from './model';
 import { LANGUAGES, PROCESSES } from './vocab';
 
@@ -79,11 +79,11 @@ function praReadiness(draft) {
   if (!usesPra) return [];
   const followed = rulesetsOf(draft, 'execution').map(({ id }) => resolveRuleset(draft, id));
   const out = [];
-  if (!followed.some((r) => METHODS[r.method].kind === 'Decision model'))
+  if (!followed.some((r) => methodOf(r).kind === 'Decision model'))
     out.push(finding('error', 'channels', 'PRA channel: execution follows no decision model.'));
   const offered = Object.keys(draft.title).filter((l) => draft.title[l]?.trim());
   for (const lang of offered) {
-    if (!followed.some((r) => METHODS[r.method].kind === 'Explanation' && r.language === lang))
+    if (!followed.some((r) => methodOf(r).kind === 'Explanation' && r.language === lang))
       out.push(
         finding(
           'error',
@@ -92,7 +92,7 @@ function praReadiness(draft) {
         )
       );
   }
-  if (!followed.some((r) => METHODS[r.method].kind === 'Q&A model'))
+  if (!followed.some((r) => methodOf(r).kind === 'Q&A model'))
     out.push(
       finding('info', 'channels', 'PRA channel: a Q&A model is optional, and not attached.')
     );
