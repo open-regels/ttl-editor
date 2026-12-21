@@ -1,10 +1,12 @@
 import { ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { runChecks, unboundConcepts } from '../checks';
+import { loadMethods, publicationMethods } from '../cprmv';
 import { decisionsOf } from '../dmn13';
 import { CONCEPTS, methodOf } from '../fixtures/registry';
 import { attachedRulesetIds, registryRuleset, resolveRuleset, rulesetsOf } from '../model';
-import { cockpitOf } from '../publishers/iouOperaton';
+import { cockpitOf, engineOf } from '../publishers/iouOperaton';
 import { Badge, Section } from '../ui';
 import { PROCESSES } from '../vocab';
 
@@ -13,16 +15,40 @@ import { PROCESSES } from '../vocab';
 // guessing; what dmn13 does not give is asked of CPRMV in open-regels/cprmv#101.
 
 export const LDE = 'https://linkeddata.open-regels.nl/';
-const OPERATON_ENGINE = 'https://operaton.open-regels.nl/engine-rest';
 const ISSUE_101 = 'The CPRMV API does not give it yet (open-regels/cprmv#101)';
 
-/** Where to change a ruleset: the instrument or publication that owns it, never a field here. */
-export function changeLink(ruleset) {
+/**
+ * Where to change a ruleset: the instrument or publication that owns it, never a field here. A
+ * decision model's is the Operaton the CPRMV API's methods name (`engine`), not a host written
+ * into the editor: the build names none of its servers (scripts/runtime-config.mjs).
+ */
+export function changeLink(ruleset, engine) {
   if (ruleset.source !== 'cprmv') return null;
   if (ruleset.legalResource) return { href: ruleset.legalResource, label: 'its publication' };
-  if (/^DMN1\.3_[0-9a-f-]{36}R/.test(ruleset.id))
-    return { href: cockpitOf(OPERATON_ENGINE), label: 'Operaton' };
+  if (ruleset.method === 'dmn13' && engine) return { href: cockpitOf(engine), label: 'Operaton' };
   return null;
+}
+
+/** The Operaton engine of the CPRMV API's Operaton methods, or null until it is known. */
+function useOperatonEngine() {
+  const [engine, setEngine] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadMethods().then(
+      (graph) => {
+        const found = publicationMethods(graph)
+          .filter((m) => m.chain.includes('operaton'))
+          .map(engineOf)
+          .find(Boolean);
+        if (live) setEngine(found ?? null);
+      },
+      () => {} // no link then: the API's methods are not needed for anything else here
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return engine;
 }
 
 /** Whether a rule should state its source: not in a legal source, and in a DMN only a decision. */
@@ -85,8 +111,8 @@ function Parts({ parts }) {
   );
 }
 
-function RulesOf({ draft, ruleset, rulesets }) {
-  const change = changeLink(ruleset);
+function RulesOf({ draft, ruleset, rulesets, engine }) {
+  const change = changeLink(ruleset, engine);
   const count = ruleset.implicitFrom
     ? 'its original’s rules'
     : `${ruleset.rules.length} rule${ruleset.rules.length === 1 ? '' : 's'}`;
@@ -202,6 +228,7 @@ function Parameters({ draft, rulesets }) {
 }
 
 export default function InsightTab({ draft }) {
+  const engine = useOperatonEngine();
   const ids = attachedRulesetIds(draft);
   const rulesets = ids.map((id) => resolveRuleset(draft, id));
   const concepts = [...new Set(rulesets.flatMap((r) => r.concepts))];
@@ -307,7 +334,7 @@ export default function InsightTab({ draft }) {
         {rulesets
           .filter((r) => r.rules.length || r.implicitFrom)
           .map((r) => (
-            <RulesOf key={r.id} draft={draft} ruleset={r} rulesets={rulesets} />
+            <RulesOf key={r.id} draft={draft} ruleset={r} rulesets={rulesets} engine={engine} />
           ))}
       </Section>
     </div>

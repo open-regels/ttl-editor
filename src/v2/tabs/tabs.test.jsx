@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeAll, vi } from 'vitest';
 
-import { lookUpRuleset, newerVersion } from '../cprmv';
+import { loadMethods, lookUpRuleset, newerVersion } from '../cprmv';
 import answers from '../fixtures/cprmv-answers.json';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
 import { attachRuleset, exampleDraft } from '../model';
@@ -719,7 +719,7 @@ describe('InsightTab', () => {
       );
     });
 
-    test('its rules: decisions without a source are marked, the parts nested', () => {
+    test('its rules: decisions without a source are marked, the parts nested', async () => {
       renderTab(InsightTab, withLive);
       const rules = screen.getByRole('group', { name: live.title });
       expect(within(rules).getByText('CPRMV API')).toBeInTheDocument();
@@ -727,10 +727,18 @@ describe('InsightTab', () => {
       expect(
         within(rules).getByText('DecisionTable_RechtOpSubsidieThuisbatterij')
       ).toBeInTheDocument();
-      expect(within(rules).getByRole('link', { name: /Change it in Operaton/ })).toHaveAttribute(
-        'href',
-        'https://operaton.open-regels.nl/operaton/app/cockpit/'
-      );
+      // the engine is the one the CPRMV API's methods name: it comes once they are loaded
+      expect(
+        await within(rules).findByRole('link', { name: /Change it in Operaton/ })
+      ).toHaveAttribute('href', 'https://operaton.open-regels.nl/operaton/app/cockpit/');
+    });
+
+    test('without the API’s methods a decision model has no change link', async () => {
+      loadMethods.mockRejectedValueOnce(new Error('offline'));
+      renderTab(InsightTab, withLive);
+      const rules = screen.getByRole('group', { name: live.title });
+      await waitFor(() => expect(loadMethods).toHaveBeenCalled());
+      expect(within(rules).queryByRole('link', { name: /Change it in Operaton/ })).toBeNull();
     });
   });
 
