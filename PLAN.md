@@ -290,6 +290,26 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
   - its language and validity;
   - its published or draft status;
   - its dependencies (a tree, from `isBasedOn`).
+- **Versions of a ruleset.** A new version of a ruleset is a new CPRMV ruleset of the
+  same lineage: its own id (`{lineage}_{date}_{index}`) and `cprmv:validFrom`. The earlier
+  versions stay published and fetchable. The service follows the version valid on the
+  reference date (principle 4), and moving to a new version is a change to the service
+  description, so a new catalog version. The list of versions is therefore the
+  registry's, not the service description's: the CPRMV API lists a lineage's versions
+  (section 7, item 7).
+  - **What v1 does since #339** (December 2026): the service description carries
+    `dcat:hasVersion` and `dcat:hasCurrentVersion`, and each version is a `dcat:Resource`
+    with its number (the DMN's `camunda:versionTag`), date, notes, status (`adms:`),
+    previous version, decision key and deployment id. The Persoonlijke Assistent
+    (`open-regels/pa`) follows those versions, and lets a user look back at an earlier
+    one.
+  - **In v2** the same facts have a home elsewhere: the version, its date and the decision
+    key are in the ruleset's id and `validFrom` (with the key-based id of section 7, item
+    10); the previous version is the lineage; the deployment, the notes and the status
+    belong to the publisher module and its tool (4.7). How a `versionTag` maps onto
+    `{date}_{index}` is to be settled with CPRMV, together with item 10.
+  - **Until the PA reads versions from CPRMV**, v1 keeps writing them, as it does now
+    (section 7, PA).
 - **Language** is a property of each ruleset. A multilingual service attaches, for
   example, a Dutch and an English explanation. The service's `dct:language` is derived
   from them.
@@ -331,6 +351,18 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
   - optionally, a Q&A model and a binding.
 
   Anything missing is shown as a to-do.
+
+- **A Persoonlijke Assistent (PA) is a channel type too, different from the PRA.** The PRA
+  runs on the user's device and lets the user search and switch between services. A PA is
+  a hosted web service for **one** service, so the user cannot change its topic.
+  `open-regels/pa` is such a web service, for the income tax example the PRA also uses.
+  - A generic PA would be **generated and deployed from a single service description**,
+    with the rulesets it follows. That is not part of the CPSV editor: it is a **channel
+    publisher module** (4.7), which takes the service model package and returns the PA's
+    address. The editor writes that address on the channel.
+  - Its readiness check is the PRA's (a decision model, an explanation per language),
+    plus the published versions of the rules, which a PA follows (4.2, "Versions of a
+    ruleset").
 
 ### 4.4 Insight (read-only)
 
@@ -437,6 +469,11 @@ the editor has a publisher module per kind of CPRMV publication method.
   (`src/publishers/`), each declaring the method types it serves. The tabs only ask "which
   modules can publish a ruleset of this kind" and receive an id back. In the IOU the
   editor is configured with the `open-regels.nl` methods; elsewhere, with other instances.
+- **Channel publisher modules.** The same pattern, one level up: a module that publishes a
+  **channel** rather than a ruleset. It takes the service model package (6.3) and returns
+  the channel's address. The first candidate is a generic PA (4.3), which does not exist
+  yet: today `open-regels/pa` serves a single service. Such a module lives outside the
+  editor, which only offers the modules that are configured and reachable.
 - **Who may publish.** Publishing a ruleset acts for the competent authority, as
   publishing a service does: it needs the identity of principle 7 (today the Keycloak role
   `lde-author`, D7). The test deploy that ACC offers to anyone stays an ACC-only aid.
@@ -482,9 +519,11 @@ Review of the phase 1 prototype, 18 December 2026:
 
 Further feedback, 21 December 2026:
 
-| #   | Feedback                                                                                                                                                                                          | Plan               |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| P6  | Rulesets with no established publication tool, such as a DMN: upload and publish it in the IOU's Operaton from the editor, through a publisher module per CPRMV publication method, kept separate | 4.7, D10, phase 4b |
+| #   | Feedback                                                                                                                                                                                          | Plan                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| P6  | Rulesets with no established publication tool, such as a DMN: upload and publish it in the IOU's Operaton from the editor, through a publisher module per CPRMV publication method, kept separate | 4.7, D10, phase 4b          |
+| P7  | A PA is a hosted, single-service variant of the PRA: a channel of its own, generated and published from one service description by a module outside the editor                                    | 4.3, 4.7                    |
+| P8  | v1 now publishes the versions of a service's rules (#339), which the PA follows                                                                                                                   | 4.2, section 7 (PA, item 7) |
 
 ---
 
@@ -789,7 +828,8 @@ The editor depends on these. Each becomes an issue in its repository, written in
      it.
 7. **A rules registry search**: by text, method kind, echelon, organisation and
    `isOutputOf` service. Plus reverse `isBasedOn` queries, which are already on the 0.4.4
-   roadmap.
+   roadmap, and **the versions of a lineage**: every published version with its
+   `validFrom`, so that a PA can follow them (4.2).
 8. **A method that reads service catalog versions** from the register (D4). It serves:
    - a catalog version, whole;
    - one service in it, through a rule path;
@@ -860,6 +900,11 @@ meet before then.
 - read the TOOI organisation IRI;
 - read `cv:hasChannel` (the PRA channel);
 - move its `pra:` placeholder terms onto CPRMV proposals.
+
+**PA (`open-regels/pa`):** read the published versions of its service's rules from the
+CPRMV API (item 7) instead of from v1's `dcat:hasVersion` list. Until it does, v1 keeps
+writing that list. A generic PA, generated from a service description, would be a
+channel publisher module (4.7).
 
 **Docs:** rewrite the `cpsv-editor` section of `iou-architectuur` (phase 8).
 
@@ -979,6 +1024,7 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - Show the echelon × process matrix.
 - A local variant for every reused ruleset.
 - Check for one version per reference date.
+- The versions of a lineage, from the CPRMV API: show them, and offer a newer one.
 
 **Phase 4b: ruleset publisher modules**
 
@@ -998,6 +1044,8 @@ feature branch is created. Nothing starts before the current QA work has landed.
 
 - Europass channel types.
 - The PRA channel and its readiness check.
+- The PA channel type, with its address; channel publisher modules where one is
+  configured (4.7).
 
 **Phase 7: Publish**
 
