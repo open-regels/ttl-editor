@@ -425,9 +425,13 @@ the editor has a publisher module per kind of CPRMV publication method.
     it (the LDE backend's `/v1/dmns/validate`) and **publish** it (`/v1/dmns/deploy`,
     through the LDE backend, as now). It links to the server's admin pages for anything
     more.
-  - The publication mints the CPRMV id with `iou-operaton`'s
-    `cprmv-serve:publication-id-format`, `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`,
-    and the ruleset is attached under that id.
+  - The publication gives the ruleset its CPRMV id, and the ruleset is attached under it.
+    Today that is `iou-operaton`'s `cprmv-serve:publication-id-format`,
+    `DMN1.3_{deploymentid}R{resourceid}_{date}_{index}`: two generated ids that change
+    with every redeploy. The preferred form is an id built on the **decision key** the DMN
+    is deployed with, as the LDE already refers to DMNs. That needs the Operaton method in
+    CPRMV to support it (section 7, item 10); until it does, the editor mints the current
+    form.
   - Testing, evaluating and extracting rules stay out (D10).
 - **Kept apart.** The modules are separate from the editor's tabs, in their own folder
   (`src/publishers/`), each declaring the method types it serves. The tabs only ask "which
@@ -797,12 +801,58 @@ The editor depends on these. Each becomes an issue in its repository, written in
 9. The PRA proposal's `/services` endpoints are served from the same service descriptions.
    The editor becomes the PRA's source, and the PRA's GitHub Pages JSON-LD becomes a
    fallback.
+10. **A key-based id for DMNs in Operaton.** Support `DMN1.3_{decisionkey}_{date}_{index}`
+    next to the deployment-based id, and prefer it: it survives a redeploy, and it is how
+    the LDE refers to DMNs. The ROADMAP lists it for 0.4.4, but no issue tracks it yet. To
+    settle with it: which version a date selects, the tenant a key is unique in, and
+    telling the two forms apart (the method splits on `R`, which keys often contain).
+11. **The metadata the editor and the LDE rely on**, already on the 0.4.4 ROADMAP and not
+    working yet: `cprmv:isBasedOn` from a DMN's knowledge sources, and `cprmv:isOutputOf`
+    always naming a service with the right competent authority. The Rulesets tab's
+    dependency tree, the derived `dct:requires`, the package's references and the LDE's
+    chains are all built on them.
 
-**Linked Data Explorer:** index the service-description repository into its knowledge
-graph, replacing the TriplyDB per-service graphs. The chain composer reads binding
-rulesets. For the Operaton publisher module (4.7): the deploy endpoint returns the
-deployment and resource ids, so the editor can mint the CPRMV id, and a newly published
-DMN is fetchable through the CPRMV API's `operaton.open-regels.nl` method.
+CPRMV is developed in step with this plan: each phase that depends on a CPRMV change waits
+for it, or works on fixtures until it lands.
+
+**Linked Data Explorer.** Its role is decision D14. Nothing below is raised with the LDE
+yet: it waits until the v2 prototype has been discussed with the LDE's owner.
+
+What the LDE is today (its `acc` branch, 21 December 2026):
+
+- **the editor's publish target**: `POST /v1/triplydb/publish` uploads the TTL and the
+  logos to TriplyDB, replacing the service's earlier graph, as `lde-author`;
+- **the editor's DMN proxy**: `/v1/dmns/validate`, and `/v1/dmns/deploy` to Operaton;
+  also SHACL validation;
+- **a consumer**: it discovers DMNs in TriplyDB by SPARQL, chains them across
+  organisations, and executes them in Operaton;
+- **a CPRMV source itself**: `/v2/norms` is CPRMV's `norms-backend.linkeddata.open-regels.nl`
+  method (`iou-norms`).
+
+Its DMN discovery reads what v1 writes: `cprmv:DecisionModel`, the DMN variables as
+`cpsv:Input` and `cpsv:Output` with `cpsv:isRequiredBy`, `skos:exactMatch` between them,
+`cprmv:deploymentId`, `deployedAt`, `testStatus`, `lastTested` and `implementedBy`, and
+`ronl:implements` and `ronl:VendorService`. Most of these are what v2 no longer puts in a
+service description, because they belong to the ruleset or its tool. So the LDE needs,
+before v1 is retired (phase 8):
+
+1. **Discovery from the rulesets**: inputs, outputs and concepts from the DMN rulesets'
+   own CPRMV RDF (the API's `dmn13` conversion), and the service context from the service
+   descriptions (who produces or follows which ruleset).
+2. **Binding rulesets** in place of `skos:exactMatch` for its chains (4.4).
+3. **Deployment and test status kept in its own store** (it already keeps `deploymentId`
+   for BPMN) or in Operaton, not in the published graph.
+4. **Versioned publishing**: one graph per catalog version, or an index of the register
+   (D4, D13), instead of replacing a service's graph in place (principle 3).
+5. **The resource id from a deploy**, as long as ids are deployment-based: `/v1/dmns/deploy`
+   returns only `deploymentId`. A key-based id (item 10) makes this unnecessary.
+6. **Server-side help for the editor** (D14): the ROO proxy, the logo download, and later
+   the logo suggestion.
+7. Its documentation, whose overview has the CPSV editor publish "TTL + DMN" to TriplyDB.
+
+**v1 and the LDE keep working as they are** until v2, with these LDE changes, is
+operational, tested and accepted. v2 publishes into graphs of its own, so the two do not
+meet before then.
 
 **PRA:**
 
@@ -834,6 +884,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 | D10 | **DMN deploy and test** (today in the DMN tab)           | drop it; or move it to the LDE or a separate tool; or keep publishing, as a separate publisher module                                                                                                                                                                                  | **revised 21 December 2026:** upload, check and publish become the Operaton publisher module (4.7), separate from the tabs; testing, evaluating and extracting rules move to the LDE, which already has DMN tooling                                                                                                 |
 | D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                      |
 | D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | not decided. Phase 7 starts with the LDE, which the current editor already publishes to (description and logo); the package's home follows from D4                                                                                                                                                                  |
+| D14 | **The LDE's role next to v2**                            | (a) the LDE backend is the editor's server, and the LDE indexes what the register and the CPRMV API publish; (b) the editor gets a backend of its own; (c) the LDE stays the store of record for service descriptions, as now                                                          | (a): the LDE backend already has the sign-in, the `lde-author` role, the test deploy on ACC, the TriplyDB token and the DMN proxy. A second backend would duplicate them. **Discuss with the LDE's owner first**, with the v2 prototype                                                                             |
 
 ---
 
@@ -844,7 +895,7 @@ feature branch is created. Nothing starts before the current QA work has landed.
 
 **Phase 0: decide and propose (no code)**
 
-- Settle D1–D13. D1 is settled in the meeting with the TOOI owners.
+- Settle D1–D14. D1 is settled in the meeting with the TOOI owners.
 - Open the CPRMV issues of section 7, and the LDE and PRA follow-ups.
 - **Done** (branch `feat/cpsv-v2-example`): section 6.2 is `examples/v2/service-description.ttl`,
   with the proposals in `cprmvp.ttl` and their shapes in `cprmvp.shacl.ttl`.
@@ -913,8 +964,8 @@ feature branch is created. Nothing starts before the current QA work has landed.
 **Phase 3: Service tab, live**
 
 - Organisation search through the CPRMV ROO method. This depends on CORS and on a search
-  endpoint (section 7, items 5 and 6). Until they exist, a small proxy in the existing
-  backend.
+  endpoint (section 7, items 5 and 6). Until they exist, a small proxy in the LDE backend
+  (D14), which also downloads logos.
 - The TOOI TOP list loaded from the resolver, and cached.
 - Government level and jurisdiction derived; keywords as chips.
 - The organisation's CPOV description from ROO; the logo by link, downloaded, with the
@@ -953,12 +1004,16 @@ feature branch is created. Nothing starts before the current QA work has landed.
 - An immutable new catalog version in the register (D4). It holds this service's new
   description and the organisation's other services unchanged, and is published
   together with any draft rulesets.
-- Publish to the LDE first, as the current editor does (service description and logo);
-  then the package to wherever D13 decides.
+- Publish to the LDE first, as the current editor does (service description and logo),
+  into graphs of v2's own, one per catalog version (section 7, LDE item 4); then the
+  package to wherever D13 decides.
 - The CPRMV method that serves them, and the package (in the CPRMV repository).
 - Invalidation (D6).
 
 **Phase 8: retire v1 and migrate**
+
+Only once v2 and the LDE changes of section 7 are operational, tested and accepted: until
+then v1 and the LDE keep working as they are.
 
 - An importer for v1 TTL. It maps:
   - title, description, keywords and thematic area (OWMS terms are flagged for a manual
@@ -994,5 +1049,10 @@ feature branch is created. Nothing starts before the current QA work has landed.
   - Cost and temporal rules are dropped deliberately. Say so in the release notes.
 - **D1 stays open for a long time.** The editor is built so that the IRI pattern is one
   configuration value, and drafts can be re-keyed before their first publish.
+- **The LDE depends on v1's output.** Its DMN discovery reads terms v2 drops. Mitigated by
+  keeping v1 and the LDE as they are until the LDE reads v2 (section 7), and by deciding
+  the LDE's role with its owner first (D14).
+- **CPRMV gaps** (section 7, items 10 and 11) hold up the publisher module's ids and the
+  dependency data. CPRMV is developed in step with this plan.
 - **Proposals rejected by CPRMV.** The `cprmvp:` namespace keeps them isolated, so
   switching to whatever CPRMV adopts is a mapping, not a rewrite.
