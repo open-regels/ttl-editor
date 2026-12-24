@@ -1,0 +1,234 @@
+<?xml version='1.0' encoding='utf-8'?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" id="zorg2027" name="Zorgtoeslag 2027 indicatie" namespace="https://novusoft.example/zorgtoeslag/2027" expressionLanguage="https://www.omg.org/spec/DMN/20191111/FEEL/">
+  <description>Indicatief model op afgeronde maandtabel, gecontroleerd 25-11-2026. Lineaire interpolatie is een modelkeuze. Geen exacte wettelijke bedragberekening. Scope: heel jaar dezelfde partnersituatie, twee volwassen verzekerden bij partner. Bijzondere situaties buiten scope. Bron: https://www.belastingdienst.nl/wps/wcm/connect/nl/zorgtoeslag/content/hoeveel-zorgtoeslag . Inkomen en vermogen: https://www.belastingdienst.nl/wps/wcm/connect/nl/zorgtoeslag/content/kan-ik-zorgtoeslag-krijgen</description>
+  <inputData id="i_geboortedatum" name="geboortedatum">
+    <variable id="v_geboortedatum" name="geboortedatum" typeRef="date" />
+  </inputData>
+  <inputData id="i_inkomen" name="inkomen">
+    <variable id="v_inkomen" name="inkomen" typeRef="number" />
+  </inputData>
+  <inputData id="i_partner" name="partner">
+    <variable id="v_partner" name="partner" typeRef="boolean" />
+  </inputData>
+  <inputData id="i_partnerinkomen" name="partnerinkomen">
+    <variable id="v_partnerinkomen" name="partnerinkomen" typeRef="number" />
+  </inputData>
+  <inputData id="i_vermogen" name="vermogen">
+    <variable id="v_vermogen" name="vermogen" typeRef="number" />
+  </inputData>
+  <inputData id="i_overigeVoorwaarden" name="overigeVoorwaarden">
+    <variable id="v_overigeVoorwaarden" name="overigeVoorwaarden" typeRef="boolean" />
+  </inputData>
+  <decision id="d_totaalinkomen" name="totaalinkomen" camunda:historyTimeToLive="180">
+    <variable id="v_totaalinkomen" name="totaalinkomen" typeRef="number" />
+    <informationRequirement>
+      <requiredInput href="#i_inkomen" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_partner" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_partnerinkomen" />
+    </informationRequirement>
+    <literalExpression id="e_totaalinkomen" typeRef="number">
+      <text>inkomen + (if partner then partnerinkomen else 0)</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_startdatum" name="startdatum" camunda:historyTimeToLive="180">
+    <variable id="v_startdatum" name="startdatum" />
+    <informationRequirement>
+      <requiredInput href="#i_geboortedatum" />
+    </informationRequirement>
+    <literalExpression id="e_startdatum">
+      <text>date(geboortedatum.year + 18, geboortedatum.month, 1) + duration("P1M")</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_maanden" name="maanden" camunda:historyTimeToLive="180">
+    <variable id="v_maanden" name="maanden" typeRef="number" />
+    <informationRequirement>
+      <requiredDecision href="#d_startdatum" />
+    </informationRequirement>
+    <literalExpression id="e_maanden" typeRef="number">
+      <text>max([0, min([12, 13 - startdatum.month + 12 * (2027 - startdatum.year)])])</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_invoerGeldig" name="invoerGeldig" camunda:historyTimeToLive="180">
+    <variable id="v_invoerGeldig" name="invoerGeldig" typeRef="boolean" />
+    <informationRequirement>
+      <requiredInput href="#i_geboortedatum" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_inkomen" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_partner" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_partnerinkomen" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_vermogen" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_overigeVoorwaarden" />
+    </informationRequirement>
+    <literalExpression id="e_invoerGeldig" typeRef="boolean">
+      <text>geboortedatum != null and inkomen != null and inkomen &gt;= 0 and partner != null and (if partner then partnerinkomen != null and partnerinkomen &gt;= 0 else true) and vermogen != null and vermogen &gt;= 0 and overigeVoorwaarden != null</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_binnenGrenzen" name="binnenGrenzen" camunda:historyTimeToLive="180">
+    <variable id="v_binnenGrenzen" name="binnenGrenzen" typeRef="boolean" />
+    <informationRequirement>
+      <requiredDecision href="#d_totaalinkomen" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_partner" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_vermogen" />
+    </informationRequirement>
+    <literalExpression id="e_binnenGrenzen" typeRef="boolean">
+      <text>totaalinkomen &lt;= (if partner then 54290 else 43017) and vermogen &lt;= (if partner then 158748 else 119122)</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_punten" name="punten" camunda:historyTimeToLive="180">
+    <variable id="v_punten" name="punten" />
+    <literalExpression id="e_punten">
+      <text>[{x: 0, alleen: 140, samen: 270}, {x: 30500, alleen: 140, samen: 270}, {x: 31000, alleen: 139, samen: 269}, {x: 31500, alleen: 134, samen: 263}, {x: 32000, alleen: 128, samen: 257}, {x: 32500, alleen: 122, samen: 251}, {x: 33000, alleen: 116, samen: 246}, {x: 33500, alleen: 111, samen: 240}, {x: 34000, alleen: 105, samen: 234}, {x: 34500, alleen: 99, samen: 228}, {x: 35000, alleen: 93, samen: 223}, {x: 35500, alleen: 88, samen: 217}, {x: 36000, alleen: 82, samen: 211}, {x: 36500, alleen: 76, samen: 206}, {x: 37000, alleen: 70, samen: 200}, {x: 37500, alleen: 65, samen: 194}, {x: 38000, alleen: 59, samen: 188}, {x: 38500, alleen: 53, samen: 183}, {x: 39000, alleen: 48, samen: 177}, {x: 39500, alleen: 42, samen: 171}, {x: 40000, alleen: 36, samen: 165}, {x: 40500, alleen: 30, samen: 160}, {x: 41000, alleen: 25, samen: 154}, {x: 41500, alleen: 19, samen: 148}, {x: 42000, alleen: 13, samen: 142}, {x: 42500, alleen: 7, samen: 137}, {x: 43000, alleen: 2, samen: 131}, {x: 43500, alleen: 0, samen: 125}, {x: 44000, alleen: 0, samen: 120}, {x: 44500, alleen: 0, samen: 114}, {x: 45000, alleen: 0, samen: 108}, {x: 45500, alleen: 0, samen: 102}, {x: 46000, alleen: 0, samen: 97}, {x: 46500, alleen: 0, samen: 91}, {x: 47000, alleen: 0, samen: 85}, {x: 47500, alleen: 0, samen: 79}, {x: 48000, alleen: 0, samen: 74}, {x: 48500, alleen: 0, samen: 68}, {x: 49000, alleen: 0, samen: 62}, {x: 49500, alleen: 0, samen: 56}, {x: 50000, alleen: 0, samen: 51}, {x: 50500, alleen: 0, samen: 45}, {x: 51000, alleen: 0, samen: 39}, {x: 51500, alleen: 0, samen: 34}, {x: 52000, alleen: 0, samen: 28}, {x: 52500, alleen: 0, samen: 22}, {x: 53000, alleen: 0, samen: 16}, {x: 53500, alleen: 0, samen: 11}, {x: 54000, alleen: 0, samen: 5}, {x: 54500, alleen: 0, samen: 0}]</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_onderpunt" name="onderpunt" camunda:historyTimeToLive="180">
+    <variable id="v_onderpunt" name="onderpunt" />
+    <informationRequirement>
+      <requiredDecision href="#d_punten" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_totaalinkomen" />
+    </informationRequirement>
+    <literalExpression id="e_onderpunt">
+      <text>punten[x &lt;= totaalinkomen][-1]</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_bovenpunt" name="bovenpunt" camunda:historyTimeToLive="180">
+    <variable id="v_bovenpunt" name="bovenpunt" />
+    <informationRequirement>
+      <requiredDecision href="#d_punten" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_totaalinkomen" />
+    </informationRequirement>
+    <literalExpression id="e_bovenpunt">
+      <text>punten[x &gt; totaalinkomen][1]</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_maandbedrag" name="maandbedrag" camunda:historyTimeToLive="180">
+    <variable id="v_maandbedrag" name="maandbedrag" typeRef="number" />
+    <informationRequirement>
+      <requiredDecision href="#d_invoerGeldig" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_binnenGrenzen" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_overigeVoorwaarden" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_maanden" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_partner" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_onderpunt" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_bovenpunt" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_totaalinkomen" />
+    </informationRequirement>
+    <literalExpression id="e_maandbedrag" typeRef="number">
+      <text>if not(invoerGeldig) then null else if not(binnenGrenzen) or not(overigeVoorwaarden) or maanden = 0 then 0 else decimal((if partner then onderpunt.samen else onderpunt.alleen) + ((if partner then bovenpunt.samen else bovenpunt.alleen) - (if partner then onderpunt.samen else onderpunt.alleen)) * (totaalinkomen - onderpunt.x) / (bovenpunt.x - onderpunt.x), 0)</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_jaarindicatie" name="jaarindicatie" camunda:historyTimeToLive="180">
+    <variable id="v_jaarindicatie" name="jaarindicatie" typeRef="number" />
+    <informationRequirement>
+      <requiredDecision href="#d_maandbedrag" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_maanden" />
+    </informationRequirement>
+    <literalExpression id="e_jaarindicatie" typeRef="number">
+      <text>if maandbedrag = null then null else maandbedrag * maanden</text>
+    </literalExpression>
+  </decision>
+  <decision id="d_status" name="status" camunda:historyTimeToLive="180">
+    <variable id="v_status" name="status" typeRef="string" />
+    <informationRequirement>
+      <requiredDecision href="#d_invoerGeldig" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_maanden" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredInput href="#i_overigeVoorwaarden" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_binnenGrenzen" />
+    </informationRequirement>
+    <literalExpression id="e_status" typeRef="string">
+      <text>if not(invoerGeldig) then "Controleer invoer" else if maanden = 0 then "Geen rechtmaanden in 2027" else if not(overigeVoorwaarden) then "Overige voorwaarden niet vervuld" else if not(binnenGrenzen) then "Inkomen of vermogen boven grens" else "Indicatie op afgeronde maandtabel"</text>
+    </literalExpression>
+  </decision>
+  <!-- Added for Operaton: one end decision that returns all results together. It adds no rules of its own. -->
+  <decision id="zorgtoeslag_2027_indicatief" name="Zorgtoeslag 2027 indicatief" camunda:historyTimeToLive="180" camunda:versionTag="2027.1">
+    <informationRequirement>
+      <requiredDecision href="#d_maandbedrag" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_jaarindicatie" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_startdatum" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_maanden" />
+    </informationRequirement>
+    <informationRequirement>
+      <requiredDecision href="#d_status" />
+    </informationRequirement>
+    <decisionTable id="t_resultaat" hitPolicy="UNIQUE">
+      <input id="t_resultaat_in" label="status">
+        <inputExpression id="t_resultaat_in_expr" typeRef="string">
+          <text>status</text>
+        </inputExpression>
+      </input>
+      <output id="t_resultaat_maandbedrag" name="maandbedrag" label="maandbedrag" typeRef="double" />
+      <output id="t_resultaat_jaarindicatie" name="jaarindicatie" label="jaarindicatie" typeRef="double" />
+      <output id="t_resultaat_startdatum" name="startdatum" label="startdatum" typeRef="string" />
+      <output id="t_resultaat_maanden" name="maanden" label="maanden" typeRef="integer" />
+      <output id="t_resultaat_status" name="status" label="status" typeRef="string" />
+      <rule id="Rule_zorgtoeslag_2027_resultaat">
+        <inputEntry id="t_resultaat_in_1">
+          <text>-</text>
+        </inputEntry>
+        <outputEntry id="t_resultaat_maandbedrag_1">
+          <text>maandbedrag</text>
+        </outputEntry>
+        <outputEntry id="t_resultaat_jaarindicatie_1">
+          <text>jaarindicatie</text>
+        </outputEntry>
+        <outputEntry id="t_resultaat_startdatum_1">
+          <text>if startdatum = null then null else string(startdatum)</text>
+        </outputEntry>
+        <outputEntry id="t_resultaat_maanden_1">
+          <text>maanden</text>
+        </outputEntry>
+        <outputEntry id="t_resultaat_status_1">
+          <text>status</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

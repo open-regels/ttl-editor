@@ -1,0 +1,17 @@
+Zorgtoeslag 2027 – DMN 1.3 / FEEL
+
+Invoer
+geboortedatum: FEEL date, echte geboortedatum ook bij 17-jarige
+inkomen: toetsingsinkomen heel 2027
+partner: boolean, heel jaar dezelfde situatie
+partnerinkomen: heeljaarinkomen partner (0 indien geen partner)
+vermogen: vermogen op 1 januari 2027, gezamenlijk bij partner
+overigeVoorwaarden: boolean, extern te bepalen verzekering/verblijf/detentie gedurende alle rechtmaanden
+
+Uitvoer: maandbedrag, jaarindicatie, startdatum, maanden, status.
+Bij partner: huishoudbedrag voor twee volwassen verzekerden.
+Model bepaalt toeslagpartnerschap niet zelf. Bijzondere situaties en wijzigingen gedurende het jaar buiten scope.
+Bedrag is interpolatie van afgeronde officiële maandtabel, geen exacte wettelijke formule. decimal(...,0) gebruikt FEEL-afronding.
+
+Verificatie: XML geparseerd en afhankelijkheden gecontroleerd. Nog niet uitgevoerd in een DMN-engine of gevalideerd met XSD. Engine-import en vergelijking met officiële proefberekening vereist voor productie.
+Voorbeeld: 2009-07-06, inkomen 24000, partner false, partnerinkomen 0, vermogen 5000, overigeVoorwaarden true -> start 2027-08-01, 5 maanden, 140 per maand, 700 indicatie.
