@@ -1,0 +1,439 @@
+@prefix cpsv: <http://purl.org/vocab/cpsv#> .
+@prefix cv: <http://data.europa.eu/m8g/> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix org: <http://www.w3.org/ns/org#> .
+@prefix ronl: <https://regels.overheid.nl/ontology#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix schema: <http://schema.org/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix cprmv: <https://standaarden.open-regels.nl/standards/cprmv/0.4.1#> .
+@prefix adms: <http://www.w3.org/ns/adms#> .
+
+# ============================================================
+#  Public Service
+# ============================================================
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief> a cpsv:PublicService ;
+    dct:identifier "zorgtoeslag-2027-indicatief" ;
+    dct:title "Zorgtoeslag 2027 (indicatief)"@nl ;
+    dct:description "Indicatie van de zorgtoeslag in 2027, per maand en over de rechtmaanden in dat jaar. Het bedrag is een lineaire interpolatie van de afgeronde maandtabel van de Belastingdienst en geen exacte wettelijke berekening. Uitgangspunt is dat de partnersituatie heel 2027 gelijk blijft en dat een partner ook volwassen en verzekerd is. Gebruik voor een precies bedrag de proefberekening van Dienst Toeslagen."@nl ;
+    cv:thematicArea <http://standaarden.overheid.nl/owms/terms/zorgtoeslag> ;
+    dcat:keyword "zorgtoeslag, zorgverzekering, toeslagen, 2027, indicatie"@nl ;
+    dct:language <https://publications.europa.eu/resource/authority/language/NL> ;
+    cv:hasCompetentAuthority <https://organisaties.overheid.nl/71117/Directoraat-generaal_Toeslagen> ;
+    cv:hasLegalResource <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    cprmv:hasDecisionModel <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> ;
+    dcat:hasCurrentVersion <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/versions/2027.1> ;
+    dcat:hasVersion <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/versions/2027.1>  .
+
+<https://publications.europa.eu/resource/authority/language/NL> a dct:LinguisticSystem .
+
+<http://standaarden.overheid.nl/owms/terms/zorgtoeslag> a skos:Concept .
+
+
+# ============================================================
+#  Rule Versions
+# ============================================================
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/versions/2027.1> a dcat:Resource ;
+    dcat:version "2027.1" ;
+    dct:issued "2026-12-24"^^xsd:date ;
+    adms:versionNotes "Verwachte wijzigingen 2027 verwerkt."@nl ;
+    adms:status <http://purl.org/adms/status/UnderDevelopment> ;
+    dct:identifier "zorgtoeslag_2027_indicatief" ;
+    cprmv:deploymentId "16b94441-ff76-11f1-85ce-b2f45b79965f" .
+
+
+# ============================================================
+#  Organization
+# ============================================================
+
+<https://organisaties.overheid.nl/71117/Directoraat-generaal_Toeslagen> a cv:PublicOrganisation ;
+    dct:identifier "Directoraat-generaal_Toeslagen" ;
+    skos:prefLabel "Directoraat-generaal Toeslagen (DGTSL)"@nl ;
+    foaf:homepage <https://www.belastingdienst.nl/wps/wcm/connect/nl/toeslagen/toeslagen> ;
+    dct:spatial <https://publications.europa.eu/resource/authority/country/NLD> ;
+    foaf:logo <./assets/Directoraat-generaal_Toeslagen_logo.png> ;
+    schema:image <./assets/Directoraat-generaal_Toeslagen_logo.png>  .
+
+<https://publications.europa.eu/resource/authority/country/NLD> a dct:Location .
+
+
+# ============================================================
+#  Legal Resource
+# ============================================================
+
+<https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> a eli:LegalResource ;
+    dct:identifier "jci1.3:c:BWBR0018451&artikel=2" ;
+    dct:title "Wet op de zorgtoeslag"@nl ;
+    dct:description "Grondslag voor de aanspraak op zorgtoeslag (artikel 2), de vermogensgrens (artikel 3) en de ingangsmaand na de achttiende verjaardag (artikel 1, eerste lid, onderdeel c). De bedragen voor 2027 komen van de website van de Belastingdienst."@nl ;
+    cprmv:hasAnalysis <https://regels.overheid.nl/termen/WetsanalyseJAS> ;
+    cprmv:hasMethod <https://regels.overheid.nl/termen/Demo> ;
+    eli:is_realized_by <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2/2027-01-01>  .
+
+
+# ============================================================
+#  Temporal Rules
+# ============================================================
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/startdatum> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 001" ;
+    dct:title "Startdatum van het recht"@nl ;
+    dct:description "Het recht begint op de eerste dag van de kalendermaand na de maand waarin de aanvrager 18 jaar wordt (Wet op de zorgtoeslag, artikel 1, eerste lid, onderdeel c)."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/rechtmaanden> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 002" ;
+    dct:title "Aantal rechtmaanden in 2027"@nl ;
+    dct:description "Het aantal maanden vanaf de startdatum tot en met december 2027, met een minimum van 0 en een maximum van 12."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/toetsingsinkomen> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 003" ;
+    dct:title "Gezamenlijk toetsingsinkomen"@nl ;
+    dct:description "Het toetsingsinkomen over heel 2027 is het eigen inkomen. Bij een toeslagpartner wordt het inkomen van de partner daarbij opgeteld."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/inkomensgrens> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 004" ;
+    dct:title "Inkomensgrens"@nl ;
+    dct:description "Er is geen zorgtoeslag als het toetsingsinkomen hoger is dan 43.017 euro zonder toeslagpartner, of hoger dan 54.290 euro met toeslagpartner."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/vermogensgrens> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 005" ;
+    dct:title "Vermogensgrens"@nl ;
+    dct:description "Er is geen zorgtoeslag als het vermogen op 1 januari 2027 hoger is dan 119.122 euro zonder toeslagpartner, of samen hoger dan 158.748 euro met toeslagpartner (Wet op de zorgtoeslag, artikel 3)."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/overige-voorwaarden> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 006" ;
+    dct:title "Overige voorwaarden"@nl ;
+    dct:description "De aanvrager voldoet in alle rechtmaanden aan de voorwaarden voor verzekering, verblijf en detentie. Het model beoordeelt deze voorwaarden niet zelf, maar krijgt de uitkomst als invoer."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/maandbedrag> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 007" ;
+    dct:title "Indicatief maandbedrag"@nl ;
+    dct:description "Het maandbedrag volgt uit de afgeronde maandtabel 2027 van de Belastingdienst, met lineaire interpolatie tussen de tabelpunten en afronding op hele euro's. Tot en met een toetsingsinkomen van 30.500 euro geldt het hoogste bedrag: 140 euro zonder en 270 euro met toeslagpartner. Het bedrag is 0 als aan een voorwaarde niet is voldaan of als er geen rechtmaanden zijn."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+<https://regels.overheid.nl/register/toeslagen/zorgtoeslag-2027/jaarindicatie> a cpsv:Rule, cprmv:TemporalRule ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    dct:identifier "Zorgtoeslag 2027 - 008" ;
+    dct:title "Indicatie over 2027"@nl ;
+    dct:description "De indicatie over 2027 is het maandbedrag maal het aantal rechtmaanden."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date ;
+    cprmv:confidenceLevel "medium"  .
+
+
+# ============================================================
+#  Parameters
+# ============================================================
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-1> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Inkomensgrens zonder toeslagpartner"@nl ;
+    skos:notation "INKOMENSGRENS_ZONDER_PARTNER" ;
+    schema:value "43017"^^xsd:decimal ;
+    schema:unitCode "EUR" ;
+    dct:description "Hoogste toetsingsinkomen in 2027 zonder toeslagpartner."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-2> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Inkomensgrens met toeslagpartner"@nl ;
+    skos:notation "INKOMENSGRENS_MET_PARTNER" ;
+    schema:value "54290"^^xsd:decimal ;
+    schema:unitCode "EUR" ;
+    dct:description "Hoogste gezamenlijke toetsingsinkomen in 2027."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-3> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Vermogensgrens zonder toeslagpartner"@nl ;
+    skos:notation "VERMOGENSGRENS_ZONDER_PARTNER" ;
+    schema:value "119122"^^xsd:decimal ;
+    schema:unitCode "EUR" ;
+    dct:description "Hoogste vermogen op 1 januari 2027 zonder toeslagpartner."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-4> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Vermogensgrens met toeslagpartner"@nl ;
+    skos:notation "VERMOGENSGRENS_MET_PARTNER" ;
+    schema:value "158748"^^xsd:decimal ;
+    schema:unitCode "EUR" ;
+    dct:description "Hoogste gezamenlijke vermogen op 1 januari 2027."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-5> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Maximaal maandbedrag zonder toeslagpartner"@nl ;
+    skos:notation "MAXIMAAL_MAANDBEDRAG_ZONDER_PARTNER" ;
+    schema:value "140"^^xsd:decimal ;
+    schema:unitCode "EUR" ;
+    dct:description "Afgerond bedrag uit de maandtabel 2027."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-6> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Maximaal maandbedrag met toeslagpartner"@nl ;
+    skos:notation "MAXIMAAL_MAANDBEDRAG_MET_PARTNER" ;
+    schema:value "270"^^xsd:decimal ;
+    schema:unitCode "EUR" ;
+    dct:description "Afgerond bedrag uit de maandtabel 2027, voor beide partners samen."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+<https://regels.overheid.nl/parameters/zorgtoeslag-2027-indicatief/param-7> a cprmv:ParameterWaarde ;
+    skos:prefLabel "Meerderjarigheidsleeftijd"@nl ;
+    skos:notation "MEERDERJARIGHEIDSLEEFTIJD" ;
+    schema:value "18"^^xsd:decimal ;
+    schema:unitCode "NUM" ;
+    dct:description "Leeftijd waarna het recht op zorgtoeslag begint."@nl ;
+    cprmv:validFrom "2027-01-01"^^xsd:date ;
+    cprmv:validUntil "2027-12-31"^^xsd:date  .
+
+
+# ============================================================
+#  DMN Decision Model
+# ============================================================
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> a cprmv:DecisionModel ;
+    dct:identifier "zorgtoeslag_2027_indicatief" ;
+    dct:title "Zorgtoeslag_2027_indicatief_operaton_compat.dmn"@nl ;
+    cprmv:implements <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief> ;
+    dct:source <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/file> ;
+    cprmv:deploymentId "16b94441-ff76-11f1-85ce-b2f45b79965f" ;
+    cprmv:deployedAt "2026-12-24T08:43:28.231Z"^^xsd:dateTime ;
+    cprmv:implementedBy <https://operaton.open-regels.nl/engine-rest/decision-definition/key/zorgtoeslag_2027_indicatief/evaluate> ;
+    cprmv:lastTested "2026-12-24T08:44:13.128Z"^^xsd:dateTime ;
+    cprmv:testStatus "passed" ;
+    dct:description "DMN decision model for service evaluation"@nl .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/1> a cpsv:Input ;
+    dct:identifier "geboortedatum" ;
+    dct:title "geboortedatum"@nl ;
+    dct:type "Date" ;
+    schema:value "2009-07-06T12:00:00.000+0000" ;
+    cpsv:isRequiredBy <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/2> a cpsv:Input ;
+    dct:identifier "inkomen" ;
+    dct:title "inkomen"@nl ;
+    dct:type "Double" ;
+    schema:value 24000 ;
+    cpsv:isRequiredBy <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/3> a cpsv:Input ;
+    dct:identifier "partner" ;
+    dct:title "partner"@nl ;
+    dct:type "Boolean" ;
+    schema:value false ;
+    cpsv:isRequiredBy <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/4> a cpsv:Input ;
+    dct:identifier "partnerinkomen" ;
+    dct:title "partnerinkomen"@nl ;
+    dct:type "Double" ;
+    schema:value 0 ;
+    cpsv:isRequiredBy <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/5> a cpsv:Input ;
+    dct:identifier "vermogen" ;
+    dct:title "vermogen"@nl ;
+    dct:type "Double" ;
+    schema:value 5000 ;
+    cpsv:isRequiredBy <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/6> a cpsv:Input ;
+    dct:identifier "overigeVoorwaarden" ;
+    dct:title "overigeVoorwaarden"@nl ;
+    dct:type "Boolean" ;
+    schema:value true ;
+    cpsv:isRequiredBy <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/1> a cpsv:Output ;
+    dct:identifier "maandbedrag" ;
+    dct:title "maandbedrag"@nl ;
+    dct:type "Double" ;
+    schema:value 140 ;
+    cpsv:produces <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/2> a cpsv:Output ;
+    dct:identifier "startdatum" ;
+    dct:title "startdatum"@nl ;
+    dct:type "String" ;
+    schema:value "2027-08-01" ;
+    cpsv:produces <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/3> a cpsv:Output ;
+    dct:identifier "maanden" ;
+    dct:title "maanden"@nl ;
+    dct:type "Integer" ;
+    schema:value 5 ;
+    cpsv:produces <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/4> a cpsv:Output ;
+    dct:identifier "jaarindicatie" ;
+    dct:title "jaarindicatie"@nl ;
+    dct:type "Double" ;
+    schema:value 700 ;
+    cpsv:produces <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/5> a cpsv:Output ;
+    dct:identifier "status" ;
+    dct:title "status"@nl ;
+    dct:type "String" ;
+    schema:value "Indicatie op afgeronde maandtabel" ;
+    cpsv:produces <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn> .
+
+<https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/rules/Rule_zorgtoeslag_2027_resultaat> a cpsv:Rule, cprmv:DecisionRule ;
+    dct:identifier "Rule_zorgtoeslag_2027_resultaat" ;
+    dct:title "Decision rule Rule_zorgtoeslag_2027_resultaat"@nl ;
+    dct:description "Decision rule Rule_zorgtoeslag_2027_resultaat of the DMN decision model."@nl ;
+    cpsv:implements <https://wetten.overheid.nl/jci1.3:c:BWBR0018451&artikel=2> ;
+    cprmv:ruleType "decision-rule" ;
+    cprmv:confidence "medium" ;
+    cprmv:decisionTable "t_resultaat" ;
+    cprmv:rulesetType "decision-table" .
+
+# =====================================
+# NL-SBB Concept Definitions (DMN Variables)
+# =====================================
+
+<https://regels.overheid.nl/schemes/dmn-variables> a skos:ConceptScheme ;
+    dct:title "DMN Variabelen Begrippenkader"@nl ;
+    dct:description "Begrippenkader voor invoer- en uitvoervariabelen van DMN beslisregels in het RONL stelsel."@nl ;
+    dct:creator "RONL" ;
+    dct:created "2026-12-24"^^xsd:date .
+
+# Input Variable Concepts
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/geboortedatum> a skos:Concept ;
+    skos:prefLabel "Geboortedatum"@nl ;
+    skos:definition "Geboortedatum is een datumwaarde die als invoer dient voor de beslisregel."@nl ;
+    skos:notation "GEBO" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/1> ;
+    dct:type "dmn:InputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/geboortedatum> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/inkomen> a skos:Concept ;
+    skos:prefLabel "Inkomen"@nl ;
+    skos:definition "Inkomen is een waarde die als invoer dient voor de beslisregel."@nl ;
+    skos:notation "INKO" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/2> ;
+    dct:type "dmn:InputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/inkomen> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/partner> a skos:Concept ;
+    skos:prefLabel "Partner"@nl ;
+    skos:definition "Partner is een ja/nee waarde die als invoer dient voor de beslisregel."@nl ;
+    skos:notation "PART" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/3> ;
+    dct:type "dmn:InputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/partner> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/partnerinkomen> a skos:Concept ;
+    skos:prefLabel "Partnerinkomen"@nl ;
+    skos:definition "Partnerinkomen is een waarde die als invoer dient voor de beslisregel."@nl ;
+    skos:notation "PART1" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/4> ;
+    dct:type "dmn:InputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/partnerinkomen> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/vermogen> a skos:Concept ;
+    skos:prefLabel "Vermogen"@nl ;
+    skos:definition "Vermogen is een waarde die als invoer dient voor de beslisregel."@nl ;
+    skos:notation "VERM" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/5> ;
+    dct:type "dmn:InputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/vermogen> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/overigeVoorwaarden> a skos:Concept ;
+    skos:prefLabel "Overige Voorwaarden"@nl ;
+    skos:definition "Overige Voorwaarden is een ja/nee waarde die als invoer dient voor de beslisregel."@nl ;
+    skos:notation "OV" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/input/6> ;
+    dct:type "dmn:InputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/overigeVoorwaarden> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+# Output Variable Concepts
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/maandbedrag> a skos:Concept ;
+    skos:prefLabel "Maandbedrag"@nl ;
+    skos:definition "Maandbedrag is een waarde die als uitvoer wordt gegenereerd door de beslisregel."@nl ;
+    skos:notation "MAAN" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/1> ;
+    dct:type "dmn:OutputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/maandbedrag> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/startdatum> a skos:Concept ;
+    skos:prefLabel "Startdatum"@nl ;
+    skos:definition "Startdatum is een tekstuele waarde die als uitvoer wordt gegenereerd door de beslisregel."@nl ;
+    skos:notation "STAR" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/2> ;
+    dct:type "dmn:OutputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/startdatum> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/maanden> a skos:Concept ;
+    skos:prefLabel "Maanden"@nl ;
+    skos:definition "Maanden is een numerieke waarde die als uitvoer wordt gegenereerd door de beslisregel."@nl ;
+    skos:notation "MAAN1" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/3> ;
+    dct:type "dmn:OutputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/maanden> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/jaarindicatie> a skos:Concept ;
+    skos:prefLabel "Jaarindicatie"@nl ;
+    skos:definition "Jaarindicatie is een waarde die als uitvoer wordt gegenereerd door de beslisregel."@nl ;
+    skos:notation "JAAR" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/4> ;
+    dct:type "dmn:OutputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/jaarindicatie> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
+<https://regels.overheid.nl/concepts/zorgtoeslag2027indicatief/status> a skos:Concept ;
+    skos:prefLabel "Status"@nl ;
+    skos:definition "Status is een tekstuele waarde die als uitvoer wordt gegenereerd door de beslisregel."@nl ;
+    skos:notation "STAT" ;
+    dct:subject <https://regels.overheid.nl/services/zorgtoeslag-2027-indicatief/dmn/output/5> ;
+    dct:type "dmn:OutputVariable" ;
+    skos:exactMatch <https://regels.overheid.nl/concepts/status> ;
+    skos:inScheme <https://regels.overheid.nl/schemes/dmn-variables> .
+
