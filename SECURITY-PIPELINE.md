@@ -269,7 +269,7 @@ with no box ticked, because nothing made the boxes matter. Here that was
 `keycloak-js` (#239), assessed after the fact: kept, held at 23 to match the
 Keycloak 23 server, with its move to 26 tracked in #275.
 
-`scripts/dependency-gate.mjs` (the same file in all three) runs in the required
+`scripts/dependency-gate.mjs` runs in the required
 `lockfile-review` job and fails the pull request when an entry is missing,
 malformed, or contradicts the evidence it gathers itself from the npm registry,
 the GitHub API and the lockfile: an entry may not claim a criterion holds that
@@ -277,8 +277,30 @@ the evidence says does not, every unmet criterion and `needed` need a sentence,
 the assessed major must match the locked one, and a cited issue must be open.
 The same step fails a package version younger than the 14-day cooldown
 (`minReleaseAgeDays` in `lockfile-review.json`), whatever wrote the lockfile.
-The rules are in linked-data-explorer's
+The new direct dependencies are read from `package.json`, so the job also runs
+in full when only that file changed. The rules are in linked-data-explorer's
 [`docs/dependency-criteria.md`](https://github.com/sgort/linked-data-explorer/blob/acc/docs/dependency-criteria.md#adding-a-dependency-r1).
+
+Besides the register and the cooldown, the job fails on the following, and no
+override covers these:
+
+- a package whose address is not the npm registry's tarball of exactly that name and
+  version, or that has no integrity hash. Only a package inside the tarball of another one,
+  which lists it in `bundleDependencies`, may be without both;
+- another address, hash or `bundleDependencies` for a version that was already there, or a
+  hash or `bundleDependencies` of a new version that differs from what the registry
+  publishes;
+- a link to anything but a directory of the project that the lockfile describes, or a
+  package with a lockfile of its own;
+- a second npm lockfile, or an `npm-shrinkwrap.json`, anywhere in the repository;
+- a `package.json`, lockfile, register or `lockfile-review.json` that is not a regular file
+  in git, but a symbolic link for example;
+- dependencies in a `package.json` that differ from the copy of them in the lockfile.
+
+New install scripts, new aliases (a package under another name), new links,
+downgrades and licences are listed for the reviewer and do not fail the check.
+When the job stops before it has a report, the comment says that the review
+could not run and links to the job log.
 
 There is no label a person can set and no bypass. A person's urgent fix goes
 through a committed override with an open issue (an issue, not a pull request):
@@ -297,10 +319,9 @@ each young version in a _Cooldown exceptions_ section of the comment and job
 summary. The quarterly review lists open overrides, replacements and the
 previous quarter's security exceptions until they are dealt with.
 
-Two limits are known: the job runs the pull request's own copy of the gate, and
+One limit is known: the job runs the pull request's own copy of the gate, and
 the rulesets require no approvals, so a pull request can weaken the gate by
-editing it; and a lockfile entry hand-marked `"inBundle": true` skips the
-origin, integrity and cooldown checks. Both show in the diff.
+editing it. The diff shows that.
 
 ## Exceptions
 
