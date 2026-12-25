@@ -1,0 +1,1410 @@
+[
+  {
+    "name": "TC1_Leeswijzer_example_turns_18_July_2027",
+    "expected": "maandbedrag=140, jaarindicatie=700, startdatum=2027-08-01, maanden=5, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-07-06T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC2_Single_zero_income_maximum",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC3_Single_income_30500_last_maximum_point",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 30500,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC4_Single_income_35000_table_point",
+    "expected": "maandbedrag=93, jaarindicatie=1116, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 35000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC5_Single_income_35200_interpolated",
+    "expected": "maandbedrag=91, jaarindicatie=1092, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 35200,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC6_Single_income_31250_half_rounds_to_even",
+    "expected": "maandbedrag=136, jaarindicatie=1632, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 31250,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC7_Single_income_43000_last_table_point",
+    "expected": "maandbedrag=2, jaarindicatie=24, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 43000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC8_Single_income_43017_at_limit",
+    "expected": "maandbedrag=2, jaarindicatie=24, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 43017,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC9_Single_income_43018_above_limit",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Inkomen of vermogen boven grens'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 43018,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC10_Single_income_100000_beyond_table",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Inkomen of vermogen boven grens'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 100000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC11_Single_partner_income_is_ignored",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 40000,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC12_Single_partner_income_may_be_empty",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": null,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC13_Partner_joint_income_30000_maximum",
+    "expected": "maandbedrag=270, jaarindicatie=3240, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 18000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 12000,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC14_Partner_joint_income_35000_table_point",
+    "expected": "maandbedrag=223, jaarindicatie=2676, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 20000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 15000,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC15_Partner_joint_income_43018_allowed_with_partner",
+    "expected": "maandbedrag=131, jaarindicatie=1572, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 43018,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC16_Partner_all_income_from_partner",
+    "expected": "maandbedrag=108, jaarindicatie=1296, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 45000,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC17_Partner_joint_income_54290_at_limit",
+    "expected": "maandbedrag=2, jaarindicatie=24, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 30000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 24290,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC18_Partner_joint_income_54291_above_limit",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Inkomen of vermogen boven grens'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 30000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 24291,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC19_Single_assets_119122_at_limit",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 119122,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC20_Single_assets_119123_above_limit",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Inkomen of vermogen boven grens'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 119123,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC21_Partner_assets_119123_allowed_with_partner",
+    "expected": "maandbedrag=270, jaarindicatie=3240, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 119123,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC22_Partner_assets_158748_at_limit",
+    "expected": "maandbedrag=270, jaarindicatie=3240, startdatum=2008-06-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 158748,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC23_Partner_assets_158749_above_limit",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Inkomen of vermogen boven grens'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 158749,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC24_Turns_18_December_2026_full_year",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2027-01-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2008-12-31T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC25_Turns_18_January_2027_starts_February",
+    "expected": "maandbedrag=140, jaarindicatie=1540, startdatum=2027-02-01, maanden=11, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-01-01T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC26_Turns_18_on_first_day_of_July_starts_August",
+    "expected": "maandbedrag=140, jaarindicatie=700, startdatum=2027-08-01, maanden=5, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-07-01T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC27_Turns_18_on_last_day_of_July_starts_August",
+    "expected": "maandbedrag=140, jaarindicatie=700, startdatum=2027-08-01, maanden=5, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-07-31T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC28_Turns_18_November_2027_one_month",
+    "expected": "maandbedrag=140, jaarindicatie=140, startdatum=2027-12-01, maanden=1, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-11-30T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC29_Turns_18_December_2027_no_months",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2028-01-01, maanden=0, status='Geen rechtmaanden in 2027'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-12-01T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC30_Turns_18_after_2027_no_months",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2030-04-01, maanden=0, status='Geen rechtmaanden in 2027'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2012-03-10T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC31_Born_on_leap_day",
+    "expected": "maandbedrag=140, jaarindicatie=1680, startdatum=2026-03-01, maanden=12, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2008-02-29T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC32_Turns_18_May_2027_with_partner",
+    "expected": "maandbedrag=223, jaarindicatie=1561, startdatum=2027-06-01, maanden=7, status='Indicatie op afgeronde maandtabel'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2009-05-20T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 11000,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC33_Other_conditions_not_met",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Overige voorwaarden niet vervuld'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": false,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC34_Other_conditions_reported_before_limits",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2008-06-01, maanden=12, status='Overige voorwaarden niet vervuld'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 60000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": false,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC35_No_months_reported_before_other_conditions",
+    "expected": "maandbedrag=0, jaarindicatie=0, startdatum=2030-04-01, maanden=0, status='Geen rechtmaanden in 2027'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "2012-03-10T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": false,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC36_Invalid_birth_date_missing",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=null, maanden=null, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": null,
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC37_Invalid_income_missing",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": null,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC38_Invalid_income_negative",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": -1,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC39_Invalid_partner_missing",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": null,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC40_Invalid_partner_income_missing",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": null,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC41_Invalid_partner_income_negative",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": true,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": -1,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC42_Invalid_assets_missing",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": null,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC43_Invalid_assets_negative",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": -1,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": true,
+          "type": "Boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "TC44_Invalid_other_conditions_missing",
+    "expected": "maandbedrag=null, jaarindicatie=null, startdatum=2008-06-01, maanden=12, status='Controleer invoer'",
+    "requestBody": {
+      "variables": {
+        "geboortedatum": {
+          "value": "1990-05-15T12:00:00.000+0000",
+          "type": "Date"
+        },
+        "inkomen": {
+          "value": 24000,
+          "type": "Double"
+        },
+        "partner": {
+          "value": false,
+          "type": "Boolean"
+        },
+        "partnerinkomen": {
+          "value": 0,
+          "type": "Double"
+        },
+        "vermogen": {
+          "value": 5000,
+          "type": "Double"
+        },
+        "overigeVoorwaarden": {
+          "value": null,
+          "type": "Boolean"
+        }
+      }
+    }
+  }
+]

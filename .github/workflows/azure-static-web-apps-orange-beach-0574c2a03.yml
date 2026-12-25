@@ -155,6 +155,9 @@ jobs:
           # without this, .env.production points ACC at the PROD Keycloak, and
           # config.js would tell the browser so.
           VITE_KEYCLOAK_URL: https://acc.keycloak.open-regels.nl
+          # And to the engine (ronl-business-api#547): ACC has its own. Without this,
+          # rules published from ACC would name the PROD engine.
+          VITE_OPERATON_URL: https://acc.operaton.open-regels.nl
           # Build provenance, surfaced in the Changelog tab. The version
           # there is bumped by hand and identifies a release, not a build of
           # it: ACC and PROD can serve different builds of the same version,
@@ -173,7 +176,7 @@ jobs:
           npm run build
           test -f dist/index.html || { echo "::error::dist/index.html not found after build"; exit 1; }
       # What this job is about to ship, checked before anything is deployed:
-      # dist/config.js must name this tier's backend and Keycloak, and no
+      # dist/config.js must name this tier's backend, Keycloak and engine, and no
       # hostname may be inlined in the bundle. A config.js built from the wrong
       # .env.* (PROD values in ACC) or a hostname that crept back into src/
       # fails here, below the deploy. The URLs are literals, not ${{ }}: they
@@ -184,7 +187,8 @@ jobs:
           --app runtime-config.json
           --expect backendUrl=https://acc.backend.linkeddata.open-regels.nl
           --expect keycloakUrl=https://acc.keycloak.open-regels.nl
-          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,operaton.open-regels.nl
+          --expect operatonUrl=https://acc.operaton.open-regels.nl
+          --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.operaton.open-regels.nl,operaton.open-regels.nl
       # The stack-free journeys (#303), on the dist/ just built and about to be
       # deployed, served by `vite preview`. A step in this job, not a job of its
       # own: this job runs on !cancelled(), so it would deploy after a separate
@@ -202,8 +206,8 @@ jobs:
         run: npm run test:e2e:stack-free
       # The DMN journeys (#305): validate, deploy and evaluate against an LDE
       # stack this job starts itself -- backend, Keycloak with the CI realm,
-      # Operaton -- never ACC or PROD, which share operaton.open-regels.nl with
-      # production. Against the dev server on :3000, not dist/: the bundle about
+      # Operaton -- never the engine of ACC or PROD, where real rules are
+      # deployed. Against the dev server on :3000, not dist/: the bundle about
       # to ship calls the ACC or PROD backend it was built for. A failure here
       # stops the deploy below. The action is pinned by a commit on LDE's acc
       # (LDE creates no git tags) and bumped by hand; check-supply-chain

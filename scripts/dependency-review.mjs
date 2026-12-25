@@ -13,8 +13,8 @@
  * Reads package-lock.json, which carries its own copy of every manifest, and
  * asks the npm registry and the GitHub API. Installs nothing.
  *
- * The same file in linked-data-explorer, ttl-editor and ronl-business-api.
- * Copied from linked-data-explorer 67bd0ae.
+ * What the registry says about a package is written as code, so that it cannot
+ * mention anyone or add markup. The same file in lvg, ttl-editor and pa.
  *
  * Usage:
  *   node scripts/dependency-review.mjs [--out review.md] [--quarter 2026-Q4]
@@ -49,9 +49,10 @@ export function packagesFromLockfile(doc) {
   const rows = [];
   for (const [name, places] of directDependencies(doc)) {
     const manifests = [...new Set(places.map((p) => p.manifest))].sort();
+    const dir = places.find((p) => p.alias)?.alias ?? name;
     const installed =
-      doc.packages[`node_modules/${name}`] ??
-      places.map((p) => doc.packages[`${p.manifest}/node_modules/${name}`]).find(Boolean) ??
+      doc.packages[`node_modules/${dir}`] ??
+      places.map((p) => doc.packages[`${p.manifest}/node_modules/${dir}`]).find(Boolean) ??
       {};
     rows.push({
       name,
@@ -112,7 +113,7 @@ export function assess(e, now, allow) {
   if (e.error) return { fail: [e.error], check: [] };
   const fail = [];
   const check = [];
-  if (e.deprecated) fail.push(`deprecated: ${e.deprecated}`);
+  if (e.deprecated) fail.push(`deprecated: ${code(e.deprecated)}`);
   if (e.archived === true) fail.push('repository archived');
   if (!e.lastRelease) check.push('no release date recorded');
   else {
@@ -130,7 +131,7 @@ export function assess(e, now, allow) {
   }
   if (!e.licence) check.push('no licence recorded');
   else if (!licenceAllowed(e.licence, allow)) {
-    check.push(`licence ${e.licence} not on the allow-list`);
+    check.push(`licence ${code(e.licence)} not on the allow-list`);
   }
   return { fail, check };
 }
@@ -143,6 +144,8 @@ const code = (s) =>
     .replace(/[\r\n]+/g, ' ')
     .replace(/`/g, "'")}\``;
 const text = (s) => String(s).replace(/[\r\n]+/g, ' ');
+// A pipe would end a table cell early, also inside a code span.
+const cell = (s) => s.replace(/\|/g, '\\|');
 const day = (iso) => (iso ? String(iso).slice(0, 10) : '—');
 
 function flagged(row, reasons) {
@@ -192,7 +195,7 @@ function securitySection(quarter, exceptions, error) {
   else if (!exceptions?.length) lines.push('None.');
   else {
     for (const x of exceptions) {
-      lines.push(`- #${x.number} ${text(x.title)} — merged ${day(x.mergedAt)}`);
+      lines.push(`- #${x.number} ${code(x.title)} — merged ${day(x.mergedAt)}`);
     }
   }
   return [...lines, ''];
@@ -217,12 +220,17 @@ export function renderReview({
   const table = [...rows].sort(order).map((r) => {
     const e = r.evidence ?? {};
     const flags = [...r.verdict.fail, ...r.verdict.check].map(text).join('; ');
-    return (
-      `| ${code(r.name)} | ${code(r.version ?? '?')} | ` +
-      `${r.production ? 'production' : 'dev'} | ${day(e.lastRelease)} | ` +
-      `${e.maintainers ?? '—'} | ${e.licence ? code(e.licence) : '—'} | ` +
-      `${r.installScript ? 'yes' : ''} | ${flags || '✓'} |`
-    );
+    const cells = [
+      code(r.name),
+      code(r.version ?? '?'),
+      r.production ? 'production' : 'dev',
+      day(e.lastRelease),
+      e.maintainers ?? '—',
+      e.licence ? code(e.licence) : '—',
+      r.installScript ? 'yes' : '',
+      flags || '✓',
+    ];
+    return `| ${cells.map((c) => cell(String(c))).join(' | ')} |`;
   });
   return [
     `## Quarterly dependency review — ${quarter}`,

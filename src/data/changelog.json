@@ -2,6 +2,89 @@
   "versions": [
     {
       "format": "commits",
+      "version": "2026.12.6",
+      "status": "Released",
+      "date": "25 dec 2026",
+      "commits": [
+        {
+          "sha": "974e584",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "Rules published on ACC name ACC's own Operaton engine",
+          "details": [
+            "ACC has its own Operaton engine since 25 December 2026. Rules published from the editor on ACC now name that engine as the place where they run (cprmv:implementedBy), instead of the engine PROD uses. Rules published earlier keep the address they were published with. PROD does not change.",
+            "The address is set in the ACC workflow, because the ACC build does not read .env.acceptance. Both workflows now also check the engine address before a deploy, so a build that names the other tier's engine is refused."
+          ]
+        },
+        {
+          "sha": "9c64ba5",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update lucide-react to 1.90.0 (#347)",
+          "details": ["The icon library the editor ships with, from 1.88.0. Lockfile only."]
+        },
+        {
+          "sha": "34327c7",
+          "author": "Steven Gort",
+          "type": "ci",
+          "subject": "The lockfile review compares locked packages with the npm registry and package.json",
+          "details": [
+            "The required check lockfile-review now verifies that a lock file installs exactly what it says: every package must have the registry's address for its own name and version, and a new version must have the hash the registry publishes. A difference between package.json and the lock file fails the check, as does a second npm lock file, an npm-shrinkwrap.json, or a reviewed file that is not a regular file in git. New aliases and links are listed for the reviewer.",
+            "When the check stops before it has a report, the comment on the pull request says so and links to the job log. Nothing changes for an ordinary update made with npm or by Renovate, and the application behaves as before."
+          ]
+        },
+        {
+          "sha": "57717b8",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "New example: the indicative Zorgtoeslag 2027",
+          "details": [
+            "An example service for the 2027 healthcare allowance (zorgtoeslag) under examples/organizations/toeslagen/2027-trial: a Turtle file that can be imported and published as is, the DMN, and 44 test cases for the DMN tab. The app itself does not change.",
+            "The supplied DMN could not run in Operaton and is kept unchanged; the _operaton_compat copy can, and adds one end decision that returns all five results. It carries version tag 2027.1, so the service is published as a version of the rules.",
+            "The amounts are an indication: the DMN interpolates the rounded monthly table of the Belastingdienst. Compared with the formula in the Wet op de zorgtoeslag and the published 2027 figures, it is at most EUR 1.79 a month too low and EUR 0.56 too high."
+          ]
+        },
+        {
+          "sha": "cdfb1e3",
+          "author": "Steven Gort",
+          "type": "chore",
+          "subject": "The four decisions of Flevoland's Tree Felling example are in one folder",
+          "details": [
+            "examples/organizations/flevoland/ now holds all four decisions the Tree Felling permit example calls, so they can be uploaded from one folder in the DMN tab. AwbCompletenessCheck moved there unchanged from thuisbatterij/, because both examples use it.",
+            "New is archives-act-retention.dmn, the Archiefwet retention decision that is called when a process closes. Without it, a caseworker cannot complete the final Awb 3:6 task in the RONL Business API."
+          ]
+        },
+        {
+          "sha": "8c156f7",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update Node.js to 24.24.0 (#345)",
+          "details": [
+            "The Node version for local development (.nvmrc) and four CI workflows, from 24.23.0. The container image still builds and runs on 24.23.0. Developers need Node 24.24.0 installed."
+          ]
+        },
+        {
+          "sha": "5e12a0c",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update vite to 8.4.2 (#346)",
+          "details": [
+            "The build tool, from 8.4.1, with its bundler Rolldown from 1.3.4 to 1.4.0. Lockfile only."
+          ]
+        },
+        {
+          "sha": "d4cfba2",
+          "author": "renovate[bot]",
+          "type": "chore",
+          "subject": "Update lint-staged to 17.7.0 (#343)",
+          "details": [
+            "Runs the checks on staged files at commit, from 17.6.3. Development only, lockfile only."
+          ]
+        }
+      ]
+    },
+    {
+      "format": "commits",
       "version": "2026.12.5",
       "status": "Released",
       "date": "19 dec 2026",
