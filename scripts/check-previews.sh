@@ -25,7 +25,9 @@
 #
 # Apps are found from the deploy workflows' own file names,
 # azure-static-web-apps-<hostname>.yml, so nothing here names a subscription,
-# resource group or app.
+# resource group or app. Every enabled subscription of the login is searched, so
+# the result does not depend on which one is az's default, and the default is
+# not changed.
 #
 # Exit 0 when every preview belongs to an open pull request. Exit 1 on any
 # orphan, and whenever something could not be checked -- a missing tool, no
@@ -78,6 +80,26 @@ fi
 echo "check-previews: preview environments against open pull requests"
 echo
 
+# Every Static Web App the login can see, one per line: hostname, name, resource
+# group, subscription id. A subscription that cannot be listed (an expired
+# sign-in to its tenant, say) is only a problem when an app is not found.
+subs=$(az account list --query "[?state=='Enabled'].[id, name]" -o tsv 2>/dev/null | tr -d '\r') || subs=""
+if [ -z "$subs" ]; then
+  echo "check-previews: cannot list Azure subscriptions. Nothing was compared." >&2
+  exit 1
+fi
+apps=""
+unlisted=""
+while IFS=$'\t' read -r sub sub_name; do
+  if found=$(az staticwebapp list --subscription "$sub" \
+    --query "[].[defaultHostname, name, resourceGroup, '$sub']" \
+    -o tsv 2>/dev/null </dev/null | tr -d '\r'); then
+    apps+="$found"$'\n'
+  else
+    unlisted+="${unlisted:+, }$sub_name"
+  fi
+done <<<"$subs"
+
 orphans=0
 unchecked=0
 
@@ -89,18 +111,18 @@ for wf in "${workflows[@]}"; do
 
   # The default hostname starts with the stem the workflow file is named after:
   # orange-beach-0574c2a03.3.azurestaticapps.net.
-  app=$(az staticwebapp list \
-    --query "[?starts_with(defaultHostname, '${stem}.')].[name, resourceGroup]" \
-    -o tsv 2>/dev/null | head -1 || true)
+  app=$(awk -F'\t' -v host="${stem}." 'index($1, host) == 1 && !n++' <<<"$apps")
   if [ -z "$app" ]; then
-    printf '  %s: no Static Web App with hostname %s.* in the current subscription\n' "$label" "$stem"
+    printf '  %s: no Static Web App with hostname %s.* in any subscription of this login\n' "$label" "$stem"
+    if [ -n "$unlisted" ]; then
+      printf '    could not be listed: %s (az login to its tenant, then retry)\n' "$unlisted"
+    fi
     unchecked=$((unchecked + 1))
     continue
   fi
-  name=$(printf '%s' "$app" | cut -f1)
-  rg=$(printf '%s' "$app" | cut -f2)
+  IFS=$'\t' read -r _ name rg sub <<<"$app"
 
-  if ! envs=$(az staticwebapp environment list -n "$name" -g "$rg" \
+  if ! envs=$(az staticwebapp environment list -n "$name" -g "$rg" --subscription "$sub" \
     --query "[?name!='default'].[name, sourceBranch]" -o tsv 2>/dev/null); then
     printf '  %s: cannot list environments of %s\n' "$label" "$name"
     unchecked=$((unchecked + 1))
@@ -122,8 +144,8 @@ for wf in "${workflows[@]}"; do
       printf '    #%-5s open     %s\n' "$env" "$branch"
     else
       printf '    #%-5s ORPHAN   %s — pull request #%s is not open\n' "$env" "$branch" "$env"
-      printf '           az staticwebapp environment delete -n %s -g %s --environment-name %s --yes\n' \
-        "$name" "$rg" "$env"
+      printf '           az staticwebapp environment delete -n %s -g %s --subscription %s --environment-name %s --yes\n' \
+        "$name" "$rg" "$sub" "$env"
       orphans=$((orphans + 1))
     fi
   done <<<"$envs"
