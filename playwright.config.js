@@ -77,7 +77,7 @@ const isCI = Boolean(process.env.CI);
  *
  *   E2E_BASE_URL=https://acc.cpsv-editor.open-regels.nl \
  *   E2E_BACKEND_URL=https://acc.backend.linkeddata.open-regels.nl \
- *   E2E_OPERATON_URL=https://operaton.open-regels.nl \
+ *   E2E_OPERATON_URL=https://acc.operaton.open-regels.nl \
  *   npm run test:e2e
  *
  * In PowerShell the inline prefix is not a thing; set them first:
@@ -89,10 +89,9 @@ const isCI = Boolean(process.env.CI);
  * which is worth typing out rather than aliasing.
  *
  * KNOW WHAT THIS WRITES TO. The journeys are not read-only: they upload a DMN,
- * click Deploy to Operaton and evaluate it. .env.acceptance and .env.production
- * name the SAME engine, https://operaton.open-regels.nl, so a run against
- * acceptance deploys a real version of that decision key into the engine
- * production also evaluates against. Locally this does not arise --
+ * click Deploy to Operaton and evaluate it. A run against
+ * acceptance deploys a real version of that decision key into ACC's engine,
+ * https://acc.operaton.open-regels.nl, which everyone on ACC uses. Locally this does not arise --
  * .env.development points at localhost:8081.
  *
  * And note what a deployed target does not let you change: the app calls the

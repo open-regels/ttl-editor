@@ -18,7 +18,7 @@ const local = {
 };
 const acceptance = {
   backend: 'https://acc.backend.linkeddata.open-regels.nl',
-  operaton: 'https://operaton.open-regels.nl',
+  operaton: 'https://acc.operaton.open-regels.nl',
   keycloak: 'https://acc.keycloak.open-regels.nl',
 };
 
