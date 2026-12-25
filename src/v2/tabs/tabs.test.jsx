@@ -1,0 +1,790 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { beforeAll, vi } from 'vitest';
+
+import { loadMethods, lookUpRuleset, newerVersion } from '../cprmv';
+import answers from '../fixtures/cprmv-answers.json';
+import { organisationByIri, rulesetById } from '../fixtures/registry';
+import { attachRuleset, exampleDraft } from '../model';
+import { describeOrganisation, searchOrganisations } from '../organisations';
+import { BUILT_IN_TOP, loadTopList } from '../themes';
+import ChannelsTab from './ChannelsTab';
+import InsightTab from './InsightTab';
+import RulesetsTab from './RulesetsTab';
+import ServiceTab from './ServiceTab';
+
+/** Renders one tab on a draft, the way V2App does, and exposes the draft. */
+function Harness({ Tab, initial }) {
+  const [draft, setDraft] = useState(initial);
+  const update = (mutate) =>
+    setDraft((current) => {
+      const next = structuredClone(current);
+      mutate(next);
+      return next;
+    });
+  return (
+    <>
+      <Tab draft={draft} update={update} />
+      <output aria-label="draft">{JSON.stringify(draft)}</output>
+    </>
+  );
+}
+
+const draftNow = () => JSON.parse(screen.getByLabelText('draft').textContent);
+const renderTab = (Tab, mutate = () => {}) => {
+  const initial = exampleDraft();
+  mutate(initial);
+  return render(<Harness Tab={Tab} initial={initial} />);
+};
+const attach = (draft, id, process = 'execution', role = 'follows') =>
+  draft.rulesets.push({ id, process, role });
+const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
+const VARIANT = 'DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1';
+const reuseIsde = (d) => attachRuleset(d, ISDE, 'execution', 'follows');
+
+/** A fetch that answers with an image of the given type, or fails. */
+const fetchAnswering = (type, { ok = true } = {}) =>
+  vi.fn(async () => ({
+    ok,
+    status: ok ? 200 : 404,
+    blob: async () => new Blob(['img'], { type }),
+  }));
+
+describe('ServiceTab, required services', () => {
+  test('the derived ones say which ruleset causes them', () => {
+    renderTab(ServiceTab, reuseIsde);
+    expect(screen.getByText(/it produced/)).toHaveTextContent(`it produced ${ISDE}`);
+  });
+
+  test('one of the organisation’s services is added by hand, and removed again', () => {
+    renderTab(ServiceTab);
+    expect(screen.getByText('None: no ruleset comes from another service.')).toBeInTheDocument();
+    const pick = screen.getByLabelText("A service of the organisation's catalog");
+    // the service itself is not offered
+    expect(
+      within(pick)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual([
+      "Add one of Provincie Flevoland's services…",
+      'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+    ]);
+    fireEvent.change(pick, {
+      target: {
+        value:
+          'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+      },
+    });
+    expect(draftNow().requires).toEqual([
+      'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+    ]);
+    expect(
+      screen.queryByLabelText("A service of the organisation's catalog")
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remove required service Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+      })
+    );
+    expect(draftNow().requires).toEqual([]);
+  });
+
+  test('a pasted IRI is added once, and only an http(s) one', () => {
+    renderTab(ServiceTab, (d) => (d.organisation = { ...d.organisation, iri: 'https://x/org' }));
+    expect(
+      screen.queryByLabelText("A service of the organisation's catalog")
+    ).not.toBeInTheDocument();
+    const field = screen.getByLabelText('The IRI of a required service');
+    const add = screen.getByRole('button', { name: 'Add the pasted service' });
+    fireEvent.change(field, { target: { value: 'not an iri' } });
+    expect(add).toBeDisabled();
+    fireEvent.change(field, { target: { value: ' https://example.org/svc/ ' } });
+    fireEvent.click(add);
+    expect(draftNow().requires).toEqual(['https://example.org/svc/']);
+    expect(field).toHaveValue('');
+    // the IRI is its title where the catalog does not know it
+    expect(screen.getByText('https://example.org/svc/')).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: 'https://example.org/svc/' } });
+    expect(add).toBeDisabled();
+  });
+});
+
+describe('ServiceTab', () => {
+  test('a chosen theme is switched off again', () => {
+    renderTab(ServiceTab);
+    fireEvent.click(screen.getByRole('button', { name: 'Wonen' }));
+    expect(draftNow().themes).toEqual(['c_d363776f']);
+  });
+
+  test('theme groups start closed; choosing one opens it, closing it drops its narrower themes', async () => {
+    renderTab(ServiceTab, (d) => (d.themes = []));
+    const wonen = screen.getByRole('button', { name: 'Wonen' });
+    expect(wonen).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Woningmarkt' })).not.toBeInTheDocument();
+
+    fireEvent.click(wonen);
+    expect(draftNow().themes).toEqual(['c_124eaf3a']);
+    const group = screen.getByRole('group', { name: 'Narrower themes of Wonen' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Woningmarkt' }));
+    expect(draftNow().themes).toEqual(['c_124eaf3a', 'c_17a86a17']);
+    expect(screen.getByRole('button', { name: 'Woningmarkt' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Woningmarkt' }));
+    expect(draftNow().themes).toEqual(['c_124eaf3a']);
+    fireEvent.click(screen.getByRole('button', { name: 'Woningmarkt' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wonen' }));
+    expect(draftNow().themes).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Woningmarkt' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByText(/The TOOI resolver did not answer: the TOP list is the copy/)
+    ).toBeInTheDocument();
+  });
+
+  test('a narrower theme alone keeps its group open; a theme outside the list can be removed', () => {
+    renderTab(ServiceTab, (d) => (d.themes = ['c_17a86a17', 'c_00000000']));
+    expect(screen.getByRole('button', { name: 'Wonen' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Woningmarkt' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /remove .*c_00000000/ }));
+    expect(draftNow().themes).toEqual(['c_17a86a17']);
+  });
+
+  test('says when the TOP list comes from the resolver', async () => {
+    loadTopList.mockResolvedValueOnce({ concepts: BUILT_IN_TOP, source: 'resolver' });
+    renderTab(ServiceTab);
+    expect(
+      await screen.findByText('The TOP list as the TOOI resolver gives it today.')
+    ).toBeInTheDocument();
+  });
+
+  test('says when the organisation search or the description fails', async () => {
+    renderTab(ServiceTab, (d) => (d.organisation = null));
+    const search = screen.getByLabelText('Search an organisation');
+    searchOrganisations.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(search, { target: { value: 'utrecht' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('The search failed: offline.');
+
+    fireEvent.change(search, { target: { value: 'gm0344' } });
+    describeOrganisation.mockRejectedValueOnce(new Error('ROO answered 500'));
+    fireEvent.click(await screen.findByRole('button', { name: /Gemeente Utrecht/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Gemeente Utrecht could not be described: ROO answered 500. Try again.'
+    );
+    expect(screen.getByRole('button', { name: /Gemeente Utrecht/ })).toBeEnabled();
+    expect(draftNow().organisation).toBeNull();
+  });
+
+  test('keywords: Add takes the chosen language; empty and duplicate keywords are ignored', () => {
+    renderTab(ServiceTab);
+    const input = screen.getByLabelText('New keyword');
+    const count = () => draftNow().keywords.length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(count()).toBe(4);
+
+    fireEvent.change(input, { target: { value: 'thuisbatterij' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(count()).toBe(4);
+
+    fireEvent.change(input, { target: { value: 'battery' } });
+    fireEvent.keyDown(input, { key: 'a' });
+    expect(count()).toBe(4);
+    fireEvent.change(screen.getByLabelText('Keyword language'), { target: { value: 'en' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(draftNow().keywords.at(-1)).toEqual({ value: 'battery', lang: 'en' });
+  });
+
+  test('the short name is kept to IRI-safe characters', () => {
+    renderTab(ServiceTab);
+    fireEvent.change(screen.getByLabelText('Short name'), { target: { value: 'Thuis Batterij!' } });
+    expect(draftNow().slug).toBe('thuis-batterij-');
+  });
+
+  test('organisations are found by name or by code, and a choice stores the organisation', async () => {
+    renderTab(ServiceTab, (d) => (d.organisation = null));
+    const search = screen.getByLabelText('Search an organisation');
+    expect(screen.getByText('Choose an organisation and a short name.')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'nowhere' } });
+    expect(await screen.findByText('No organisations found.')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /Gemeente|Provincie/ })).toHaveLength(0);
+
+    fireEvent.change(search, { target: { value: 'utrecht' } });
+    expect(await screen.findByText('2 organisations found.')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'gm0344' } });
+    expect(screen.getByText(/Searching TOOI/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Gemeente Utrecht/ }));
+    // the description replaces the search
+    expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument();
+    expect(screen.getByText('Municipal')).toBeInTheDocument();
+    expect(draftNow().organisation).toMatchObject({
+      iri: 'https://identifier.overheid.nl/tooi/id/gemeente/gm0344',
+      code: 'gm0344',
+      homepage: 'https://www.utrecht.nl',
+    });
+  });
+
+  test('derived values say so when nothing is attached, and name a required service', () => {
+    const { unmount } = renderTab(ServiceTab, (d) => (d.rulesets = []));
+    expect(screen.getAllByText('none yet')).toHaveLength(2);
+    unmount();
+
+    renderTab(ServiceTab, reuseIsde);
+    expect(
+      screen.getByText('https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/')
+    ).toBeInTheDocument();
+  });
+
+  test('the organisation shows its jurisdiction from the register', () => {
+    renderTab(ServiceTab);
+    expect(screen.getByText('the Netherlands')).toBeInTheDocument();
+  });
+});
+
+describe('ServiceTab, the logo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const link = () => screen.getByLabelText(/Logo: link/);
+
+  test('a link is downloaded into the draft, with its source and time, and can be removed', async () => {
+    vi.stubGlobal('fetch', fetchAnswering('image/png'));
+    renderTab(ServiceTab);
+    expect(screen.getByRole('button', { name: /Download into the package/ })).toBeDisabled();
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/logo.png' } });
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+
+    expect(await screen.findByRole('img', { name: "The organisation's logo" })).toBeInTheDocument();
+    expect(draftNow().logo).toMatchObject({
+      source: 'https://www.flevoland.nl/logo.png',
+      type: 'image/png',
+      data: btoa('img'),
+    });
+    expect(draftNow().logo.retrievedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the logo' }));
+    expect(draftNow().logo).toBeNull();
+  });
+
+  test('a site that refuses, or answers with an error, leads to choosing the file', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    );
+    renderTab(ServiceTab);
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/logo.png' } });
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not download it');
+
+    vi.stubGlobal('fetch', fetchAnswering('image/png', { ok: false }));
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not download it');
+    expect(draftNow().logo).toBeNull();
+  });
+
+  test('what is not an image is refused', async () => {
+    vi.stubGlobal('fetch', fetchAnswering('text/html'));
+    renderTab(ServiceTab);
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/' } });
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not an image the package accepts (text/html).'
+    );
+
+    vi.stubGlobal('fetch', fetchAnswering(''));
+    fireEvent.click(screen.getByRole('button', { name: /Download into the package/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('(unknown type)');
+  });
+
+  test('a chosen file is stored with the link as its source', async () => {
+    renderTab(ServiceTab);
+    const file = screen.getByLabelText(/Or choose the saved file/);
+    expect(file).toBeDisabled();
+    fireEvent.change(link(), { target: { value: 'https://www.flevoland.nl/logo.svg' } });
+    fireEvent.change(file, { target: { files: [] } });
+    expect(draftNow().logo).toBeNull();
+    fireEvent.change(file, {
+      target: { files: [new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })] },
+    });
+    expect(await screen.findByRole('img', { name: "The organisation's logo" })).toBeInTheDocument();
+    expect(draftNow().logo).toMatchObject({
+      source: 'https://www.flevoland.nl/logo.svg',
+      type: 'image/svg+xml',
+    });
+  });
+});
+
+describe('RulesetsTab', () => {
+  test('marks a dependency that is not attached, a draft, and a ruleset attached directly', () => {
+    renderTab(RulesetsTab, (d) => {
+      d.rulesets = d.rulesets.filter((r) => !r.id.startsWith('CVDR'));
+      attach(d, 'QA_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1', 'contractManagement', 'produces');
+      attach(d, ISDE);
+    });
+    expect(screen.getAllByText('not attached').length).toBeGreaterThan(0);
+    expect(screen.getByText('draft')).toBeInTheDocument();
+    expect(screen.getByText('another service: needs a local variant')).toBeInTheDocument();
+  });
+
+  test('a local variant says what it reuses, and its original is referenced', () => {
+    renderTab(RulesetsTab, reuseIsde);
+    expect(screen.getAllByText('local variant')).toHaveLength(2);
+    expect(
+      screen.getAllByText(/by A national organisation \(fictional\)\. Same method/)
+    ).toHaveLength(2);
+    expect(screen.getAllByText('another service: referenced').length).toBeGreaterThan(0);
+  });
+
+  test('another organisation reusing the province’s model names the province', () => {
+    renderTab(RulesetsTab, (d) => {
+      d.organisation = organisationByIri('https://identifier.overheid.nl/tooi/id/gemeente/gm0344');
+      d.rulesets = [];
+      attachRuleset(d, 'DMN1.3_PLACEHOLDER_2026-03-01_1', 'execution', 'follows');
+    });
+    expect(screen.getAllByText(/by Provincie Flevoland\./)).toHaveLength(2);
+  });
+
+  test('attaching a ruleset of another service creates a local variant', () => {
+    renderTab(RulesetsTab);
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
+    fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
+    expect(screen.getByRole('note')).toHaveTextContent('Execution follows it.');
+    fireEvent.click(screen.getByLabelText('Contract management'));
+    expect(screen.getByRole('note')).not.toHaveTextContent('follows it.');
+    expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Execution'));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach as a local variant' }));
+    expect(draftNow().variants).toEqual([
+      { id: VARIANT, lineage: 'DMN1.3_ISDE_PLACEHOLDER_pv24', basedOn: ISDE },
+    ]);
+
+    // the original now counts as attached, through its variant
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Beslismodel investeringssubsidie duurzame energie \(andere/,
+      })
+    );
+    expect(screen.getByText('Already attached to this process.')).toBeInTheDocument();
+  });
+
+  test('removing what contract management produces of a variant removes it everywhere', () => {
+    renderTab(RulesetsTab, reuseIsde);
+    expect(
+      screen.getByRole('button', { name: `Remove ${VARIANT} from Contract management` })
+    ).toHaveAttribute('title', 'Removes the local variant from every process');
+    fireEvent.click(
+      screen.getByRole('button', { name: `Remove ${VARIANT} from Contract management` })
+    );
+    expect(draftNow().variants).toEqual([]);
+    expect(draftNow().rulesets.some((a) => a.id === VARIANT)).toBe(false);
+  });
+
+  test('nothing can be attached before the organisation is chosen', () => {
+    renderTab(RulesetsTab, (d) => (d.organisation = null));
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
+    expect(screen.getByRole('button', { name: 'Attach' })).toBeDisabled();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  });
+
+  test('contract management can produce or follow; execution always follows', () => {
+    renderTab(RulesetsTab, (d) => (d.rulesets = []));
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
+    fireEvent.click(screen.getByLabelText('Contract management'));
+    fireEvent.click(screen.getByLabelText(/follows it/));
+    fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
+    expect(draftNow().rulesets).toEqual([
+      { id: 'CVDR750157_1', process: 'contractManagement', role: 'follows' },
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
+    fireEvent.click(screen.getByLabelText(/produces it/));
+    fireEvent.click(screen.getByLabelText('Execution'));
+    expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
+    expect(draftNow().rulesets[1]).toEqual({
+      id: 'CVDR750157_1',
+      process: 'execution',
+      role: 'follows',
+    });
+  });
+
+  describe('live from the CPRMV API', () => {
+    const lelystad = organisationByIri('https://identifier.overheid.nl/tooi/id/gemeente/gm0995');
+
+    test('a regulation offers the newer version in effect; moving changes every use of it', async () => {
+      renderTab(RulesetsTab);
+      const note = await screen.findByRole('note');
+      expect(note).toHaveTextContent(
+        'A newer version is in effect: CVDR750157_2, valid from 2026-10-01. Every process that uses this version moves with it.'
+      );
+      fireEvent.click(within(note).getByRole('button', { name: 'Move to CVDR750157_2' }));
+      expect(draftNow().rulesets).toContainEqual({
+        id: 'CVDR750157_2',
+        process: 'contractManagement',
+        role: 'follows',
+      });
+      expect(draftNow().rulesets.some((a) => a.id === 'CVDR750157_1')).toBe(false);
+      expect(draftNow().registry).toHaveProperty('CVDR750157_2');
+      expect(await screen.findByText('No newer version is in effect.')).toBeInTheDocument();
+      // the decision model is still based on version 1: that is the registry's to say
+      expect(screen.getAllByText('not attached').length).toBeGreaterThan(0);
+    });
+
+    test('says so when the API cannot tell whether a newer version is in effect', async () => {
+      newerVersion.mockRejectedValueOnce(new Error('the CPRMV API answered 503'));
+      renderTab(RulesetsTab);
+      expect(
+        await screen.findByText(
+          'The CPRMV API could not say whether a newer version is in effect: the CPRMV API answered 503.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    test('a local variant offers to be based on the newer version of its original', async () => {
+      renderTab(RulesetsTab, (d) => {
+        d.organisation = structuredClone(lelystad);
+        d.rulesets = [];
+        attachRuleset(d, 'CVDR750157_1', 'execution', 'follows');
+      });
+      const note = await screen.findByRole('note');
+      expect(note).toHaveTextContent('The local variant would be based on it instead.');
+      fireEvent.click(within(note).getByRole('button', { name: 'Move to CVDR750157_2' }));
+      expect(draftNow().variants[0].basedOn).toBe('CVDR750157_2');
+    });
+
+    test('a ruleset is looked up by id, and attached with what the API says', async () => {
+      const live = {
+        ...rulesetById('CVDR750157_2'),
+        id: 'CVDR999_1',
+        lineage: 'CVDR999',
+        title: 'Een andere regeling',
+      };
+      lookUpRuleset.mockResolvedValueOnce(live);
+      renderTab(RulesetsTab, (d) => (d.rulesets = []));
+      fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'CVDR999_1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+      expect(screen.getByText('Asking the CPRMV API for CVDR999_1…')).toHaveAttribute(
+        'role',
+        'status'
+      );
+      expect(
+        await screen.findByText('The CPRMV API describes CVDR999_1, valid from 2026-10-01.')
+      ).toBeInTheDocument();
+      const hit = screen.getByRole('button', { name: /^Een andere regeling/ });
+      expect(hit).toHaveAttribute('aria-pressed', 'true');
+      expect(within(hit).getByText('CPRMV API')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+      expect(draftNow().rulesets).toEqual([
+        { id: 'CVDR999_1', process: 'execution', role: 'follows' },
+      ]);
+      expect(draftNow().registry.CVDR999_1.title).toBe('Een andere regeling');
+      expect(lookUpRuleset).toHaveBeenCalledWith('CVDR999_1', {
+        organisation: expect.objectContaining({ code: 'pv24' }),
+      });
+    });
+
+    test('the output of this very service is preselected as produced, so it goes in the package', async () => {
+      const own = {
+        ...rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1'),
+        id: 'DMN1.3_RechtOpSubsidieThuisbatterij_2026-12-16_27',
+        lineage: 'DMN1.3_RechtOpSubsidieThuisbatterij',
+        title: 'Recht op subsidie',
+        owner: null,
+        source: 'cprmv',
+      };
+      lookUpRuleset.mockResolvedValueOnce(own);
+      renderTab(RulesetsTab, (d) => (d.rulesets = []));
+      fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: own.id } });
+      fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+      await screen.findByText(`The CPRMV API describes ${own.id}, valid from 2026-03-01.`);
+      fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+      expect(draftNow().rulesets).toEqual([
+        { id: own.id, process: 'contractManagement', role: 'produces' },
+      ]);
+      expect(draftNow().variants).toEqual([]);
+    });
+
+    test('a look-up the API cannot answer says why, and the Enter key looks up too', async () => {
+      renderTab(RulesetsTab);
+      const input = screen.getByLabelText('Ruleset');
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(lookUpRuleset).not.toHaveBeenCalled();
+      fireEvent.change(input, { target: { value: 'nope' } });
+      fireEvent.keyDown(input, { key: 'a' });
+      expect(lookUpRuleset).not.toHaveBeenCalled();
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'nope could not be looked up: the CPRMV API does not know nope.'
+      );
+      fireEvent.change(input, { target: { value: 'nope2' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  test('a ruleset is not attached twice to one process', () => {
+    renderTab(RulesetsTab);
+    fireEvent.click(screen.getByRole('button', { name: /Beslismodel subsidie thuisbatterij/ }));
+    expect(screen.getByText('Already attached to this process.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Attach/ })).toBeDisabled();
+  });
+
+  test('outputs are added, edited and removed', () => {
+    renderTab(RulesetsTab);
+    fireEvent.click(screen.getByRole('button', { name: /Output/ }));
+    expect(draftNow().processes.execution.outputs[1]).toEqual({
+      id: 'output-2',
+      title: '',
+      conformsTo: 'DMN1.3_PLACEHOLDER_2026-03-01_1',
+    });
+    fireEvent.change(screen.getAllByLabelText('Identifier')[1], { target: { value: 'afwijzing' } });
+    fireEvent.change(screen.getAllByLabelText(/Title/)[1], { target: { value: 'Afwijzing' } });
+    fireEvent.change(screen.getAllByLabelText('Conforms to')[1], { target: { value: '' } });
+    expect(draftNow().processes.execution.outputs[1]).toEqual({
+      id: 'afwijzing',
+      title: 'Afwijzing',
+      conformsTo: null,
+    });
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Outputs' })).getAllByText('Remove')[0]
+    );
+    expect(draftNow().processes.execution.outputs.map((o) => o.id)).toEqual(['afwijzing']);
+  });
+
+  test('a new output conforms to nothing while execution follows nothing', () => {
+    renderTab(RulesetsTab, (d) => {
+      d.rulesets = [];
+      d.processes.execution.outputs = [];
+    });
+    expect(screen.getAllByText('No rulesets attached.')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: /Output/ }));
+    expect(draftNow().processes.execution.outputs[0].conformsTo).toBeNull();
+  });
+});
+
+describe('ChannelsTab', () => {
+  test('the example is ready for the PRA', () => {
+    renderTab(ChannelsTab);
+    expect(screen.getByText('Ready.')).toBeInTheDocument();
+  });
+
+  test('without a PRA channel there is no readiness block', () => {
+    renderTab(ChannelsTab, (d) => {
+      d.processes.execution.channels = d.processes.execution.channels.filter(
+        (c) => c.type !== 'pra'
+      );
+    });
+    expect(screen.queryByText('PRA readiness')).not.toBeInTheDocument();
+  });
+
+  test('a channel is edited field by field, and removed', () => {
+    renderTab(ChannelsTab);
+    fireEvent.change(screen.getByLabelText(/^URL/), { target: { value: 'https://loket.example' } });
+    fireEvent.change(screen.getAllByLabelText('Identifier')[0], {
+      target: { value: 'Web Loket' },
+    });
+    fireEvent.click(screen.getAllByLabelText('Run by the organisation itself')[0]);
+    fireEvent.change(screen.getByLabelText('Opening hours'), { target: { value: 'altijd' } });
+    const web = draftNow().processes.execution.channels[0];
+    expect(web).toMatchObject({
+      id: 'web-loket',
+      url: 'https://loket.example',
+      ownedByOrganisation: false,
+    });
+    expect(draftNow().processes.support.channels[0].openingHours).toBe('altijd');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
+    expect(draftNow().processes.execution.channels.map((c) => c.id)).toEqual(['pra']);
+  });
+
+  test('an API channel has a base URL and an access type', () => {
+    renderTab(ChannelsTab);
+    fireEvent.change(screen.getAllByLabelText('Type (Europass channel types)')[0], {
+      target: { value: 'api' },
+    });
+    fireEvent.change(screen.getByLabelText('Base URL'), {
+      target: { value: 'https://api.example.org' },
+    });
+    expect(screen.getByLabelText('Access')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Access'), { target: { value: 'iam' } });
+    expect(draftNow().processes.execution.channels[0]).toMatchObject({
+      type: 'api',
+      url: 'https://api.example.org',
+      accessType: 'iam',
+    });
+    fireEvent.change(screen.getByLabelText('Access'), { target: { value: '' } });
+    expect(draftNow().processes.execution.channels[0].accessType).toBeUndefined();
+  });
+
+  test('a PA channel: its address, where it comes from, and its readiness', () => {
+    renderTab(ChannelsTab, (d) => {
+      d.processes.execution.channels.push({ id: 'pa', type: 'pa', description: '' });
+    });
+    expect(
+      screen.getByText(/No channel publisher module is configured to generate a PA/)
+    ).toBeInTheDocument();
+    const block = screen.getByRole('region', { name: 'PA readiness' });
+    expect(
+      within(block).getByText('pa has no address: give the address of the PA.')
+    ).toBeInTheDocument();
+    expect(within(block).queryByText('Ready.')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Address of the PA'), {
+      target: { value: 'https://pa.example.org' },
+    });
+    expect(within(block).queryByText(/has no address/)).not.toBeInTheDocument();
+    // the PRA's block is there beside it, and ready
+    expect(
+      within(screen.getByRole('region', { name: 'PRA readiness' })).getByText('Ready.')
+    ).toBeInTheDocument();
+  });
+
+  test('without an organisation a channel has no IRI yet', () => {
+    renderTab(ChannelsTab, (d) => (d.organisation = null));
+    expect(screen.queryByText(/kanaal\/web/)).not.toBeInTheDocument();
+  });
+});
+
+describe('InsightTab', () => {
+  test('the example’s only conflict: two fixed values with no concept to say what they mean', () => {
+    renderTab(InsightTab);
+    expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
+      /^2 parameters have no source: no concept says what they mean\.$/
+    );
+  });
+
+  test('without parameters there are no conflicts', () => {
+    renderTab(InsightTab, (d) => (d.rulesets = d.rulesets.filter((a) => a.id === 'CVDR750157_1')));
+    expect(screen.getByText('None found.')).toBeInTheDocument();
+    expect(screen.getByText('None: no attached ruleset names parameters.')).toBeInTheDocument();
+    expect(
+      screen.getByText('None published yet: no attached semantic ruleset gives concepts.')
+    ).toBeInTheDocument();
+    expect(screen.getByText('None attached.')).toBeInTheDocument();
+  });
+
+  test('rules show the rule they are based on, and the rules that use them', () => {
+    renderTab(InsightTab);
+    expect(
+      screen.getAllByText(
+        (_, el) =>
+          el.textContent ===
+          'based on Artikel 10. in Nadere regels Subsidie Thuisbatterij Provincie Flevoland'
+      )
+    ).not.toHaveLength(0);
+    expect(
+      screen.getAllByText(
+        (_, el) =>
+          el.textContent === 'used by recht-op-subsidie in Beslismodel subsidie thuisbatterij'
+      )
+    ).not.toHaveLength(0);
+    expect(screen.queryByText('no source given')).not.toBeInTheDocument();
+  });
+
+  test('a rule that does not say what it is based on is marked; a variant has its rules implicitly', () => {
+    renderTab(InsightTab, (d) => {
+      attach(d, ISDE);
+      reuseIsde(d);
+    });
+    expect(screen.getByText('no source given')).toBeInTheDocument();
+    expect(
+      screen.getByText(/All the rules of Beslismodel investeringssubsidie/)
+    ).toBeInTheDocument();
+  });
+
+  describe('with a decision model the CPRMV API describes', () => {
+    let live;
+    beforeAll(async () => {
+      // the real client, which setupTests.js replaces
+      const cprmv = await vi.importActual('../cprmv');
+      live = cprmv.rulesetFromAnswer(answers.dmn, cprmv.describeMethod(answers.methods, 'dmn13'));
+    });
+    const withLive = (d) => {
+      d.registry[live.id] = live;
+      attach(d, live.id);
+    };
+
+    test('its parameters: names where the tree gives them, ids where it does not', () => {
+      renderTab(InsightTab, withLive);
+      const row = (name) => screen.getByRole('row', { name: new RegExp(`^${name} `) });
+      expect(row('aanvragerFailliet')).toHaveTextContent(
+        /^aanvragerFailliet\s*inputnot givenno sourceRechtOpSubsidieThuisbatterij/
+      );
+      expect(row('Output_RechtOpSubsidie')).toHaveTextContent(/id: name not given\s*output/);
+      expect(row('Output_Constanten_SubsidieMinimum')).toHaveTextContent('fixed value');
+      expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
+        '13 parameters have no source'
+      );
+    });
+
+    test('its rules: decisions without a source are marked, the parts nested', async () => {
+      renderTab(InsightTab, withLive);
+      const rules = screen.getByRole('group', { name: live.title });
+      expect(within(rules).getByText('CPRMV API')).toBeInTheDocument();
+      expect(within(rules).getAllByText('no source given')).toHaveLength(2);
+      expect(
+        within(rules).getByText('DecisionTable_RechtOpSubsidieThuisbatterij')
+      ).toBeInTheDocument();
+      // the engine is the one the CPRMV API's methods name: it comes once they are loaded
+      expect(
+        await within(rules).findByRole('link', { name: /Change it in Operaton/ })
+      ).toHaveAttribute('href', 'https://operaton.open-regels.nl/operaton/app/cockpit/');
+    });
+
+    test('without the API’s methods a decision model has no change link', async () => {
+      loadMethods.mockRejectedValueOnce(new Error('offline'));
+      renderTab(InsightTab, withLive);
+      const rules = screen.getByRole('group', { name: live.title });
+      await waitFor(() => expect(loadMethods).toHaveBeenCalled());
+      expect(within(rules).queryByRole('link', { name: /Change it in Operaton/ })).toBeNull();
+    });
+  });
+
+  test('a ruleset attached to two processes has one parameter table, naming both', () => {
+    renderTab(InsightTab);
+    expect(screen.getAllByRole('table', { name: /^Parameters of / })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { name: /^Beslismodel subsidie thuisbatterij/ })
+    ).toHaveTextContent('Contract management, Execution');
+  });
+
+  test('a legal source links to its publication; a fixture to nothing', () => {
+    renderTab(InsightTab);
+    const regulation = screen.getByRole('group', {
+      name: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
+    });
+    expect(
+      within(regulation).getByRole('link', { name: /Change it in its publication/ })
+    ).toHaveAttribute('href', 'https://lokaleregelgeving.overheid.nl/CVDR750157/1');
+    const model = screen.getByRole('group', { name: 'Beslismodel subsidie thuisbatterij' });
+    expect(within(model).getByText('fixture')).toBeInTheDocument();
+    expect(within(model).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  test('a binding ruleset is listed', () => {
+    renderTab(InsightTab, (d) => {
+      d.registry.BIND_1 = {
+        ...rulesetById('CVDR750157_2'),
+        id: 'BIND_1',
+        title: 'Koppeling begrippen',
+        echelon: 'Ontologic',
+        rules: [],
+      };
+      attach(d, 'BIND_1');
+    });
+    expect(screen.getByText('Koppeling begrippen')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Linked Data Explorer' })).toHaveAttribute(
+      'href',
+      'https://linkeddata.open-regels.nl/'
+    );
+  });
+
+  test('a concept named by two parameters without a binding is a conflict', () => {
+    renderTab(InsightTab, reuseIsde);
+    expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
+      'Concept aanschafprijs appears as aanschafprijs and aanschafkosten'
+    );
+  });
+});

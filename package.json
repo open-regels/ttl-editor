@@ -3,8 +3,11 @@
   "version": "2026.12.5",
   "private": true,
   "dependencies": {
+    "fflate": "^0.8.4",
     "keycloak-js": "^23.0.7",
     "lucide-react": "^1.0.0",
+    "n3": "^2.13.12",
+    "rdf-validate-shacl": "^0.7.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -32,6 +35,8 @@
     "test:p5:watch": "vitest RuleVersionSection PreviewPanel PublishDialog ServiceTab CostSection OutputSection OrganizationTab LegalTab RulesTab ParametersTab ConceptsTab CPRMVTab ChangelogTab IKnowMappingTab VendorTab LockedAction SignInMenu accessible-names no-eager-tabs",
     "test:p6": "vitest run DMNTab",
     "test:p6:watch": "vitest DMNTab",
+    "test:p7": "vitest run src/v2/",
+    "test:p7:watch": "vitest src/v2/",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",

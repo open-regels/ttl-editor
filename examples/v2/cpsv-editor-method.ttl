@@ -1,0 +1,18 @@
+@prefix cprmv:        <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#> .
+@prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
+
+# The method the CPSV editor proposes to CPRMV (PLAN.md, section 6.1). Not in CPRMV 0.4.4.
+# A file of its own, so that the CPRMV core shapes can be run on the example with only this
+# method added: cprmvp.ttl's rdfs:range for cprmvp:follows would otherwise type every
+# ruleset the example points at as a cprmv:RuleSet, and the core shapes would then ask for
+# that ruleset's metadata, which lives in its own publication.
+
+# --- The proposed method that publishes service catalog versions (open decision D4).
+#     Named in cprmvmethods: because methods live there; it is not in 0.4.4.
+
+cprmvmethods:cpsv-editor
+    a cprmv:RuleMethod ;
+    cprmv:methodKind cprmv:ServiceRegister ;
+    cprmv:id "cpsv-editor"@nl , "cpsv-editor"@en ;
+    cprmv:label "CPSV editor service register" ;
+    cprmv:comment "PROPOSED. Reads a git repository of service catalogs: one folder per catalog, one Turtle file per cpsv:PublicService, each publish a new immutable catalog version." .

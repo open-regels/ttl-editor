@@ -98,3 +98,43 @@ vi.mock('./utils/auth', async () => (await import('./testing/authState')).authMo
 afterEach(async () => {
   (await import('./testing/authState')).resetAuthState();
 });
+
+/**
+ * No test reaches TOOI, ROO or the CPRMV API for an organisation (the v2 Service tab, PLAN.md
+ * phase 3).
+ *
+ * The organisation search and description answer from the fixture organisations, and the
+ * TOP list is the editor's own copy, so a test sees the same answers on every machine and
+ * never waits on the network. organisations.test.js and themes.test.js unmock these to test
+ * the real modules, with fetch stubbed.
+ */
+vi.mock('./v2/organisations', async (importOriginal) => {
+  const { fixtureOrganisations } = await import('./v2/fixtures/registry');
+  return {
+    ...(await importOriginal()),
+    searchOrganisations: vi.fn(fixtureOrganisations.searchOrganisations),
+    describeOrganisation: vi.fn(fixtureOrganisations.describeOrganisation),
+  };
+});
+vi.mock('./v2/themes', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    loadTopList: vi.fn().mockResolvedValue({ concepts: actual.BUILT_IN_TOP, source: 'built-in' }),
+  };
+});
+// The CPRMV API (v2/cprmv.js, phase 4) answers from the fixtures' real rulesets, so the tests
+// stay off the network; cprmv.test.js unmocks it and gives it its own fetch.
+vi.mock('./v2/cprmv', async (importOriginal) => {
+  const actual = await importOriginal();
+  const { fixtureCprmv } = await import('./v2/fixtures/registry');
+  return {
+    ...actual,
+    lookUpRuleset: vi.fn(fixtureCprmv.lookUpRuleset),
+    newerVersion: vi.fn(fixtureCprmv.newerVersion),
+    // /methods as recorded: the publication methods the Rulesets tab offers (phase 4b)
+    loadMethods: vi.fn(
+      async () => (await import('./v2/fixtures/cprmv-answers.json')).default.publicationMethods
+    ),
+  };
+});

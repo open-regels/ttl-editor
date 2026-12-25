@@ -6,11 +6,12 @@
  */
 import { act, screen } from '@testing-library/react';
 
-import { startApp } from './startApp';
+import { isV2, startApp } from './startApp';
 import { initAuth } from './utils/auth';
 
 vi.mock('./utils/auth', () => ({ initAuth: vi.fn(async () => undefined) }));
 vi.mock('./App', () => ({ default: () => <p>app</p> }));
+vi.mock('./v2/V2App', () => ({ default: () => <p>v2 prototype</p> }));
 
 const configured = window.__TTL_CONFIG__;
 let root;
@@ -69,5 +70,32 @@ describe('startApp', () => {
     expect(() => startApp(root)).toThrow('boom');
     delete window.__TTL_CONFIG__;
     expect(initAuth).not.toHaveBeenCalled();
+  });
+
+  test('at ?v2 it renders the prototype, without configuration and without signing in', async () => {
+    delete window.__TTL_CONFIG__;
+    window.history.pushState({}, '', '/?v2');
+    try {
+      await act(async () => startApp(root));
+      expect(await screen.findByText('v2 prototype')).toBeInTheDocument();
+      expect(screen.queryByText('app')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(initAuth).not.toHaveBeenCalled();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+});
+
+describe('isV2', () => {
+  test.each([
+    ['?v2', true],
+    ['?v2=1', true],
+    ['?foo=1&v2', true],
+    ['', false],
+    ['?v=2', false],
+    ['?version2', false],
+  ])('%j → %s', (search, expected) => {
+    expect(isV2(search)).toBe(expected);
   });
 });

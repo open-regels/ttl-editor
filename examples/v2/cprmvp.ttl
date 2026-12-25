@@ -1,0 +1,144 @@
+@prefix cprmv:        <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#> .
+@prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
+@prefix cprmvp:       <https://standaarden.open-regels.nl/standards/cprmv/proposed#> .
+@prefix cpsv:         <http://purl.org/vocab/cpsv#> .
+@prefix cv:           <http://data.europa.eu/m8g/> .
+@prefix dct:          <http://purl.org/dc/terms/> .
+@prefix owl:          <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:         <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos:         <http://www.w3.org/2004/02/skos/core#> .
+
+# Terms the CPSV editor (v2) proposes to CPRMV. See PLAN.md, section 6.1.
+#
+# Nothing here is part of CPRMV 0.4.4. Every term is a proposal for a later version:
+# when CPRMV adopts one, it moves into cprmv: (or cprmvmethods:) and the editor follows.
+# The cprmvp: namespace is a placeholder, chosen so that proposals stay separate.
+
+<https://standaarden.open-regels.nl/standards/cprmv/proposed>
+    a owl:Ontology ;
+    rdfs:label "CPRMV proposals from the CPSV editor"@en ;
+    rdfs:comment "Placeholder namespace for terms proposed to CPRMV. Not a standard."@en .
+
+# --- The USM processes, as a SKOS scheme. Used as dct:type on a process sub-service.
+#     CPRMV's echelon definitions already name these processes, without IRIs for them.
+
+cprmvp:UsmProcesses
+    a skos:ConceptScheme ;
+    skos:prefLabel "USM processes"@en , "USM-processen"@nl ;
+    skos:hasTopConcept cprmvp:ContractManagementProcess ,
+                       cprmvp:ExecutionProcess ,
+                       cprmvp:SupportProcess .
+
+cprmvp:ContractManagementProcess
+    a skos:Concept ;
+    skos:inScheme cprmvp:UsmProcesses ;
+    skos:prefLabel "Contract management"@en , "Contractbeheer"@nl ;
+    skos:definition "Agreeing on and maintaining what the service delivers: produces the rulesets the service owns."@en .
+
+cprmvp:ExecutionProcess
+    a skos:Concept ;
+    skos:inScheme cprmvp:UsmProcesses ;
+    skos:prefLabel "Execution"@en , "Uitvoering"@nl ;
+    skos:definition "Delivering the service: follows published rulesets and delivers its outputs through channels."@en .
+
+cprmvp:SupportProcess
+    a skos:Concept ;
+    skos:inScheme cprmvp:UsmProcesses ;
+    skos:prefLabel "Support"@en , "Ondersteuning"@nl ;
+    skos:definition "Incident, change and risk management, bundled until there is a need to split them."@en ;
+    skos:narrower cprmvp:IncidentManagement , cprmvp:ChangeManagement , cprmvp:RiskManagement .
+
+cprmvp:IncidentManagement
+    a skos:Concept ; skos:inScheme cprmvp:UsmProcesses ;
+    skos:broader cprmvp:SupportProcess ;
+    skos:prefLabel "Incident management"@en , "Incidentbeheer"@nl .
+
+cprmvp:ChangeManagement
+    a skos:Concept ; skos:inScheme cprmvp:UsmProcesses ;
+    skos:broader cprmvp:SupportProcess ;
+    skos:prefLabel "Change management"@en , "Wijzigingsbeheer"@nl .
+
+cprmvp:RiskManagement
+    a skos:Concept ; skos:inScheme cprmvp:UsmProcesses ;
+    skos:broader cprmvp:SupportProcess ;
+    skos:prefLabel "Risk management"@en , "Risicobeheer"@nl .
+
+# --- Channels (decisions D5 and D15).
+#     The PRA, a PA and an API have no Europass channel type of their own. Their channel keeps
+#     the Europass type "Other" (c_8106f76d) as its one dct:type (CPSV-AP allows one), and
+#     says which with cprmvp:channelType, so any reader can find the services a PRA or a PA
+#     can answer for.
+
+cprmvp:ChannelTypes
+    a skos:ConceptScheme ;
+    rdfs:label "Channel types the Europass table has no type for"@en .
+
+cprmvp:PraChannel
+    a skos:Concept ; skos:inScheme cprmvp:ChannelTypes ;
+    skos:prefLabel "Personal Regulations Assistant"@en , "Persoonlijke Regelingen Assistent"@nl ;
+    skos:definition "An assistant on the user's device that can answer for many services, from their published rulesets."@en .
+
+cprmvp:PaChannel
+    a skos:Concept ; skos:inScheme cprmvp:ChannelTypes ;
+    skos:prefLabel "Personal Assistant"@en , "Persoonlijke Assistent"@nl ;
+    skos:definition "A hosted assistant for one service, following the published versions of its rulesets."@en .
+
+cprmvp:ApiChannel
+    a skos:Concept ; skos:inScheme cprmvp:ChannelTypes ;
+    skos:prefLabel "API"@en , "API"@nl .
+
+#     CPSV-AP 3.2.0 gives a cv:Channel no phone, URL or address; a cv:ContactPoint has them,
+#     and hangs from the service (cv:contactPoint). This links a channel to its own.
+
+cprmvp:channelType
+    a owl:ObjectProperty ;
+    rdfs:label "channel type"@en ;
+    rdfs:comment "Which channel this is, where its Europass type is \"Other\"."@en ;
+    rdfs:domain cv:Channel ;
+    rdfs:range skos:Concept .
+
+cprmvp:contactPoint
+    a owl:ObjectProperty ;
+    rdfs:label "contact point"@en ;
+    rdfs:comment "The contact point that gives this channel's details: its page, phone, e-mail, address and opening hours."@en ;
+    rdfs:domain cv:Channel ;
+    rdfs:range cv:ContactPoint .
+
+cprmvp:accessType
+    a owl:ObjectProperty ;
+    rdfs:label "access type"@en ;
+    rdfs:comment "How an API channel is accessed."@en ;
+    rdfs:domain cv:Channel ;
+    rdfs:range skos:Concept .
+
+cprmvp:AccessTypes
+    a skos:ConceptScheme ;
+    rdfs:label "Access types of an API channel"@en .
+
+cprmvp:OpenAccess
+    a skos:Concept ; skos:inScheme cprmvp:AccessTypes ;
+    skos:prefLabel "Open (fair use)"@en .
+
+cprmvp:IamRequired
+    a skos:Concept ; skos:inScheme cprmvp:AccessTypes ;
+    skos:prefLabel "IAM required"@en .
+
+# --- A process operates under a ruleset (open decision D3).
+#     cpsv:follows has the range cpsv:Rule, and a CPRMV ruleset is not a cpsv:Rule.
+#     The alternative: CPRMV relates cprmv:RuleSet to cpsv:Rule, and the editor uses cpsv:follows.
+
+cprmvp:follows
+    a owl:ObjectProperty ;
+    rdfs:label "follows"@en ;
+    rdfs:comment "The (process of a) public service operates under this published ruleset."@en ;
+    rdfs:domain cpsv:PublicService ;
+    rdfs:range cprmv:RuleSet .
+
+# --- Proposed vocabulary change: a cpsv:PublicService as a part of a cprmv:ServiceCatalog.
+#     In 0.4.4 the range of cprmv:hasPart is cprmv:Rule. This file does not change that;
+#     the proposal is written down here so that it can be discussed in one place:
+#
+#       either   cpsv:PublicService rdfs:subClassOf cprmv:Rule .
+#       or       a wider range of cprmv:hasPart when the subject is a cprmv:ServiceCatalog.
+#
+#     The fallback, valid today, wraps each service in a cprmv:AcknowledgedService.
