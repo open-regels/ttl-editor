@@ -509,8 +509,8 @@ cannot be the app under test here.
   Operaton or Keycloak that is not on the runner, and any `E2E_BASE_URL`,
   before a journey runs: both the preflight's URLs and the ones the dev
   server is served with (`VITE_BACKEND_URL`, `VITE_KEYCLOAK_URL`, from the
-  environment or the `.env` files, in Vite's order). ACC and PROD share `operaton.open-regels.nl` with
-  production, so a CI deploy must never reach it. By hand the documented runs
+  environment or the `.env` files, in Vite's order). ACC and PROD each have their
+  own engine, and a CI deploy must never reach either. By hand the documented runs
   against acceptance stay possible.
 
 On `acc` this rides on the required `Build and deploy ACC` check, so no

@@ -27,7 +27,7 @@ RUN npm run build
 RUN node scripts/runtime-config.mjs --check-dist dist --app runtime-config.json \
     --expect backendUrl=https://backend.invalid \
     --expect keycloakUrl=https://keycloak.invalid \
-    --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,operaton.open-regels.nl
+    --forbid acc.backend.linkeddata.open-regels.nl,backend.linkeddata.open-regels.nl,acc.keycloak.open-regels.nl,keycloak.open-regels.nl,acc.operaton.open-regels.nl,operaton.open-regels.nl
 
 # ---- run --------------------------------------------------------------------
 FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f

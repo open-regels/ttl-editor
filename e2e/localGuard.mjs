@@ -1,9 +1,8 @@
 /**
  * CI runs the stack journeys only against the job's own stack (#305).
  *
- * The journeys deploy and evaluate. ACC and PROD both name
- * operaton.open-regels.nl, the engine production evaluates against, so a CI
- * run pointed anywhere but the runner would write there. In CI (`CI` set)
+ * The journeys deploy and evaluate, so a CI run pointed anywhere but the
+ * runner would write to the engine of ACC or PROD. In CI (`CI` set)
  * this refuses a backend, Operaton or Keycloak that is not on the runner, and
  * any E2E_BASE_URL. By hand it says nothing: the documented run against
  * acceptance (playwright.config.js) stays possible.
