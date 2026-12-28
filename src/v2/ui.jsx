@@ -82,3 +82,6 @@ export const buttonClass =
 export const primaryButton = `${buttonClass} bg-indigo-600 text-white hover:bg-indigo-700`;
 export const secondaryButton = `${buttonClass} bg-white text-gray-800 border border-gray-300 hover:bg-gray-50`;
 export const dangerLink = 'text-sm text-red-600 hover:text-red-800 hover:underline';
+
+/** A message as a sentence: with a full stop, unless it already ends a sentence. */
+export const asSentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);

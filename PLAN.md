@@ -424,6 +424,11 @@ edit field here.
   IOU, the Keycloak sign-in with Keycloak brokering access to the IOU's git host; outside
   the IOU, a GitHub sign-in from the editor, which needs a small token-exchange endpoint
   and a GitHub App.
+- **Opening from the repository.** Next to opening a downloaded package, the editor lists
+  the services of the repository, as the CPRMV API lists them for today (`/services`, the
+  register `git-service-repository`), and opens the package of a service's latest
+  description version (`/raw/PS_{organisation code}_{service}`). Publish then adds the next
+  version. Reading needs no token. The header names the version the draft started from.
 - **Withdrawing a service** needs no special term: the next catalog version leaves it out,
   and the service stays visible in the versions that did include it.
 - **Fetching the result.** From then on the CPRMV API can return:
@@ -1356,6 +1361,7 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
 2. **The CPRMV `git` method** (section 7, item 8), in the CPRMV repository, deployed to CPRMV
    acc through a CPRMV pull request.
 3. **The editor on the `git` method:**
+   - opening a service's latest description version from the repository (4.5);
    - pinned `dct:requires` (`cprmvp:requiresDescription`);
    - newer description versions;
    - attaching a ruleset from another service's package (workflow B).
@@ -1382,8 +1388,12 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
   - a catalog version names `cprmvmethods:git-service-repository` as its method;
   - the PRA's explanation methods are CPRMV's, `cprmvmethods:pra-explanation` and
     `cprmvmethods:pra-qa` (#115, pull request #116).
-- **Batch 3, started.** The editor writes both: the catalog's method, and the PRA methods
-  of explanation and Q&A rulesets, which are no longer marked as proposed.
+- **Batch 3, started.**
+  - The editor writes both: the catalog's method, and the PRA methods of explanation and
+    Q&A rulesets, which are no longer marked as proposed.
+  - Open from the repository lists the repository's services through the CPRMV API and
+    opens the latest description version of one (`src/v2/repository.js`), so a republish
+    starts from what was published, with its rulesets attached.
 
 **Phase 8: retire v1 and migrate**
 

@@ -175,6 +175,7 @@ describe('V2App', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     openFile('catalog.ttl');
     expect(contents('catalog.ttl')).toContain('SC_pv24_2027-01-01_1');
+    expect(screen.getByText('published: PS_pv24_thuisbatterij_2027-01-01_1')).toBeInTheDocument();
   });
 
   test('Publish says what GitHub refused, and a new choice asks to read again', async () => {
@@ -359,6 +360,143 @@ describe('V2App, around the tabs', () => {
     fireEvent.change(screen.getByLabelText(/Open a package/), { target: { files: [file] } });
     expect(await screen.findByDisplayValue('Subsidie thuisbatterij, heropend')).toBeInTheDocument();
     expect(turtle()).toBe(serviceDescriptionFile(draft));
+    expect(
+      screen.getByText('opened from a file: PS_pv24_thuisbatterij_2026-03-01_1')
+    ).toBeInTheDocument();
+    // Reset goes back to the example, which was not opened from anywhere
+    fireEvent.click(screen.getByRole('button', { name: /Reset the example/ }));
+    expect(screen.queryByText(/opened from a file/)).not.toBeInTheDocument();
+  });
+
+  describe('Open from the repository', () => {
+    const FLEVOLAND = 'https://identifier.overheid.nl/tooi/id/provincie/pv24';
+    const listed = (name, rules, organisation = FLEVOLAND) => ({
+      id: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
+      name,
+      register: 'git-service-repository',
+      rules,
+      organisation,
+    });
+    const THUISBATTERIJ = listed(
+      'Subsidie thuisbatterij',
+      '/rules/SC_pv24_2026-03-01_3,thuisbatterij'
+    );
+    const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+    /** The third description version of the example, as /raw/PS_pv24_thuisbatterij gives it. */
+    const versionThree = () => {
+      const draft = exampleDraft();
+      draft.title.nl = 'Subsidie thuisbatterij, uit de repository';
+      draft.catalog.descriptionIndex = 3;
+      const bytes = zipPackage(packageFiles(draft));
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'Content-Disposition': 'attachment; filename="PS_pv24_thuisbatterij_2026-03-01_3.zip"',
+        }),
+        arrayBuffer: async () => bytes.slice().buffer,
+      };
+    };
+    /** fetch, answering /services with `list` and /raw/… with `raw`. */
+    const stub = ({ list = json({ items: [THUISBATTERIJ], next: null }), raw = versionThree() }) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => {
+          if (url.includes('/services?')) return list;
+          if (url.includes('/raw/PS_')) return raw;
+          return json({ detail: 'not recorded' }, 404);
+        })
+      );
+    const openDialog = () => {
+      fireEvent.click(screen.getByRole('button', { name: /Open from the repository/ }));
+      return screen.getByRole('dialog', { name: 'Open from the repository' });
+    };
+
+    test('lists the services and opens the latest version of one', async () => {
+      stub({});
+      render(<V2App />);
+      const dialog = openDialog();
+      expect(within(dialog).getByText('Reading the repository…')).toBeInTheDocument();
+      expect(await within(dialog).findByText('Subsidie thuisbatterij')).toBeInTheDocument();
+      expect(within(dialog).getByText(/Provincie Flevoland · in/)).toBeInTheDocument();
+      expect(within(dialog).getByText('SC_pv24_2026-03-01_3')).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Open Subsidie thuisbatterij' }));
+      expect(
+        await screen.findByDisplayValue('Subsidie thuisbatterij, uit de repository')
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(
+        screen.getByText('opened from the repository: PS_pv24_thuisbatterij_2026-03-01_3')
+      ).toBeInTheDocument();
+    });
+
+    test('names an organisation the editor does not know by its code', async () => {
+      stub({
+        list: json({
+          items: [
+            listed(
+              'Parkeervergunning',
+              '/rules/SC_gm0363_2026-01-01_1,parkeren',
+              'https://identifier.overheid.nl/tooi/id/gemeente/gm0363'
+            ),
+          ],
+        }),
+      });
+      render(<V2App />);
+      const dialog = openDialog();
+      expect(await within(dialog).findByText(/gm0363 · in/)).toBeInTheDocument();
+    });
+
+    test('says when the repository holds no services', async () => {
+      stub({ list: json({ items: [], next: null }) });
+      render(<V2App />);
+      const dialog = openDialog();
+      expect(
+        await within(dialog).findByText('The repository holds no services yet.')
+      ).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    test('says why the services could not be listed', async () => {
+      stub({ list: json({ detail: 'ls-remote failed' }, 502) });
+      render(<V2App />);
+      const dialog = openDialog();
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'The services could not be listed: the CPRMV API could not give the services of the repository (502: ls-remote failed).'
+      );
+    });
+
+    test('says why a package could not be fetched, and lets the user try again', async () => {
+      stub({ raw: json({ detail: 'not found' }, 404) });
+      render(<V2App />);
+      const dialog = openDialog();
+      const open = await within(dialog).findByRole('button', {
+        name: 'Open Subsidie thuisbatterij',
+      });
+      fireEvent.click(open);
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Subsidie thuisbatterij could not be opened: the CPRMV API could not give the package of Subsidie thuisbatterij (404: not found).'
+      );
+      expect(open).toBeEnabled();
+      expect(screen.queryByText(/opened from the repository/)).not.toBeInTheDocument();
+    });
+
+    test('says why a package could not be read', async () => {
+      const notAZip = {
+        ...versionThree(),
+        arrayBuffer: async () => new TextEncoder().encode('no').buffer,
+      };
+      stub({ raw: notAZip });
+      render(<V2App />);
+      const dialog = openDialog();
+      fireEvent.click(
+        await within(dialog).findByRole('button', { name: 'Open Subsidie thuisbatterij' })
+      );
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Subsidie thuisbatterij could not be opened: This is not a zip file.'
+      );
+    });
   });
 
   describe('Open asks the CPRMV API for the rulesets a package refers to', () => {

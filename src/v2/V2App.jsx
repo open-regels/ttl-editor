@@ -7,6 +7,7 @@
 
 import {
   CheckCircle,
+  Database,
   Download,
   FileText,
   FolderOpen,
@@ -20,7 +21,14 @@ import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
 import { lookUpRuleset } from './cprmv';
-import { exampleDraft, organisationOf, rememberRuleset, unknownRulesetIds } from './model';
+import {
+  descriptionVersionId,
+  exampleDraft,
+  organisationOf,
+  rememberRuleset,
+  unknownRulesetIds,
+} from './model';
+import { OpenRepositoryForm } from './OpenRepository';
 import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
 import { PublishForm, useRawFiles } from './Publish';
 import { readPackage, unzipPackage } from './read';
@@ -29,7 +37,7 @@ import ChannelsTab from './tabs/ChannelsTab';
 import InsightTab from './tabs/InsightTab';
 import RulesetsTab from './tabs/RulesetsTab';
 import ServiceTab from './tabs/ServiceTab';
-import { Badge, primaryButton, secondaryButton } from './ui';
+import { asSentence, Badge, primaryButton, secondaryButton } from './ui';
 
 const TABS = [
   { key: 'service', label: 'Service', Component: ServiceTab },
@@ -118,6 +126,14 @@ function PublishDialog(props) {
   return (
     <Dialog title="Publish a new catalog version" onClose={props.onClose}>
       <PublishForm {...props} />
+    </Dialog>
+  );
+}
+
+function OpenRepositoryDialog(props) {
+  return (
+    <Dialog title="Open from the repository" onClose={props.onClose}>
+      <OpenRepositoryForm {...props} />
     </Dialog>
   );
 }
@@ -257,7 +273,9 @@ function AboutDialog({ onClose }) {
           truth: a pull request adds a new catalog version and a new version of this service&apos;s
           description, each in a folder of its own. The package holds the originals of the
           service&apos;s own rulesets, never those of another service. Publishing needs a GitHub
-          token for the repository, which the editor keeps only while the page is open.
+          token for the repository, which the editor keeps only while the page is open. Open from
+          the repository lists the services the CPRMV API reads there, and opens the latest version
+          of one, to edit it and publish the next; that needs no token.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
@@ -289,27 +307,39 @@ export default function V2App() {
   // The GitHub token Publish uses: kept while the page is open, never stored (PLAN.md, phase 7).
   const [token, setToken] = useState('');
 
-  /** Open a downloaded service-model.zip: the draft it holds replaces the current one. */
+  // Where the draft's description version came from: opened (from a file or the repository)
+  // or published. Null for the example. The header names that version.
+  const [origin, setOrigin] = useState(null);
+
+  /**
+   * Open a service-model.zip: the draft it holds replaces the current one. Throws when the
+   * package cannot be read, or names a ruleset the CPRMV API does not describe.
+   */
+  const openBytes = async (bytes, from) => {
+    const opened = readPackage(unzipPackage(bytes));
+    // The package refers to registry rulesets by IRI: the CPRMV API says what they are.
+    const ids = unknownRulesetIds(opened);
+    const found = await Promise.allSettled(
+      ids.map((id) => lookUpRuleset(id, { organisation: opened.organisation }))
+    );
+    const missing = ids.filter((_, i) => found[i].status === 'rejected');
+    if (missing.length)
+      throw new Error(
+        `the CPRMV API did not describe ${missing.join(', ')} (${found.find((f) => f.status === 'rejected').reason.message})`
+      );
+    for (const f of found) rememberRuleset(opened, f.value);
+    setDraft(opened);
+    setOrigin(from);
+    setOpenError(null);
+    setShowCheck(false);
+  };
+
+  /** Open a downloaded service-model.zip. */
   const openPackage = async (file) => {
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const opened = readPackage(unzipPackage(bytes));
-      // The package refers to registry rulesets by IRI: the CPRMV API says what they are.
-      const ids = unknownRulesetIds(opened);
-      const found = await Promise.allSettled(
-        ids.map((id) => lookUpRuleset(id, { organisation: opened.organisation }))
-      );
-      const missing = ids.filter((_, i) => found[i].status === 'rejected');
-      if (missing.length)
-        throw new Error(
-          `the CPRMV API did not describe ${missing.join(', ')} (${found.find((f) => f.status === 'rejected').reason.message}).`
-        );
-      for (const f of found) rememberRuleset(opened, f.value);
-      setDraft(opened);
-      setOpenError(null);
-      setShowCheck(false);
+      await openBytes(new Uint8Array(await file.arrayBuffer()), 'opened from a file');
     } catch (error) {
-      setOpenError(`${file.name} could not be opened: ${error.message}`);
+      setOpenError(asSentence(`${file.name} could not be opened: ${error.message}`));
     }
   };
 
@@ -341,6 +371,14 @@ export default function V2App() {
             <p className="text-gray-600">
               {draft.title.nl || 'Untitled service'}
               {org && <> · {org.name}</>} · <Badge color="amber">draft</Badge>
+              {origin && (
+                <>
+                  {' '}
+                  <Badge color="gray" title="The description version this draft started from">
+                    {origin}: {descriptionVersionId(draft)}
+                  </Badge>
+                </>
+              )}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -349,6 +387,7 @@ export default function V2App() {
               className={secondaryButton}
               onClick={() => {
                 setDraft(exampleDraft());
+                setOrigin(null);
                 setShowCheck(false);
               }}
             >
@@ -367,6 +406,13 @@ export default function V2App() {
                 }}
               />
             </label>
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => setDialog('repository')}
+            >
+              <Database size={16} /> Open from the repository…
+            </button>
             <button type="button" className={secondaryButton} onClick={() => setDialog('about')}>
               <Info size={16} /> About
             </button>
@@ -453,11 +499,21 @@ export default function V2App() {
           token={token}
           setToken={setToken}
           // The draft takes the published version's numbers, so the package matches the repository.
-          onPublished={(catalog) =>
+          onPublished={(catalog) => {
             update((d) => {
               d.catalog = catalog;
-            })
-          }
+            });
+            setOrigin('published');
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'repository' && (
+        <OpenRepositoryDialog
+          onOpen={async (bytes) => {
+            await openBytes(bytes, 'opened from the repository');
+            setDialog(null);
+          }}
           onClose={() => setDialog(null)}
         />
       )}
