@@ -27,7 +27,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function useRawFiles(draft) {
   const own = ownRulesetIds(draft);
   const key = own.join(' ');
-  const [result, setResult] = useState({ raw: {}, missing: [], unknown: [] });
+  const [result, setResult] = useState({ raw: {}, missing: [], unknown: [], variants: [] });
   useEffect(() => {
     let cancelled = false;
     rawFiles(own.map((id) => resolveRuleset(draft, id))).then((r) => {
@@ -53,7 +53,7 @@ export function PublishForm({ draft, findings, include, token, setToken, onPubli
   const [validFrom, setValidFrom] = useState(draft.catalog.validFrom);
   const [plan, setPlan] = useState(null);
   const [step, setStep] = useState(null);
-  const { raw, missing, unknown } = useRawFiles(draft);
+  const { raw, missing, unknown, variants = [] } = useRawFiles(draft);
   const repo = parseRepository(repository);
   const errors = findings.filter((f) => f.level === 'error');
 
@@ -161,10 +161,17 @@ export function PublishForm({ draft, findings, include, token, setToken, onPubli
       {unknown.length > 0 && (
         <p className="text-xs text-amber-800 mb-3">
           No original of {unknown.join(', ')}: the CPRMV API does not know{' '}
-          {unknown.length > 1 ? 'them' : 'it'} (fixture data, a draft or a local variant), so the
-          package holds only {unknown.length > 1 ? 'their' : 'its'} RDF.
+          {unknown.length > 1 ? 'them' : 'it'} (fixture data or a draft), so the package holds only{' '}
+          {unknown.length > 1 ? 'their' : 'its'} RDF.
         </p>
       )}
+      {variants.map((v) => (
+        <p key={v.id} className="text-xs text-gray-600 mb-3">
+          <span className="font-mono">{v.id}</span> is a local variant: it reuses the rules of{' '}
+          <span className="font-mono">{v.basedOn}</span>, so it has no file of its own, and the
+          package holds its RDF.
+        </p>
+      ))}
       {errors.length > 0 && (
         <p className="text-sm text-red-700 mb-3">
           {errors.length} error{errors.length > 1 ? 's' : ''} to fix first: run Check.

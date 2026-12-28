@@ -1,7 +1,7 @@
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { lookUpRuleset, newerVersion } from '../cprmv';
+import { lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
 import { methodOf, ownerName, searchRulesets } from '../fixtures/registry';
 import {
   attachedIdFor,
@@ -17,6 +17,7 @@ import {
   rulesetsOf,
   serviceIri,
 } from '../model';
+import { cachedRepositoryServices, latestDescriptionId, newerPackageRuleset } from '../repository';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
 import PublishRuleset from './PublishRuleset';
@@ -33,7 +34,8 @@ function Versions({ draft, update, of, moveLabel }) {
   const org = organisationOf(draft);
   useEffect(() => {
     let live = true;
-    newerVersion(of, { organisation: org }).then(
+    // One from another service's package has its versions in that service's packages.
+    (of.fromPackage ? newerPackageRuleset : newerVersion)(of, { organisation: org }).then(
       (newer) => live && setState({ id: of.id, status: newer ? 'newer' : 'current', newer }),
       (error) => live && setState({ id: of.id, status: 'failed', error })
     );
@@ -251,6 +253,80 @@ function RulesetRow({ attachment, draft, update, onRemove }) {
   );
 }
 
+/**
+ * A ruleset from another service's package in the service model repository (PLAN.md, 6.4,
+ * workflow B): a service, then one of the rulesets its current package holds. Rulesets the
+ * draft already refers to are not offered. Shows nothing while the repository holds no other
+ * service, or cannot be read.
+ */
+function FromRepository({ draft, onPick }) {
+  const [services, setServices] = useState([]);
+  const [chosen, setChosen] = useState('');
+  useEffect(() => {
+    let live = true;
+    cachedRepositoryServices().then(
+      (listed) => live && setServices(listed),
+      () => live && setServices([])
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const own = serviceIri(draft);
+  const referred = new Set([...attachedRulesetIds(draft), ...draft.variants.map((v) => v.basedOn)]);
+  const others = services
+    .filter((s) => s.iri !== own)
+    .map((s) => ({ ...s, offered: s.rulesets.filter((id) => !referred.has(id)) }))
+    .filter((s) => s.offered.length);
+  if (!others.length) return null;
+  const service = others.find((s) => s.iri === chosen);
+  return (
+    <div className="mt-3">
+      <p className="text-sm font-medium text-gray-700 mb-1">
+        Or one of another service in the service model repository
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <label htmlFor="v2-repository-service" className="sr-only">
+          A service in the service model repository
+        </label>
+        <select
+          id="v2-repository-service"
+          className="px-2 py-2 border border-gray-300 rounded-lg"
+          value={service ? chosen : ''}
+          onChange={(e) => setChosen(e.target.value)}
+        >
+          <option value="">Choose a service…</option>
+          {others.map((s) => (
+            <option key={s.iri} value={s.iri}>
+              {s.title}
+            </option>
+          ))}
+        </select>
+        {service && (
+          <>
+            <label htmlFor="v2-repository-ruleset" className="sr-only">
+              {`A ruleset of ${service.title}`}
+            </label>
+            <select
+              id="v2-repository-ruleset"
+              className="px-2 py-2 border border-gray-300 rounded-lg font-mono text-sm"
+              value=""
+              onChange={(e) => e.target.value && onPick(service, e.target.value)}
+            >
+              <option value="">Choose one of its rulesets…</option>
+              {service.offered.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AddRuleset({ draft, update }) {
   const [query, setQuery] = useState('');
   const [process, setProcess] = useState('execution');
@@ -283,6 +359,24 @@ function AddRuleset({ draft, update }) {
       },
       (error) => setLookup({ query: text, status: 'failed', error })
     );
+  };
+  /** Look up a ruleset in the latest package of another service (FromRepository). */
+  const lookUpInPackage = (service, id) => {
+    const text = `${id} of ${service.title}`;
+    setQuery('');
+    setSelected(null);
+    setLookup({ query: text, status: 'looking' });
+    latestDescriptionId(service)
+      .then((description) =>
+        lookUpPackageRuleset(description, id, { service: service.iri, organisation: org })
+      )
+      .then(
+        (ruleset) => {
+          setLookup({ query: text, status: 'found', ruleset });
+          setSelected(ruleset.id);
+        },
+        (error) => setLookup({ query: text, status: 'failed', error })
+      );
   };
   const reuse = Boolean(org && chosen && isForeign(draft, chosen));
   const target = selected && attachedIdFor(draft, selected);
@@ -329,13 +423,14 @@ function AddRuleset({ draft, update }) {
           <p role="status" className="text-xs text-gray-600 mt-1 min-h-4">
             {lookup?.status === 'looking' && `Asking the CPRMV API for ${lookup.query}…`}
             {lookup?.status === 'found' &&
-              `The CPRMV API describes ${lookup.ruleset.id}, valid from ${lookup.ruleset.validFrom}.`}
+              `The CPRMV API describes ${lookup.ruleset.id}${lookup.ruleset.fromPackage ? `, in ${lookup.ruleset.fromPackage}` : ''}, valid from ${lookup.ruleset.validFrom}.`}
           </p>
           {lookup?.status === 'failed' && (
             <p role="alert" className="text-xs text-red-700">
               {lookup.query} could not be looked up: {lookup.error.message}.
             </p>
           )}
+          <FromRepository draft={draft} onPick={lookUpInPackage} />
           <ul className="mt-2 max-h-56 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg">
             {[...(found ? [found] : []), ...results.filter((r) => r.id !== found?.id)].map((r) => (
               <li key={r.id}>

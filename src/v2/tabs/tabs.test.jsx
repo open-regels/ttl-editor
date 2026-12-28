@@ -2,12 +2,17 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { beforeAll, vi } from 'vitest';
 
-import { loadMethods, lookUpRuleset, newerVersion } from '../cprmv';
+import { loadMethods, lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
 import answers from '../fixtures/cprmv-answers.json';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
-import { attachRuleset, exampleDraft } from '../model';
+import { attachRuleset, exampleDraft, rememberRuleset } from '../model';
 import { describeOrganisation, searchOrganisations } from '../organisations';
-import { cachedRepositoryServices, requiredDescription } from '../repository';
+import {
+  cachedRepositoryServices,
+  latestDescriptionId,
+  newerPackageRuleset,
+  requiredDescription,
+} from '../repository';
 import { BUILT_IN_TOP, loadTopList } from '../themes';
 import ChannelsTab from './ChannelsTab';
 import InsightTab from './InsightTab';
@@ -448,6 +453,119 @@ describe('ServiceTab, the logo', () => {
       source: 'https://www.flevoland.nl/logo.svg',
       type: 'image/svg+xml',
     });
+  });
+});
+
+describe('RulesetsTab, a ruleset of another service in the service model repository', () => {
+  const ZON =
+    'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/';
+  const ZON_DMN = 'DMN1.3_ZON_2026-01-01_1';
+  const listed = (iri, title, rulesets) => ({ iri, title, rulesets, lineage: 'PS_pv24_zon' });
+  const zonDmn = (id = ZON_DMN, fromPackage = 'PS_pv24_zon_2026-01-01_2') => ({
+    ...structuredClone(rulesetById(ISDE)),
+    id,
+    lineage: 'DMN1.3_ZON',
+    title: 'Beslismodel zonnepanelen',
+    owner: null,
+    outputOf: ZON,
+    source: 'cprmv',
+    fromPackage,
+  });
+
+  test('is picked by service, looked up in its latest package, and attached as a local variant', async () => {
+    cachedRepositoryServices.mockResolvedValueOnce([
+      listed(ZON, 'Subsidie zonnepanelen', [ZON_DMN, 'DMN1.3_PLACEHOLDER_2026-03-01_1']),
+      // the service itself is not offered
+      listed(
+        'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
+        'Subsidie thuisbatterij',
+        ['X_1']
+      ),
+    ]);
+    latestDescriptionId.mockResolvedValueOnce('PS_pv24_zon_2026-01-01_2');
+    lookUpPackageRuleset.mockResolvedValueOnce(zonDmn());
+    renderTab(RulesetsTab);
+    const service = await screen.findByLabelText('A service in the service model repository');
+    expect(
+      within(service)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual(['Choose a service…', 'Subsidie zonnepanelen']);
+    fireEvent.change(service, { target: { value: ZON } });
+    const ruleset = screen.getByLabelText('A ruleset of Subsidie zonnepanelen');
+    // one the draft already refers to is not offered
+    expect(
+      within(ruleset)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual(['Choose one of its rulesets…', ZON_DMN]);
+    fireEvent.change(ruleset, { target: { value: ZON_DMN } });
+    expect(
+      await screen.findByText(
+        `The CPRMV API describes ${ZON_DMN}, in PS_pv24_zon_2026-01-01_2, valid from 2026-01-01.`
+      )
+    ).toBeInTheDocument();
+    expect(lookUpPackageRuleset).toHaveBeenCalledWith('PS_pv24_zon_2026-01-01_2', ZON_DMN, {
+      service: ZON,
+      organisation: expect.objectContaining({ code: 'pv24' }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Attach as a local variant' }));
+    const draft = draftNow();
+    expect(draft.variants).toEqual([
+      { id: 'DMN1.3_ZON_pv24_2026-03-01_1', lineage: 'DMN1.3_ZON_pv24', basedOn: ZON_DMN },
+    ]);
+    expect(draft.requiresDescriptions).toEqual({ [ZON]: 'PS_pv24_zon_2026-01-01_2' });
+  });
+
+  test('says when it cannot be looked up', async () => {
+    cachedRepositoryServices.mockResolvedValueOnce([
+      listed(ZON, 'Subsidie zonnepanelen', [ZON_DMN]),
+    ]);
+    renderTab(RulesetsTab);
+    fireEvent.change(await screen.findByLabelText('A service in the service model repository'), {
+      target: { value: ZON },
+    });
+    fireEvent.change(screen.getByLabelText('A ruleset of Subsidie zonnepanelen'), {
+      target: { value: ZON_DMN },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `${ZON_DMN} of Subsidie zonnepanelen could not be looked up: the tests have no service model repository.`
+    );
+  });
+
+  test('is not offered while the repository holds no other service, or cannot be read', async () => {
+    cachedRepositoryServices.mockRejectedValueOnce(new Error('offline'));
+    renderTab(RulesetsTab);
+    await waitFor(() => expect(cachedRepositoryServices).toHaveBeenCalled());
+    expect(
+      screen.queryByLabelText('A service in the service model repository')
+    ).not.toBeInTheDocument();
+  });
+
+  test('its newer version is asked of its service’s packages, and moving to it moves the pin', async () => {
+    newerPackageRuleset.mockResolvedValueOnce(
+      zonDmn('DMN1.3_ZON_2026-06-01_1', 'PS_pv24_zon_2026-06-01_1')
+    );
+    renderTab(RulesetsTab, (d) => {
+      rememberRuleset(d, zonDmn());
+      attachRuleset(d, ZON_DMN, 'execution', 'follows');
+    });
+    const note = await waitFor(() => {
+      const found = screen
+        .getAllByRole('note')
+        .find((n) =>
+          n.textContent.startsWith('A newer version is in effect: DMN1.3_ZON_2026-06-01_1')
+        );
+      expect(found).toBeTruthy();
+      return found;
+    });
+    expect(newerPackageRuleset).toHaveBeenCalledWith(
+      expect.objectContaining({ id: ZON_DMN }),
+      expect.anything()
+    );
+    fireEvent.click(within(note).getByRole('button', { name: 'Move to DMN1.3_ZON_2026-06-01_1' }));
+    expect(draftNow().requiresDescriptions[ZON]).toBe('PS_pv24_zon_2026-06-01_1');
+    expect(draftNow().variants[0].basedOn).toBe('DMN1.3_ZON_2026-06-01_1');
   });
 });
 

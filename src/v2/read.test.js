@@ -1,3 +1,4 @@
+import { rulesetById } from './fixtures/registry';
 import { attachRuleset, exampleDraft, unknownRulesetIds } from './model';
 import { packageFiles, zipPackage } from './package';
 import { PackageError, readPackage, unzipPackage } from './read';
@@ -113,6 +114,27 @@ describe('readPackage, required services', () => {
     const read = readPackage(packageFiles(draft));
     expect(read.requiresDescriptions).toEqual({ [zon]: 'PS_pv24_zon_2026-01-01_7' });
     expect(read.catalog.descriptionIndex).toBe(draft.catalog.descriptionIndex);
+  });
+});
+
+describe('readPackage, a local variant of a ruleset not described yet', () => {
+  test('is read, and its service required by hand until Open describes the original', () => {
+    const draft = exampleDraft();
+    const zon = 'https://example.org/zon/';
+    draft.registry = {
+      'DMN1.3_ZON_2026-01-01_1': {
+        ...structuredClone(rulesetById('DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1')),
+        id: 'DMN1.3_ZON_2026-01-01_1',
+        lineage: 'DMN1.3_ZON',
+        owner: null,
+        outputOf: zon,
+      },
+    };
+    attachRuleset(draft, 'DMN1.3_ZON_2026-01-01_1', 'execution', 'follows');
+    const read = readPackage(packageFiles(draft));
+    expect(read.variants).toEqual(draft.variants);
+    expect(unknownRulesetIds(read)).toEqual(['DMN1.3_ZON_2026-01-01_1']);
+    expect(read.requires).toEqual([zon]);
   });
 });
 

@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-import { lookUpRuleset, rawFiles } from './cprmv';
+import { lookUpPackageRuleset, lookUpRuleset, rawFiles } from './cprmv';
 import { fakeGithub } from './fixtures/fakeGithub';
 import { rulesetById } from './fixtures/registry';
-import { exampleDraft } from './model';
+import { attachRuleset, exampleDraft } from './model';
 import { packageFiles, zipPackage } from './package';
 import { serviceDescriptionFile } from './serialize';
 import V2App from './V2App';
@@ -248,6 +248,22 @@ describe('V2App', () => {
       screen.getByText(/No original of A_1, B_1: the CPRMV API does not know them/)
     ).toHaveTextContent(/holds only their RDF/);
     rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: ['A_1'] });
+  });
+
+  test('Publish says a local variant reuses its original’s rules, not that a file is missing', async () => {
+    rawFiles.mockResolvedValue({
+      raw: {},
+      missing: [],
+      unknown: [],
+      variants: [{ id: 'DMN1.3_A_pv24_2026-03-01_1', basedOn: 'DMN1.3_A_2026-01-01_1' }],
+    });
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
+    expect(await screen.findByText(/is a local variant: it reuses the rules of/)).toHaveTextContent(
+      'DMN1.3_A_pv24_2026-03-01_1 is a local variant: it reuses the rules of DMN1.3_A_2026-01-01_1, so it has no file of its own, and the package holds its RDF.'
+    );
+    expect(screen.queryByText(/has no original of/)).not.toBeInTheDocument();
+    rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: [] });
   });
 
   test('one unknown ruleset is named in the singular', async () => {
@@ -523,6 +539,42 @@ describe('V2App, around the tabs', () => {
       fireEvent.click(await screen.findByRole('tab', { name: 'Rulesets' }));
       expect(await screen.findByText('Een andere regeling')).toBeInTheDocument();
       expect(lookUpRuleset).toHaveBeenCalledWith('CVDR999_1', expect.anything());
+    });
+
+    test('one taken from another service’s package, through the package its service is pinned to', async () => {
+      const zon = 'https://example.org/zon/';
+      const taken = {
+        ...live,
+        id: 'DMN1.3_ZON_2026-01-01_1',
+        lineage: 'DMN1.3_ZON',
+        title: 'Beslismodel zonnepanelen',
+        method: 'dmn13',
+        owner: null,
+        outputOf: zon,
+        fromPackage: 'PS_pv24_zon_2026-01-01_2',
+      };
+      const draft = exampleDraft();
+      draft.registry = { [taken.id]: taken };
+      attachRuleset(draft, taken.id, 'execution', 'follows');
+      lookUpPackageRuleset.mockResolvedValueOnce(structuredClone(taken));
+      render(<V2App />);
+      fireEvent.change(screen.getByLabelText(/Open a package/), {
+        target: { files: [new File([zipPackage(packageFiles(draft))], 'service-model.zip')] },
+      });
+      fireEvent.click(await screen.findByRole('tab', { name: 'Rulesets' }));
+      expect((await screen.findAllByText(/Beslismodel zonnepanelen/)).length).toBeGreaterThan(0);
+      expect(lookUpPackageRuleset).toHaveBeenCalledWith(
+        'PS_pv24_zon_2026-01-01_2',
+        taken.id,
+        expect.objectContaining({ service: zon })
+      );
+      expect(lookUpRuleset).not.toHaveBeenCalledWith(taken.id, expect.anything());
+      // its service is derived from the variant again, not required by hand
+      fireEvent.click(screen.getByRole('tab', { name: 'Service' }));
+      expect(await screen.findByText(/it produced/)).toHaveTextContent(`it produced ${taken.id}`);
+      expect(
+        screen.getByText('None. Add one only where no ruleset links the two services.')
+      ).toBeInTheDocument();
     });
 
     test('and does not open it when the API cannot describe one', async () => {

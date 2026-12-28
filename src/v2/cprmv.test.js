@@ -10,6 +10,7 @@ import {
   isRulesetId,
   lineageOf,
   loadMethods,
+  lookUpPackageRuleset,
   lookUpRuleset,
   newerVersion,
   publicationMethods,
@@ -461,6 +462,78 @@ describe('looking up a ruleset', () => {
   });
 });
 
+describe('a ruleset in a package of the service model repository', () => {
+  const PS = 'PS_pv24_thuisbatterij_2026-03-01_5';
+  const DMN = 'DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27';
+  const THUISBATTERIJ =
+    'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/';
+
+  /** The Turtle answer, as far as the editor reads it: the ruleset's method. */
+  const turtle = (method = 'dmn13') => ({
+    ok: true,
+    status: 200,
+    text: async () =>
+      method
+        ? `<https://cprmv.open-regels.nl/rules/${DMN}> <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod> <https://cprmv.open-regels.nl/0.4.4/methods/${method}> .`
+        : '',
+  });
+  const packageApi = (method) =>
+    api(async (url) =>
+      url.endsWith('?format=turtle') ? turtle(method) : json(answers.packageRuleset)
+    );
+
+  test('is asked through the rule path of its description version, and keeps both', async () => {
+    const fetchImpl = packageApi();
+    const r = await lookUpPackageRuleset(PS, DMN, {
+      service: THUISBATTERIJ,
+      organisation: flevoland,
+      fetchImpl,
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(`${apiBase()}/rules/${PS},${DMN}`);
+    expect(r).toMatchObject({
+      id: DMN,
+      method: 'dmn13',
+      // the answer names no service: the package's is used
+      outputOf: THUISBATTERIJ,
+      fromPackage: PS,
+      owner: null,
+    });
+    expect(r.rules).toHaveLength(2);
+  });
+
+  test('takes its method from the Turtle answer: the JSON view gives no IRI for it', async () => {
+    const fetchImpl = packageApi();
+    await lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledWith(`${apiBase()}/rules/${PS},${DMN}?format=turtle`);
+  });
+
+  test('asks no Turtle where the JSON view names the method', async () => {
+    const answer = {
+      ...answers.packageRuleset,
+      'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod':
+        'https://cprmv.open-regels.nl/0.4.4/methods/dmn13',
+    };
+    const fetchImpl = api(async () => json(answer));
+    const r = await lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl });
+    expect(r.method).toBe('dmn13');
+    expect(fetchImpl.mock.calls.some(([url]) => url.endsWith('?format=turtle'))).toBe(false);
+  });
+
+  test('says when no method is named', async () => {
+    await expect(
+      lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl: packageApi(null) })
+    ).rejects.toThrow(`the CPRMV API names no method of ${DMN}`);
+  });
+
+  test('says when the version holds no such ruleset', async () => {
+    const error = `The service description version ${PS} holds no rule set X.`;
+    const fetchImpl = api(async () => json({ error }));
+    await expect(
+      lookUpPackageRuleset(PS, 'X', { service: THUISBATTERIJ, fetchImpl })
+    ).rejects.toThrow(`the CPRMV API answered ${error}`);
+  });
+});
+
 describe('a newer version', () => {
   const v1 = rulesetFromAnswer(answers.cvdr, null);
   const v2Answer = {
@@ -514,6 +587,14 @@ describe('the originals of rulesets (/raw)', () => {
         { id: 'DMN1.3_A_2026-01-01_1', method: 'dmn13', source: 'cprmv' },
         { id: 'CVDR1_1', method: 'cvdr', source: 'cprmv' },
         { id: 'X_PLACEHOLDER_1', method: 'dmn13' },
+        // a local variant copies its original's source, and is never asked for
+        {
+          id: 'DMN1.3_A_pv24_2026-03-01_1',
+          method: 'dmn13',
+          source: 'cprmv',
+          variant: true,
+          implicitFrom: 'DMN1.3_A_2026-01-01_1',
+        },
         undefined,
       ],
       fetchImpl
@@ -528,6 +609,7 @@ describe('the originals of rulesets (/raw)', () => {
       },
       missing: ['CVDR1_1'],
       unknown: ['X_PLACEHOLDER_1'],
+      variants: [{ id: 'DMN1.3_A_pv24_2026-03-01_1', basedOn: 'DMN1.3_A_2026-01-01_1' }],
     });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(fetchImpl.mock.calls[0][0]).toMatch(/\/raw\/DMN1\.3_A_2026-01-01_1$/);

@@ -187,6 +187,8 @@ export function catalogServiceIri(draft) {
  */
 function variantRuleset(draft, variant) {
   const original = registryRuleset(draft, variant.basedOn);
+  // Not described yet: Open asks the CPRMV API for the original after reading the package.
+  if (!original) return undefined;
   return {
     ...original,
     id: variant.id,
@@ -236,6 +238,7 @@ export function rememberRuleset(draft, r) {
  */
 export function moveToVersion(draft, oldId, newer) {
   rememberRuleset(draft, newer);
+  if (newer.fromPackage && newer.outputOf) pinDescription(draft, newer.outputOf, newer.fromPackage);
   const seen = new Set();
   draft.rulesets = draft.rulesets
     .map((a) => (a.id === oldId ? { ...a, id: newer.id } : a))
@@ -282,6 +285,8 @@ function addAttachment(draft, id, process, role) {
  */
 export function attachRuleset(draft, id, process, role) {
   const r = registryRuleset(draft, id);
+  // Taken from another service's package (workflow B): this description is written against it.
+  if (r.fromPackage && r.outputOf) pinDescription(draft, r.outputOf, r.fromPackage);
   if (!isForeign(draft, r)) {
     addAttachment(draft, id, process, role);
     return id;

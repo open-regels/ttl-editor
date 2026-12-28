@@ -3,7 +3,7 @@
 // method git-service-repository serves both (open-regels/cprmv#113), so reading needs no
 // GitHub token; only Publish, which writes, does.
 
-import { apiBase } from './cprmv';
+import { apiBase, lineageOf, lookUpPackageRuleset, lookUpRuleset } from './cprmv';
 import { latestVersion } from './publishers/git';
 import { parseTurtle } from './rdf';
 
@@ -44,6 +44,7 @@ export function serviceFromItem(item) {
     catalog,
     slug,
     lineage: `PS_${organisationCode}_${slug}`,
+    rulesets: item.rulesets ?? [],
   };
 }
 
@@ -129,4 +130,36 @@ export async function requiredDescription(iri, fetchImpl = fetch) {
   const service = (await cachedRepositoryServices(fetchImpl)).find((s) => s.iri === iri);
   if (!service) return null;
   return { service, latest: await latestDescriptionId(service, fetchImpl) };
+}
+
+/**
+ * A newer version of a ruleset taken from another service's package (workflow B), or null: the
+ * version of its lineage in that service's latest description version, when the repository
+ * lists one other than the ruleset's own. The same ruleset in a later package is no newer: the
+ * pin of the required service says which package (Service tab).
+ */
+export async function newerPackageRuleset(r, { organisation = null, fetchImpl = fetch } = {}) {
+  const service = (await cachedRepositoryServices(fetchImpl)).find((s) => s.iri === r.outputOf);
+  if (!service) throw new RepositoryError('the repository no longer lists its service');
+  const id = latestVersion(service.rulesets.filter((other) => lineageOf(other) === r.lineage));
+  if (!id || id === r.id) return null;
+  const description = await latestDescriptionId(service, fetchImpl);
+  return lookUpPackageRuleset(description, id, { service: service.iri, organisation, fetchImpl });
+}
+
+/**
+ * A ruleset an opened package refers to: from the package of a required service it is pinned
+ * to (`pins`, service → description version), the first that holds it, else by its id. A
+ * ruleset taken from another service's package has no answer by its id alone, and a DMN's id
+ * can name a deployment instead.
+ */
+export async function lookUpPinnedRuleset(id, pins, options = {}) {
+  for (const [service, description] of Object.entries(pins ?? {})) {
+    try {
+      return await lookUpPackageRuleset(description, id, { ...options, service });
+    } catch {
+      // not in this package: try the next
+    }
+  }
+  return lookUpRuleset(id, options);
 }

@@ -1,5 +1,5 @@
 {
-  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, the /methods nodes the tests need, and (publicationMethods) the method instances of five publication methods with every node their types reach. dmn and dmnLiteral (phase 5) are two decision models in Operaton as the API gives them on 21 December 2026, trimmed: the home battery subsidy (decision tables) and a tax prognosis (literal expressions).",
+  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, the /methods nodes the tests need, and (publicationMethods) the method instances of five publication methods with every node their types reach. dmn and dmnLiteral (phase 5) are two decision models in Operaton as the API gives them on 21 December 2026, trimmed: the home battery subsidy (decision tables) and a tax prognosis (literal expressions). packageRuleset (phase 7, workflow B) is a ruleset in a package of the service model repository, through the rule path PS_pv24_thuisbatterij_2026-03-01_5,DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27, recorded on 28 December 2026 and trimmed to two rules: its isOutputOf names no service.",
   "cvdr": {
     "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "CVDR750157_1",
@@ -1098,5 +1098,32 @@
         }
       }
     }
+  },
+  "packageRuleset": {
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService"
+    },
+    "http://purl.org/dc/terms/title": "DMN 1.3 DMN1.3_SubsidieConstantenThuisbatterij",
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": {
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod",
+      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "DMN 1.3",
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod"
+    },
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#validFrom": "2026-01-01",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27",
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
+      "BehaalbareHoogteSubsidie": {
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#definition": "basisHoogteSubsidie <= beschikbaarSubsidiePlafond basisHoogteSubsidie > beschikbaarSubsidiePlafond beschikbaarSubsidiePlafond",
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "BehaalbareHoogteSubsidie"
+      },
+      "BerekenBasisHoogteSubsidie": {
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "BerekenBasisHoogteSubsidie",
+        "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#definition": "gemaakteKosten >= minimaleNoodzakelijkeKosten / subsidiePercentage if subsidiePercentage * gemaakteKosten > subsidieMaximum then subsidieMaximum else if subsidiePercentage * gemaakteKosten < subsidieMinimum then subsidieMinimum else subsidiePercentage * gemaakteKosten < minimaleNoodzakelijkeKosten / subsidiePercentage 0",
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#Rule"
+      }
+    },
+    "total": 16
   }
 }

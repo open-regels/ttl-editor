@@ -9,6 +9,7 @@
 
 import { dmnParameters } from './dmn13';
 import { METHODS } from './fixtures/registry';
+import { parseTurtle } from './rdf';
 
 export const CPRMV_API = 'https://acc.cprmv.open-regels.nl';
 /** The dev server's proxy to CPRMV_API (vite.config.mjs), for as long as the API has no CORS. */
@@ -19,6 +20,7 @@ export const apiBase = () => (import.meta.env.DEV ? DEV_PROXY : CPRMV_API);
 
 const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
 const RULES = 'https://cprmv.open-regels.nl/rules/';
+const CPRMV = 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#';
 
 /** The echelons in order, as CPRMV names them (cprmv:NaturalEchelon, …). */
 const ECHELON_ORDER = ['Natural', 'Semantic', 'Ontologic', 'Logic', 'Operable', 'Support'];
@@ -329,6 +331,46 @@ export async function lookUpRuleset(text, { organisation = null, fetchImpl = fet
   return rulesetFromAnswer(answer, methods && describeMethod(methods, name), organisation);
 }
 
+/** The IRI of a package ruleset's method, from the Turtle answer for its rule path. */
+async function packageMethod(url, id, fetchImpl) {
+  const response = await fetchImpl(`${url}?format=turtle`);
+  const quads = response.ok ? parseTurtle(await response.text()) : [];
+  const method = quads.find(
+    (q) => q.predicate.value === `${CPRMV}hasMethod` && q.subject.value === `${RULES}${id}`
+  );
+  if (!method) throw new Error(`the CPRMV API names no method of ${id}`);
+  return method.object.value;
+}
+
+/**
+ * A ruleset in a package of the service model repository (PLAN.md, 6.4, workflow B), through
+ * the rule path {description version},{ruleset id} of CPRMV's git-service-repository method:
+ * a package ruleset has no answer by its id alone. `service` is the IRI of the service whose
+ * package it is, which the answer does not name; the ruleset keeps the description version it
+ * came from as `fromPackage`.
+ */
+export async function lookUpPackageRuleset(
+  description,
+  id,
+  { service, organisation = null, fetchImpl = fetch }
+) {
+  const url = `${apiBase()}/rules/${encodeURIComponent(description)},${encodeURIComponent(id)}`;
+  const [answer, methods] = await Promise.all([
+    rulesetAnswer(url, `${id} in ${description}`, fetchImpl),
+    loadMethods(fetchImpl).catch(() => null),
+  ]);
+  // The JSON view gives a package ruleset's method as a node without its IRI; Turtle names it.
+  const method = entry(answer, 'hasMethod');
+  const iri = typeof method === 'string' ? method : await packageMethod(url, id, fetchImpl);
+  const key = Object.keys(answer).find((k) => localName(k) === 'hasMethod') ?? `${CPRMV}hasMethod`;
+  const r = rulesetFromAnswer(
+    { ...answer, [key]: iri },
+    methods && describeMethod(methods, localName(iri)),
+    organisation
+  );
+  return { ...r, outputOf: service, fromPackage: description };
+}
+
 /**
  * The version of a lineage in effect today, if it is later than the given ruleset; otherwise
  * null. Versions are the registry's (PLAN.md, 4.2): the API lists none yet, but answers a
@@ -395,14 +437,20 @@ export async function fetchRaw(r, fetchImpl = fetch) {
 
 /**
  * The originals of the given rulesets (the service's own; never another service's, PLAN.md,
- * phase 7), by id, as far as the CPRMV API has them: { raw, missing, unknown }. Only rulesets
+ * phase 7), by id, as far as the CPRMV API has them: { raw, missing, unknown, variants }. Only rulesets
  * the API described (source 'cprmv') are asked for; `missing` are those it has no original
- * of. `unknown` are the others, which the API does not know: a fixture, a draft or a local
- * variant, which has no original there.
+ * of. `unknown` are the others, which the API does not know: a fixture or a draft, which has no
+ * original there. `variants` are the local variants, { id, basedOn }: they have no file of their
+ * own.
  */
 export async function rawFiles(rulesets, fetchImpl = fetch) {
-  const asked = rulesets.filter((r) => r?.source === 'cprmv');
-  const unknown = rulesets.filter((r) => r && r.source !== 'cprmv').map((r) => r.id);
+  // A local variant copies its original's source, but has no file of its own: it reuses the
+  // original's rules (principle 5), so it is never asked for.
+  const variants = rulesets
+    .filter((r) => r?.variant)
+    .map((r) => ({ id: r.id, basedOn: r.implicitFrom }));
+  const asked = rulesets.filter((r) => r?.source === 'cprmv' && !r.variant);
+  const unknown = rulesets.filter((r) => r && r.source !== 'cprmv' && !r.variant).map((r) => r.id);
   const results = await Promise.allSettled(asked.map((r) => fetchRaw(r, fetchImpl)));
   const raw = {};
   const missing = [];
@@ -410,5 +458,5 @@ export async function rawFiles(rulesets, fetchImpl = fetch) {
     if (result.status === 'fulfilled') raw[asked[i].id] = result.value;
     else missing.push(asked[i].id);
   });
-  return { raw, missing, unknown };
+  return { raw, missing, unknown, variants };
 }

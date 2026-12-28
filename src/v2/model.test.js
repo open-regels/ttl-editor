@@ -275,3 +275,44 @@ describe('rulesets from the CPRMV API', () => {
     expect(draft.registry).toHaveProperty('CVDR750157_2');
   });
 });
+
+describe('a ruleset from another service’s package (workflow B)', () => {
+  const ZON = 'https://example.org/zon/';
+  const fromPackage = (id, description) => ({
+    ...structuredClone(rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1')),
+    id,
+    lineage: 'DMN1.3_ZON',
+    owner: null,
+    outputOf: ZON,
+    source: 'cprmv',
+    fromPackage: description,
+  });
+
+  test('is attached as a local variant, and pins its service to the package it came from', () => {
+    const draft = exampleDraft();
+    rememberRuleset(draft, fromPackage('DMN1.3_ZON_2026-01-01_1', 'PS_pv24_zon_2026-01-01_2'));
+    const variant = attachRuleset(draft, 'DMN1.3_ZON_2026-01-01_1', 'execution', 'follows');
+    expect(variant).toBe('DMN1.3_ZON_pv24_2026-03-01_1');
+    expect(draft.requiresDescriptions).toEqual({ [ZON]: 'PS_pv24_zon_2026-01-01_2' });
+    expect(derivedRequires(draft)).toContain(ZON);
+  });
+
+  test('moving to its version in a later package moves the pin too', () => {
+    const draft = exampleDraft();
+    rememberRuleset(draft, fromPackage('DMN1.3_ZON_2026-01-01_1', 'PS_pv24_zon_2026-01-01_2'));
+    attachRuleset(draft, 'DMN1.3_ZON_2026-01-01_1', 'execution', 'follows');
+    moveToVersion(
+      draft,
+      'DMN1.3_ZON_2026-01-01_1',
+      fromPackage('DMN1.3_ZON_2026-06-01_1', 'PS_pv24_zon_2026-06-01_1')
+    );
+    expect(draft.variants[0].basedOn).toBe('DMN1.3_ZON_2026-06-01_1');
+    expect(draft.requiresDescriptions[ZON]).toBe('PS_pv24_zon_2026-06-01_1');
+  });
+
+  test('a ruleset from the registry pins nothing', () => {
+    const draft = exampleDraft();
+    attachRuleset(draft, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1', 'execution', 'follows');
+    expect(draft.requiresDescriptions).toEqual({});
+  });
+});

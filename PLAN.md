@@ -1414,6 +1414,24 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
     version that describes the service. The JSON view keeps one value of each property, so it
     named one of the catalog's description versions: thuisbatterij was offered
     thuisbatterij2test's.
+  - Workflow B: Add a ruleset offers, next to the look-up, the rulesets of another service in
+    the repository: a service, then one of the rulesets its current package holds. It is
+    looked up through the rule path `{description version},{ruleset id}` of CPRMV's git
+    method, since a package ruleset has no answer by its id alone, and attached as a local
+    variant that `isBasedOn` it (principle 5). Attaching pins the required service to the
+    package it came from. Its newer version is the version of its lineage in that service's
+    latest package; moving to it moves the pin too. Open looks such a ruleset up in the
+    packages the description is pinned to, before trying its id.
+  - The JSON view of a package ruleset gives its method as a node without the method's IRI,
+    so the editor takes the method from the Turtle answer (open-regels/cprmv#117).
+  - Open no longer fails on a local variant of a ruleset the fixtures do not hold: the reader
+    derived the required services before Open had asked the CPRMV API for the original. Such
+    a service is now read as required by hand, and shows as derived once the original is
+    described.
+  - Publish no longer reports a local variant as a ruleset whose original file the CPRMV API
+    lacks: a variant has no file of its own, since it reuses its original's rules, and the
+    dialog now says so.
+- **Batch 3, done.**
 
 **Phase 8: retire v1 and migrate**
 

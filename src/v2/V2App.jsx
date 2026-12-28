@@ -20,8 +20,8 @@ import {
 import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
-import { lookUpRuleset } from './cprmv';
 import {
+  addedRequires,
   descriptionVersionId,
   exampleDraft,
   organisationOf,
@@ -32,6 +32,7 @@ import { OpenRepositoryForm } from './OpenRepository';
 import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
 import { PublishForm, useRawFiles } from './Publish';
 import { readPackage, unzipPackage } from './read';
+import { lookUpPinnedRuleset } from './repository';
 import ShaclResults from './ShaclResults';
 import ChannelsTab from './tabs/ChannelsTab';
 import InsightTab from './tabs/InsightTab';
@@ -277,6 +278,7 @@ function AboutDialog({ onClose }) {
           the repository lists the services the CPRMV API reads there, and opens the latest version
           of one, to edit it and publish the next; that needs no token. A required service the
           repository holds is pinned to a version of its description, and a newer one is offered.
+          Add a ruleset also offers the rulesets in other services' packages, as local variants.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
@@ -318,10 +320,13 @@ export default function V2App() {
    */
   const openBytes = async (bytes, from) => {
     const opened = readPackage(unzipPackage(bytes));
-    // The package refers to registry rulesets by IRI: the CPRMV API says what they are.
+    // The package refers to registry rulesets by IRI: the CPRMV API says what they are, one
+    // taken from another service's package through the package its service is pinned to.
     const ids = unknownRulesetIds(opened);
     const found = await Promise.allSettled(
-      ids.map((id) => lookUpRuleset(id, { organisation: opened.organisation }))
+      ids.map((id) =>
+        lookUpPinnedRuleset(id, opened.requiresDescriptions, { organisation: opened.organisation })
+      )
     );
     const missing = ids.filter((_, i) => found[i].status === 'rejected');
     if (missing.length)
@@ -329,6 +334,8 @@ export default function V2App() {
         `the CPRMV API did not describe ${missing.join(', ')} (${found.find((f) => f.status === 'rejected').reason.message})`
       );
     for (const f of found) rememberRuleset(opened, f.value);
+    // What they derive was read as required by hand: it is derived now.
+    opened.requires = addedRequires(opened);
     setDraft(opened);
     setOrigin(from);
     setOpenError(null);

@@ -1,8 +1,10 @@
-import { apiBase } from './cprmv';
+import { apiBase, lookUpPackageRuleset, lookUpRuleset } from './cprmv';
 import {
   cachedRepositoryServices,
   latestDescriptionId,
   latestPackage,
+  lookUpPinnedRuleset,
+  newerPackageRuleset,
   RepositoryError,
   repositoryServices,
   requiredDescription,
@@ -35,6 +37,7 @@ describe('serviceFromItem', () => {
       catalog: 'SC_pv24_2026-03-01_3',
       slug: 'thuisbatterij',
       lineage: 'PS_pv24_thuisbatterij',
+      rulesets: [],
     });
   });
 
@@ -42,9 +45,18 @@ describe('serviceFromItem', () => {
     expect(serviceFromItem(item('x', 'X', 'SC_gm_0363_2026-01-01_2')).lineage).toBe('PS_gm_0363_x');
   });
 
-  test('falls back on the slug for a title, and on null for an organisation', () => {
-    const bare = { ...item('thuisbatterij', 'unused'), name: undefined, organisation: undefined };
-    expect(serviceFromItem(bare)).toMatchObject({ title: 'thuisbatterij', organisation: null });
+  test('falls back on the slug for a title, on null for an organisation, and on no rulesets', () => {
+    const bare = {
+      ...item('thuisbatterij', 'unused'),
+      name: undefined,
+      organisation: undefined,
+      rulesets: undefined,
+    };
+    expect(serviceFromItem(bare)).toMatchObject({
+      title: 'thuisbatterij',
+      organisation: null,
+      rulesets: [],
+    });
   });
 
   test('is null for an item whose rule path is not a catalog service', () => {
@@ -224,5 +236,82 @@ describe('requiredDescription', () => {
     const failing = async () => json({ detail: 'down' }, 502);
     await expect(cachedRepositoryServices(failing)).rejects.toThrow('502: down');
     expect(await cachedRepositoryServices(answering())).toHaveLength(1);
+  });
+});
+
+describe('newerPackageRuleset', () => {
+  const OLD = 'DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_26';
+  const NEW = 'DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27';
+  const THUISBATTERIJ = {
+    ...item('thuisbatterij', 'Subsidie thuisbatterij'),
+    rulesets: [NEW, 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1'],
+  };
+  const taken = (id) => ({
+    id,
+    lineage: 'DMN1.3_SubsidieConstantenThuisbatterij',
+    outputOf: THUISBATTERIJ.id,
+    fromPackage: 'PS_pv24_thuisbatterij_2026-03-01_4',
+  });
+  const answering = () =>
+    vi.fn(async (url) =>
+      url.includes('/services?')
+        ? json({ items: [THUISBATTERIJ], next: null })
+        : catalogAnswer(['PS_pv24_thuisbatterij_2026-03-01_5', 'thuisbatterij'])
+    );
+  beforeEach(resetRepositoryServices);
+
+  test('is the version of its lineage in the service’s latest package', async () => {
+    lookUpPackageRuleset.mockResolvedValueOnce({ id: NEW });
+    const fetchImpl = answering();
+    expect(await newerPackageRuleset(taken(OLD), { fetchImpl })).toEqual({ id: NEW });
+    expect(lookUpPackageRuleset).toHaveBeenCalledWith('PS_pv24_thuisbatterij_2026-03-01_5', NEW, {
+      service: THUISBATTERIJ.id,
+      organisation: null,
+      fetchImpl,
+    });
+  });
+
+  test('is none when the latest package holds the same version', async () => {
+    expect(await newerPackageRuleset(taken(NEW), { fetchImpl: answering() })).toBeNull();
+  });
+
+  test('is none when the latest package holds no version of its lineage', async () => {
+    const other = { ...taken(OLD), lineage: 'DMN1.3_Elders' };
+    expect(await newerPackageRuleset(other, { fetchImpl: answering() })).toBeNull();
+  });
+
+  test('says when the repository no longer lists its service', async () => {
+    const gone = { ...taken(OLD), outputOf: 'https://example.org/gone/' };
+    await expect(newerPackageRuleset(gone, { fetchImpl: answering() })).rejects.toThrow(
+      'the repository no longer lists its service'
+    );
+  });
+});
+
+describe('lookUpPinnedRuleset', () => {
+  const ZON = 'https://example.org/zon/';
+  const WIND = 'https://example.org/wind/';
+  const pins = { [ZON]: 'PS_pv24_zon_2026-01-01_2', [WIND]: 'PS_pv24_wind_2026-01-01_1' };
+
+  test('is found in the first pinned package that holds it', async () => {
+    lookUpPackageRuleset
+      .mockRejectedValueOnce(new Error('not here'))
+      .mockResolvedValueOnce({ id: 'X', fromPackage: 'PS_pv24_wind_2026-01-01_1' });
+    const found = await lookUpPinnedRuleset('X', pins, { organisation: null });
+    expect(found.fromPackage).toBe('PS_pv24_wind_2026-01-01_1');
+    expect(lookUpPackageRuleset).toHaveBeenLastCalledWith('PS_pv24_wind_2026-01-01_1', 'X', {
+      organisation: null,
+      service: WIND,
+    });
+    expect(lookUpRuleset).not.toHaveBeenCalledWith('X', expect.anything());
+  });
+
+  test('is asked by its id when no pinned package holds it, or there are no pins', async () => {
+    lookUpRuleset.mockResolvedValueOnce({ id: 'CVDR1_1' }).mockResolvedValueOnce({ id: 'CVDR2_1' });
+    expect(await lookUpPinnedRuleset('CVDR1_1', pins, { organisation: null })).toEqual({
+      id: 'CVDR1_1',
+    });
+    expect(await lookUpPinnedRuleset('CVDR2_1', undefined)).toEqual({ id: 'CVDR2_1' });
+    expect(lookUpRuleset).toHaveBeenCalledWith('CVDR1_1', { organisation: null });
   });
 });

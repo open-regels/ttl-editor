@@ -130,6 +130,10 @@ vi.mock('./v2/themes', async (importOriginal) => {
 vi.mock('./v2/repository', async (importOriginal) => ({
   ...(await importOriginal()),
   cachedRepositoryServices: vi.fn(async () => []),
+  latestDescriptionId: vi.fn(async () => {
+    throw new Error('the tests have no service model repository');
+  }),
+  newerPackageRuleset: vi.fn(async () => null),
   requiredDescription: vi.fn(async () => null),
 }));
 
@@ -140,6 +144,10 @@ vi.mock('./v2/cprmv', async (importOriginal) => {
     ...actual,
     lookUpRuleset: vi.fn(fixtureCprmv.lookUpRuleset),
     newerVersion: vi.fn(fixtureCprmv.newerVersion),
+    // a package of the service model repository: the fixtures have none
+    lookUpPackageRuleset: vi.fn(async (description, id) => {
+      throw new Error(`the CPRMV API does not know ${id} in ${description}`);
+    }),
     // /raw: the fixtures have no originals
     rawFiles: vi.fn(async () => ({ raw: {}, missing: [], unknown: [] })),
     // /methods as recorded: the publication methods the Rulesets tab offers (phase 4b)
