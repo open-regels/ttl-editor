@@ -63,8 +63,18 @@ export const descriptionNode = (id) => n(rulesetIri(id));
  * The catalog version (a cprmv:ServiceCatalog). With the organisation's other services it is the
  * whole version, as Publish writes it to the register; without them it is this service's view of
  * it, as the package holds it, like the CPRMV API's rule path {catalog id},{service id} (D11).
+ *
+ * `invalidations` are the description versions it states are invalidated (D6,
+ * open-regels/cprmv#118), { [version id]: { at, reason } }: a later version carries them on.
+ * `own` is this service's description version in it, by default the draft's; null leaves the
+ * service out, as an invalidation of its last valid version does.
  */
-export function catalogQuads(draft, otherServices = [], descriptions = {}) {
+export function catalogQuads(
+  draft,
+  otherServices = [],
+  descriptions = {},
+  { invalidations = {}, own: ownVersion = descriptionVersionId(draft) } = {}
+) {
   const t = new Triples();
   const id = catalogId(draft);
   const s = n(`https://cprmv.open-regels.nl/rules/${id}`);
@@ -76,11 +86,16 @@ export function catalogQuads(draft, otherServices = [], descriptions = {}) {
     .add(s, n('cprmv:publishedOn'), typed(draft.catalog.publishedOn, 'xsd:date'));
   // This service once, where the previous version had it (a change), or last (a new service).
   const own = serviceIri(draft);
-  const parts = otherServices.includes(own) ? otherServices : [...otherServices, own];
+  const others = otherServices.filter((iri) => iri !== own);
+  const parts = !ownVersion
+    ? others
+    : otherServices.includes(own)
+      ? otherServices
+      : [...otherServices, own];
   t.add(s, n('cprmv:hasPart'), t.list(parts.map(n)));
   // Which version of each service's description this catalog version holds (PLAN.md, D11): this
   // service's new one, and the others' unchanged ones, where the previous version names them.
-  const versions = { ...descriptions, [own]: descriptionVersionId(draft) };
+  const versions = { ...descriptions, [own]: ownVersion };
   const described = parts.filter((iri) => versions[iri]);
   t.add(
     s,
@@ -88,6 +103,12 @@ export function catalogQuads(draft, otherServices = [], descriptions = {}) {
     described.map((iri) => descriptionNode(versions[iri]))
   );
   for (const iri of described) t.add(descriptionNode(versions[iri]), n('cprmvp:describes'), n(iri));
+  for (const [id, { at, reason }] of Object.entries(invalidations))
+    t.add(descriptionNode(id), n('prov:invalidatedAtTime'), typed(at, 'xsd:dateTime')).add(
+      descriptionNode(id),
+      n('dct:description'),
+      reason ? lit(reason, 'en') : null
+    );
   return t.quads;
 }
 
@@ -295,10 +316,16 @@ function serviceSections(draft) {
 // ---------------------------------------------------------------------------- Turtle
 
 /** The catalog version as Turtle, without prefixes (the Publish dialog shows it). */
-export const catalogTurtle = (draft, otherServices, descriptions) =>
+/** The prefixes of a catalog version: PROV-O and DCT only where it states invalidations. */
+const catalogPrefixes = (options) =>
+  Object.keys(options?.invalidations ?? {}).length
+    ? ['cprmv', 'cprmvmethods', 'cprmvp', 'dct', 'prov', 'xsd']
+    : ['cprmv', 'cprmvmethods', 'cprmvp', 'xsd'];
+
+export const catalogTurtle = (draft, otherServices, descriptions, options) =>
   writeTurtle(
-    [{ quads: catalogQuads(draft, otherServices, descriptions) }],
-    ['cprmv', 'cprmvmethods', 'cprmvp', 'xsd']
+    [{ quads: catalogQuads(draft, otherServices, descriptions, options) }],
+    catalogPrefixes(options)
   )
     .split('\n')
     .filter((line) => !line.startsWith('@prefix'))
@@ -341,15 +368,15 @@ export const catalogFile = (draft) =>
  * The whole catalog version, as Publish writes it to the repository: every service of the
  * organisation, in the previous version's order, with the description version of each.
  */
-export const wholeCatalogFile = (draft, otherServices, descriptions) =>
+export const wholeCatalogFile = (draft, otherServices, descriptions, options) =>
   writeTurtle(
     [
       {
         comment: '--- A version of the service catalog: every service of the organisation.',
-        quads: catalogQuads(draft, otherServices, descriptions),
+        quads: catalogQuads(draft, otherServices, descriptions, options),
       },
     ],
-    ['cprmv', 'cprmvmethods', 'cprmvp', 'xsd']
+    catalogPrefixes(options)
   );
 
 /** The service description on its own: service-description.ttl. */

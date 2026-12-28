@@ -6,6 +6,7 @@
 // No sign-in: drafting is anonymous.
 
 import {
+  Ban,
   CheckCircle,
   Database,
   Download,
@@ -20,6 +21,7 @@ import {
 import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
+import { InvalidateForm } from './Invalidate';
 import {
   addedRequires,
   descriptionVersionId,
@@ -127,6 +129,14 @@ function PublishDialog(props) {
   return (
     <Dialog title="Publish a new catalog version" onClose={props.onClose}>
       <PublishForm {...props} />
+    </Dialog>
+  );
+}
+
+function InvalidateDialog(props) {
+  return (
+    <Dialog title="Invalidate a published version" onClose={props.onClose}>
+      <InvalidateForm {...props} />
     </Dialog>
   );
 }
@@ -279,7 +289,8 @@ function AboutDialog({ onClose }) {
           of one, to edit it and publish the next; that needs no token. A required service the
           repository holds is pinned to a version of its description, and a newer one is offered.
           Add a ruleset also offers the rulesets in other services' packages, as local variants. A
-          DMN deployed in Operaton says whether its deployment refers to the service.
+          DMN deployed in Operaton says whether its deployment refers to the service. Invalidate…
+          invalidates a published version of the description, by a pull request.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
@@ -481,6 +492,15 @@ export default function V2App() {
                 >
                   <Send size={16} /> Publish…
                 </button>
+                <button
+                  type="button"
+                  className={secondaryButton}
+                  disabled={!org}
+                  title={org ? undefined : 'Choose an organisation first'}
+                  onClick={() => setDialog('invalidate')}
+                >
+                  <Ban size={16} /> Invalidate…
+                </button>
               </div>
             </div>
             <div id="v2-tabpanel" role="tabpanel" aria-labelledby={`v2-tab-${tab}`} className="p-6">
@@ -514,6 +534,14 @@ export default function V2App() {
             });
             setOrigin('published');
           }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'invalidate' && (
+        <InvalidateDialog
+          draft={draft}
+          token={token}
+          setToken={setToken}
           onClose={() => setDialog(null)}
         />
       )}

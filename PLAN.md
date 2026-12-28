@@ -904,7 +904,8 @@ The editor depends on these. Each becomes an issue in its repository, written in
    XSLs mint IRIs differently per method. The plan uses
    `https://cprmv.open-regels.nl/rules/{id}` because it resolves.
 3. An **invalidation** term for a published version (or adopt `prov:invalidatedAtTime`),
-   since CPRMV has no withdrawal or status property (D6).
+   since CPRMV has no withdrawal or status property (D6). Asked in open-regels/cprmv#118,
+   with how it relates to `validFrom` and a possible `validUntil`.
 4. Fix the small defects found on the way:
    - the `prefLabel` of `Method` ("Tool") and of `Explanation` ("TestCase");
    - `cprmv:method` vs `hasMethod` in `core_json.py:41`;
@@ -1055,7 +1056,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 | D4  | **The service register: where catalog versions live**    | (a) TriplyDB as now; (b) a git repository (the register), indexed by the LDE and read by a CPRMV method                                                                                                                                                                                | **Decided** (28 December 2026): (b), a git repository, the service model repository (6.4), read by the CPRMV `git` method and indexed by the LDE. Every version is a new folder: `{organisation}/catalogs/{SC id}/` and `{organisation}/services/{service}/{PS id}/`. Each publish is a pull request. The test repository is `open-regels/service-repository`                      |
 | D11 | **Catalog identity**                                     | the catalog's id format (`SC_{organisation code}_{date}_{index}`?); which service the catalog `isOutputOf` (SHACL requires one): the organisation's own "manage the service catalog" service, or the register's; addressing one service with a rule path (`{catalog id},{service id}`) | **Decided** (28 December 2026): per organisation, `SC_{organisation code}_{date}_{index}`; a description version has its own id, `PS_{organisation code}_{short name}_{date}_{index}`, so another service's republish is no new version of this one. A `dct:requires` names a description version (`cprmvp:requiresDescription`). The stable IRI is still open (section 7, item 2) |
 | D5  | **Channel details** (URL, address, accessType)           | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | **Decided** (21 December 2026): a `cv:ContactPoint` per channel, on its process too (`cv:contactPoint`), linked from the channel by the proposal `cprmvp:contactPoint`; an address is `locn:address` (4.3, phase 6)                                                                                                                                                                |
-| D6  | **Invalidation**                                         | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | ask CPRMV                                                                                                                                                                                                                                                                                                                                                                          |
+| D6  | **Invalidation**                                         | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | **proposed to CPRMV as open-regels/cprmv#118 (28 December 2026), and built on it:** `prov:invalidatedAtTime` on the version, stated in the next catalog version; the version before it is in effect again, so the periods leave no gaps. A `validUntil` set on the latest version of a lineage would end the lineage; on an earlier one it would leave a gap                       |
 | D7  | **Who may publish, and how**                             | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                                                                                        |
 | D8  | **Number of USM processes in the UI**                    | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                                                                                    |
 | D9  | **Rollout**                                              | replace in place; or a v2 next to v1 at a separate path until it can do everything users need                                                                                                                                                                                          | v2 next to v1: the current editor keeps working while v2 grows                                                                                                                                                                                                                                                                                                                     |
@@ -1448,8 +1449,24 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
     IRI, none, or something else (such as "Camunda Modeler"). If not, it says what a
     redeploy would set, and that the editor cannot do it yet (the LDE backend passes no
     source on). That request waits for the talk about v2 with the LDE.
-  - The package records the deployment as the ruleset's source (`dct:source <…/engine-rest/
-deployment/{id}>`), and Publish already puts the deployed file in it, from `/raw`.
+  - The package records the deployment as the ruleset's source, as
+    `dct:source <…/engine-rest/deployment/{id}>`, and Publish already puts the deployed file
+    in it, from `/raw`.
+- **Batch 5, invalidation (D6), done,** on the proposal of open-regels/cprmv#118, taken as
+  followed:
+  - "Invalidate…" next to Publish reads this service's description versions from the
+    repository, newest first, with the one the latest catalog version holds. One is chosen,
+    with a reason, and invalidated by a pull request that adds the next catalog version,
+    valid from the same date as the latest (`publish/{PS id}-invalidated`).
+  - That catalog version states `prov:invalidatedAtTime` and the reason (`dct:description`)
+    for the version. Where the version is the one the catalog held, the service goes back to
+    its latest version still valid, or leaves the catalog when none is left. The version
+    itself stays in the repository.
+  - Every later catalog version carries the invalidations on, so the latest one states them
+    all, and an open invalidation counts as an open publish for the organisation.
+  - A pin on an invalidated version says so and offers the valid one. Which version is in
+    effect is the CPRMV API's to say once #118 is built in the git method; until then it
+    resolves from the latest catalog version, which no longer names the invalidated one.
 
 **Phase 8: retire v1 and migrate**
 

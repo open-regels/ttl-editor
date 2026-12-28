@@ -1,6 +1,7 @@
 import { apiBase, lookUpPackageRuleset, lookUpRuleset } from './cprmv';
 import {
   cachedRepositoryServices,
+  descriptionVersions,
   latestDescriptionId,
   latestPackage,
   lookUpPinnedRuleset,
@@ -187,6 +188,22 @@ describe('latestDescriptionId', () => {
     expect(fetchImpl).toHaveBeenCalledWith(
       `${apiBase()}/rules/PS_pv24_thuisbatterij?format=turtle`
     );
+  });
+
+  test('skips a version the catalog version states is invalidated', async () => {
+    const answer = catalogAnswer(
+      ['PS_pv24_thuisbatterij_2026-03-01_5', 'thuisbatterij'],
+      ['PS_pv24_thuisbatterij_2026-03-01_4', 'thuisbatterij']
+    );
+    const text = `${await answer.text()}\n<https://cprmv.open-regels.nl/rules/PS_pv24_thuisbatterij_2026-03-01_5> <http://www.w3.org/ns/prov#invalidatedAtTime> "2026-12-28T12:00:00Z" .`;
+    const found = await descriptionVersions(service, async () => ({
+      ...answer,
+      text: async () => text,
+    }));
+    expect(found).toEqual({
+      latest: 'PS_pv24_thuisbatterij_2026-03-01_4',
+      invalidated: ['PS_pv24_thuisbatterij_2026-03-01_5'],
+    });
   });
 
   test('says when no version describes the service, rather than give another one', async () => {

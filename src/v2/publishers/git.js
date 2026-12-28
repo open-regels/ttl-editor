@@ -11,7 +11,7 @@
 // the repository, kept for the session only); the token's source is the caller's, so a GitHub
 // App or a Keycloak-brokered token can take its place later.
 
-import { descriptionVersionId, organisationOf, serviceIri } from '../model';
+import { catalogId, descriptionVersionId, organisationOf, serviceIri } from '../model';
 import { n, parseTurtle, rdf } from '../rdf';
 import { wholeCatalogFile } from '../serialize';
 
@@ -123,8 +123,8 @@ export function nextIndex(ids, prefix, date) {
 }
 
 /**
- * A whole catalog version as the repository holds it: its services in order, and the
- * description version of each, by service IRI.
+ * A whole catalog version as the repository holds it: its services in order, the description
+ * version of each, by service IRI, and the description versions it states are invalidated.
  */
 export function readWholeCatalog(id, turtle) {
   const quads = parseTurtle(turtle);
@@ -148,7 +148,18 @@ export function readWholeCatalog(id, turtle) {
     descriptions[q.object.value] =
       versionId ?? decodeURIComponent(q.subject.value.split('/').at(-1));
   }
-  return { id, services, descriptions };
+  // The description versions it states are invalidated (D6, open-regels/cprmv#118).
+  const invalidations = {};
+  for (const q of quads.filter((x) => x.predicate.equals(n('prov:invalidatedAtTime')))) {
+    const reason = quads.find(
+      (x) => x.subject.equals(q.subject) && x.predicate.equals(n('dct:description'))
+    )?.object.value;
+    invalidations[decodeURIComponent(q.subject.value.split('/').at(-1))] = {
+      at: q.object.value,
+      reason: reason ?? null,
+    };
+  }
+  return { id, services, descriptions, invalidations };
 }
 
 /**
@@ -203,15 +214,16 @@ const toBlob = (file) =>
     : { content: file.content, encoding: 'utf-8' };
 
 /**
- * Publishes: a branch publish/{PS id} with one commit that adds the whole catalog version and
- * the package, and a pull request into the default branch. `files` are packageFiles() of
- * plan.draft. Gives { url, number, branch }.
+ * One commit on a new branch that adds `files` ({ path, kind, content }), and a pull request
+ * from it into the default branch. Refused when what was read is out of date: an open publish
+ * for the organisation, or one of `fresh` (folders the commit adds) already on the default
+ * branch. Gives { url, number, branch }.
  */
-export async function publishToGit(plan, files, { repo, token, fetchImpl = fetch }) {
-  const options = { token, fetchImpl };
-  const { draft, previous } = plan;
-  const catalogIdValue = `SC_${organisationOf(draft).code}_${draft.catalog.validFrom}_${draft.catalog.index}`;
-  const paths = repositoryPaths(draft, catalogIdValue);
+async function openPullRequest(
+  repo,
+  options,
+  { organisation, fresh, files, title, message, branch, body }
+) {
   const meta = await github(repo, '', options);
   if (!meta)
     throw new GitPublishError(
@@ -222,23 +234,14 @@ export async function publishToGit(plan, files, { repo, token, fetchImpl = fetch
   if (!head) throw new GitPublishError(`${repo.owner}/${repo.name} has no branch ${base}.`);
   const parent = await github(repo, `/git/commits/${head.object.sha}`, options);
   // What was read may be out of date: a publish merged, or one opened, since.
-  await refuseWhileOpen(repo, organisationOf(draft), options);
-  for (const folder of [`${paths.catalogs}/${catalogIdValue}`, paths.version])
+  await refuseWhileOpen(repo, organisation, options);
+  for (const folder of fresh)
     if (await github(repo, `/contents/${folder}?ref=${encodeURIComponent(base)}`, options))
       throw new GitPublishError(
         `${folder.split('/').pop()} was published after the repository was read: read it again.`
       );
-
-  const all = [
-    {
-      path: paths.catalog,
-      kind: 'turtle',
-      content: wholeCatalogFile(draft, previous?.services ?? [], previous?.descriptions ?? {}),
-    },
-    ...files.map((f) => ({ ...f, path: `${paths.version}/${f.path}` })),
-  ];
   const tree = [];
-  for (const file of all) {
+  for (const file of files) {
     const blob = await github(repo, '/git/blobs', {
       ...options,
       method: 'POST',
@@ -251,18 +254,11 @@ export async function publishToGit(plan, files, { repo, token, fetchImpl = fetch
     method: 'POST',
     body: { base_tree: parent.tree.sha, tree },
   });
-  const versionId = descriptionVersionId(draft);
-  const title = `Publish ${versionId} in ${catalogIdValue}`;
   const commit = await github(repo, '/git/commits', {
     ...options,
     method: 'POST',
-    body: {
-      message: `${title}\n\n${draft.title.nl || draft.slug}: ${plan.isChange ? 'a new version of its description' : 'a new service'}, valid from ${draft.catalog.validFrom}.`,
-      tree: newTree.sha,
-      parents: [head.object.sha],
-    },
+    body: { message, tree: newTree.sha, parents: [head.object.sha] },
   });
-  const branch = `publish/${versionId}`;
   await github(repo, '/git/refs', {
     ...options,
     method: 'POST',
@@ -271,14 +267,45 @@ export async function publishToGit(plan, files, { repo, token, fetchImpl = fetch
   const pull = await github(repo, '/pulls', {
     ...options,
     method: 'POST',
-    body: {
-      title,
-      head: branch,
-      base,
-      body: pullRequestBody(plan, catalogIdValue, versionId, paths),
-    },
+    body: { title, head: branch, base, body },
   });
   return { url: pull.html_url, number: pull.number, branch };
+}
+
+/**
+ * Publishes: a branch publish/{PS id} with one commit that adds the whole catalog version and
+ * the package, and a pull request into the default branch. `files` are packageFiles() of
+ * plan.draft. Gives { url, number, branch }.
+ */
+export async function publishToGit(plan, files, { repo, token, fetchImpl = fetch }) {
+  const { draft, previous } = plan;
+  const catalogIdValue = `SC_${organisationOf(draft).code}_${draft.catalog.validFrom}_${draft.catalog.index}`;
+  const paths = repositoryPaths(draft, catalogIdValue);
+  const versionId = descriptionVersionId(draft);
+  const title = `Publish ${versionId} in ${catalogIdValue}`;
+  return openPullRequest(
+    repo,
+    { token, fetchImpl },
+    {
+      organisation: organisationOf(draft),
+      fresh: [`${paths.catalogs}/${catalogIdValue}`, paths.version],
+      files: [
+        {
+          path: paths.catalog,
+          kind: 'turtle',
+          // earlier invalidations are carried on: the latest catalog version states them all
+          content: wholeCatalogFile(draft, previous?.services ?? [], previous?.descriptions ?? {}, {
+            invalidations: previous?.invalidations ?? {},
+          }),
+        },
+        ...files.map((f) => ({ ...f, path: `${paths.version}/${f.path}` })),
+      ],
+      title,
+      message: `${title}\n\n${draft.title.nl || draft.slug}: ${plan.isChange ? 'a new version of its description' : 'a new service'}, valid from ${draft.catalog.validFrom}.`,
+      branch: `publish/${versionId}`,
+      body: pullRequestBody(plan, catalogIdValue, versionId, paths),
+    }
+  );
 }
 
 function pullRequestBody(plan, catalogIdValue, versionId, paths) {
@@ -293,4 +320,115 @@ function pullRequestBody(plan, catalogIdValue, versionId, paths) {
     '',
     'Merging publishes it. Every version is a new folder: this pull request only adds files.',
   ].join('\n');
+}
+
+// ------------------------------------------------------------------------- invalidation
+
+/**
+ * This service's published description versions, read from the repository with the latest
+ * catalog version, which says which of them it holds and which are invalidated (D6):
+ * { versions: [{ id, invalidated, current }], previous, catalogs }, newest first.
+ */
+export async function readDescriptionVersions(draft, { repo, token, fetchImpl = fetch }) {
+  const options = { token, fetchImpl };
+  const org = organisationOf(draft);
+  await refuseWhileOpen(repo, org, options);
+  const paths = repositoryPaths(draft, '');
+  const [catalogs, ids] = await Promise.all([
+    folders(repo, paths.catalogs, options),
+    folders(repo, paths.versions, options),
+  ]);
+  const previousId = latestVersion(catalogs);
+  if (!previousId)
+    throw new GitPublishError(`${org.name} has no catalog version in ${repo.owner}/${repo.name}.`);
+  const previous = readWholeCatalog(
+    previousId,
+    (await github(repo, `/contents/${paths.catalogs}/${previousId}/catalog.ttl`, {
+      ...options,
+      raw: true,
+    })) ?? ''
+  );
+  const own = previous.descriptions[serviceIri(draft)] ?? null;
+  const versions = [...ids]
+    .filter((id) => VERSION.test(id))
+    .sort((a, b) => (latestVersion([a, b]) === a ? -1 : 1))
+    .map((id) => ({ id, invalidated: id in previous.invalidations, current: id === own }));
+  return { versions, previous, catalogs };
+}
+
+/**
+ * What invalidating one of this service's description versions publishes: the next catalog
+ * version, valid from the same date as the latest, that states the invalidation (and carries
+ * the earlier ones on). Where the version is the one the catalog holds, the service goes back to
+ * its latest version still valid, or leaves the catalog when none is. Gives { draft, previous,
+ * versionId, fallback, invalidations }, `draft` with the new catalog version's numbers.
+ */
+export function planInvalidation(draft, read, { versionId, reason, at, publishedOn }) {
+  const { versions, previous, catalogs } = read;
+  const version = versions.find((v) => v.id === versionId);
+  if (!version) throw new GitPublishError(`${versionId} is not a version of this service.`);
+  if (version.invalidated) throw new GitPublishError(`${versionId} is invalidated already.`);
+  const invalidations = { ...previous.invalidations, [versionId]: { at, reason } };
+  const valid = versions.filter((v) => !(v.id in invalidations)).map((v) => v.id);
+  const own = previous.descriptions[serviceIri(draft)] ?? null;
+  const fallback = own === versionId ? latestVersion(valid) : own;
+  const validFrom = VERSION.exec(previous.id)[1];
+  const code = organisationOf(draft).code;
+  return {
+    draft: {
+      ...draft,
+      catalog: {
+        ...draft.catalog,
+        validFrom,
+        publishedOn,
+        index: nextIndex(catalogs, `SC_${code}`, validFrom),
+      },
+    },
+    previous,
+    versionId,
+    fallback,
+    invalidations,
+  };
+}
+
+/** The catalog version an invalidation publishes, as Turtle. */
+export const invalidationCatalogFile = (plan) =>
+  wholeCatalogFile(plan.draft, plan.previous.services, plan.previous.descriptions, {
+    invalidations: plan.invalidations,
+    own: plan.fallback,
+  });
+
+/**
+ * Invalidates: a branch publish/{PS id}-invalidated with one commit that adds the next catalog
+ * version, and a pull request. Merging it invalidates the version. Gives { url, number, branch }.
+ */
+export async function invalidateInGit(plan, { repo, token, fetchImpl = fetch }) {
+  const { draft, previous, versionId, fallback } = plan;
+  const catalogIdValue = catalogId(draft);
+  const paths = repositoryPaths(draft, catalogIdValue);
+  const title = `Invalidate ${versionId} in ${catalogIdValue}`;
+  const { reason } = plan.invalidations[versionId];
+  const then = fallback
+    ? `${draft.title.nl || draft.slug} is described by ${fallback} again.`
+    : `${draft.title.nl || draft.slug} has no valid version left, so it leaves the catalog.`;
+  return openPullRequest(
+    repo,
+    { token, fetchImpl },
+    {
+      organisation: organisationOf(draft),
+      fresh: [`${paths.catalogs}/${catalogIdValue}`],
+      files: [{ path: paths.catalog, kind: 'turtle', content: invalidationCatalogFile(plan) }],
+      title,
+      message: `${title}\n\n${reason ? `${reason} ` : ''}${then}`,
+      branch: `publish/${versionId}-invalidated`,
+      body: [
+        `A new catalog version, **${catalogIdValue}**, valid from ${draft.catalog.validFrom}, replacing ${previous.id}. It states that **${versionId}** is invalidated (\`prov:invalidatedAtTime\`, open-regels/cprmv#118)${reason ? `: ${reason}` : '.'}`,
+        '',
+        `- ${then}`,
+        '- The version itself stays in the repository, and keeps resolving by its id.',
+        '',
+        'Merging invalidates it. This pull request only adds files.',
+      ].join('\n'),
+    }
+  );
 }

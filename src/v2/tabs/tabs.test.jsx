@@ -217,6 +217,20 @@ describe('ServiceTab, the description version a required service is pinned to', 
     expect(draftNow().requiresDescriptions[ZON]).toBe('PS_pv24_zon_2026-01-01_2');
   });
 
+  test('an invalidated pin says so, and offers the valid version', async () => {
+    requiredDescription.mockResolvedValueOnce({
+      ...found('PS_pv24_zon_2026-01-01_1'),
+      invalidated: ['PS_pv24_zon_2026-01-01_2'],
+    });
+    renderTab(ServiceTab, requireZon('PS_pv24_zon_2026-01-01_2'));
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(
+      'Pinned to PS_pv24_zon_2026-01-01_2, which is invalidated. Its valid description is PS_pv24_zon_2026-01-01_1. Moving to it changes this description only.'
+    );
+    fireEvent.click(within(note).getByRole('button', { name: 'Move to PS_pv24_zon_2026-01-01_1' }));
+    expect(draftNow().requiresDescriptions[ZON]).toBe('PS_pv24_zon_2026-01-01_1');
+  });
+
   test('one the repository does not hold is required by its IRI only', async () => {
     renderTab(ServiceTab, requireZon());
     expect(

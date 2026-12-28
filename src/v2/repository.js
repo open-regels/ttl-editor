@@ -96,6 +96,7 @@ export const resetRepositoryServices = () => {
 
 const PROPOSED = 'https://standaarden.open-regels.nl/standards/cprmv/proposed#';
 const DCT_IDENTIFIER = 'http://purl.org/dc/terms/identifier';
+const PROV_INVALIDATED = 'http://www.w3.org/ns/prov#invalidatedAtTime';
 
 /**
  * The id of a service's latest description version, from the CPRMV API's answer for its lineage
@@ -105,31 +106,46 @@ const DCT_IDENTIFIER = 'http://purl.org/dc/terms/identifier';
  * property, and so names one of the catalog's description versions, not always this service's.
  */
 export async function latestDescriptionId(service, fetchImpl = fetch) {
+  return (await descriptionVersions(service, fetchImpl)).latest;
+}
+
+/**
+ * A service's latest valid description version and its invalidated ones, from the same answer:
+ * { latest, invalidated }. A version the catalog version states is invalidated
+ * (prov:invalidatedAtTime, D6, open-regels/cprmv#118) is never the latest.
+ */
+export async function descriptionVersions(service, fetchImpl = fetch) {
   const response = await fetchImpl(
     `${apiBase()}/rules/${encodeURIComponent(service.lineage)}?format=turtle`
   );
   if (!response.ok) throw await failure(response, `the description of ${service.title}`);
   const quads = parseTurtle(await response.text());
+  const ownId = (iri) => decodeURIComponent(iri.split('/').at(-1));
+  const invalidated = quads
+    .filter((q) => q.predicate.value === PROV_INVALIDATED)
+    .map((q) => ownId(q.subject.value))
+    .filter((id) => id.startsWith(`${service.lineage}_`));
   const versions = quads
     .filter((q) => q.predicate.value === `${PROPOSED}describes` && q.object.value === service.iri)
     .map((q) => q.subject.value);
   const ids = quads
     .filter((q) => q.predicate.value === DCT_IDENTIFIER && versions.includes(q.subject.value))
     .map((q) => q.object.value)
-    .filter((id) => id.startsWith(`${service.lineage}_`));
-  const id = latestVersion(ids);
-  if (!id) throw new RepositoryError(`the CPRMV API names no description of ${service.title}`);
-  return id;
+    .filter((id) => id.startsWith(`${service.lineage}_`) && !invalidated.includes(id));
+  const latest = latestVersion(ids);
+  if (!latest) throw new RepositoryError(`the CPRMV API names no description of ${service.title}`);
+  return { latest, invalidated };
 }
 
 /**
- * A required service as the repository has it: { service, latest } with the id of its latest
- * description version, or null when the repository does not hold the service.
+ * A required service as the repository has it: { service, latest, invalidated } with the id of
+ * its latest valid description version and of its invalidated ones, or null when the repository
+ * does not hold the service.
  */
 export async function requiredDescription(iri, fetchImpl = fetch) {
   const service = (await cachedRepositoryServices(fetchImpl)).find((s) => s.iri === iri);
   if (!service) return null;
-  return { service, latest: await latestDescriptionId(service, fetchImpl) };
+  return { service, ...(await descriptionVersions(service, fetchImpl)) };
 }
 
 /**

@@ -5,7 +5,7 @@ import { fakeGithub } from './fixtures/fakeGithub';
 import { rulesetById } from './fixtures/registry';
 import { attachRuleset, exampleDraft } from './model';
 import { packageFiles, zipPackage } from './package';
-import { serviceDescriptionFile } from './serialize';
+import { serviceDescriptionFile, wholeCatalogFile } from './serialize';
 import V2App from './V2App';
 
 const contents = (path = 'service-description.ttl') =>
@@ -176,6 +176,59 @@ describe('V2App', () => {
     openFile('catalog.ttl');
     expect(contents('catalog.ttl')).toContain('SC_pv24_2027-01-01_1');
     expect(screen.getByText('published: PS_pv24_thuisbatterij_2027-01-01_1')).toBeInTheDocument();
+  });
+
+  test('Invalidate reads the service’s versions, then opens a pull request', async () => {
+    const draft = exampleDraft();
+    const own = 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/';
+    const files = {
+      'flevoland/catalogs/SC_pv24_2026-03-01_1/catalog.ttl': wholeCatalogFile(draft, [own], {}),
+      'flevoland/services/thuisbatterij/PS_pv24_thuisbatterij_2026-03-01_1/manifest.ttl': '',
+    };
+    const fake = fakeGithub({ files });
+    vi.stubGlobal('fetch', fake.fetchImpl);
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Invalidate…/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Invalidate a published version' });
+    fireEvent.change(within(dialog).getByLabelText('GitHub token'), {
+      target: { value: 'secret' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Read the repository' }));
+    const version = await within(dialog).findByRole('radio', {
+      name: /PS_pv24_thuisbatterij_2026-03-01_1/,
+    });
+    expect(within(dialog).getByText('in the latest catalog version')).toBeInTheDocument();
+    const go = within(dialog).getByRole('button', { name: /Invalidate as a pull request/ });
+    fireEvent.click(version);
+    // a reason is asked for first
+    expect(go).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Why it is invalidated'), {
+      target: { value: 'Published by mistake.' },
+    });
+    expect(within(dialog).getByText('SC_pv24_2026-03-01_2')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('has no valid version left, and leaves the catalog')
+    ).toBeInTheDocument();
+    fireEvent.click(go);
+    expect(await within(dialog).findByText(/Merging it invalidates the version/)).toHaveTextContent(
+      'opened, from publish/PS_pv24_thuisbatterij_2026-03-01_1-invalidated.'
+    );
+    vi.unstubAllGlobals();
+  });
+
+  test('Invalidate says what went wrong', async () => {
+    vi.stubGlobal('fetch', fakeGithub().fetchImpl);
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Invalidate…/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Invalidate a published version' });
+    fireEvent.change(within(dialog).getByLabelText('GitHub token'), {
+      target: { value: 'secret' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Read the repository' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Provincie Flevoland has no catalog version in open-regels/service-repository.'
+    );
+    vi.unstubAllGlobals();
   });
 
   test('Publish says what GitHub refused, and a new choice asks to read again', async () => {

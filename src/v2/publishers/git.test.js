@@ -3,11 +3,15 @@ import { exampleDraft } from '../model';
 import { packageFiles } from '../package';
 import { wholeCatalogFile } from '../serialize';
 import {
+  invalidateInGit,
+  invalidationCatalogFile,
   latestVersion,
   nextIndex,
   parseRepository,
+  planInvalidation,
   planPublish,
   publishToGit,
+  readDescriptionVersions,
   readWholeCatalog,
   repositoryPaths,
 } from './git';
@@ -281,5 +285,149 @@ describe('publishToGit', () => {
     const response = await fetchImpl('https://api.github.com/repos/o/r/issues');
     expect(response.status).toBe(404);
     expect(await response.text()).toContain('does not know GET /issues');
+  });
+});
+
+describe('invalidating a description version (D6, open-regels/cprmv#118)', () => {
+  const PS = (i) => `PS_pv24_thuisbatterij_2026-03-01_${i}`;
+  const AT = '2026-12-28T12:00:00.000Z';
+  /** Thuisbatterij has versions 1 to 3; the latest catalog version holds version 3. */
+  function threeVersions(invalidations = {}, own = PS(3)) {
+    const draft = exampleDraft();
+    draft.catalog = {
+      validFrom: '2026-03-01',
+      publishedOn: '2026-12-20',
+      index: 6,
+      descriptionIndex: 3,
+    };
+    const files = {
+      'flevoland/catalogs/SC_pv24_2026-03-01_5/catalog.ttl': 'not read: an older version',
+      'flevoland/catalogs/SC_pv24_2026-03-01_6/catalog.ttl': wholeCatalogFile(
+        draft,
+        [OWN, OTHER],
+        { [OTHER]: 'PS_pv24_zonnepanelen_2026-01-15_1' },
+        { invalidations, own }
+      ),
+    };
+    for (const i of [1, 2, 3]) files[`flevoland/services/thuisbatterij/${PS(i)}/manifest.ttl`] = '';
+    return files;
+  }
+  const read = (files) => readDescriptionVersions(exampleDraft(), options(fakeGithub({ files })));
+  const invalidate = async (files, versionId, reason = 'Published without its decision model.') =>
+    planInvalidation(exampleDraft(), await read(files), {
+      versionId,
+      reason,
+      at: AT,
+      publishedOn: '2026-12-28',
+    });
+
+  test('the versions are read newest first, with the one the catalog holds', async () => {
+    const { versions, previous } = await read(threeVersions({ [PS(1)]: { at: AT, reason: null } }));
+    expect(versions).toEqual([
+      { id: PS(3), invalidated: false, current: true },
+      { id: PS(2), invalidated: false, current: false },
+      { id: PS(1), invalidated: true, current: false },
+    ]);
+    expect(previous.id).toBe('SC_pv24_2026-03-01_6');
+    expect(previous.invalidations).toEqual({ [PS(1)]: { at: AT, reason: null } });
+  });
+
+  test('a service with no catalog version yet is said so', async () => {
+    await expect(read({})).rejects.toThrow(
+      'Provincie Flevoland has no catalog version in open-regels/service-repository.'
+    );
+  });
+
+  test('the version the catalog holds: the service goes back to the version before it', async () => {
+    const plan = await invalidate(threeVersions(), PS(3));
+    expect(plan.fallback).toBe(PS(2));
+    // the next catalog version, valid from the same date as the latest
+    expect(plan.draft.catalog).toMatchObject({ validFrom: '2026-03-01', index: 7 });
+    const turtle = invalidationCatalogFile(plan).replace(/\s+/g, ' ');
+    expect(turtle).toContain(
+      `<https://cprmv.open-regels.nl/rules/${PS(2)}> cprmvp:describes <${OWN}>`
+    );
+    expect(turtle).toContain(
+      `<https://cprmv.open-regels.nl/rules/${PS(3)}> prov:invalidatedAtTime "${AT}"^^xsd:dateTime ; dct:description "Published without its decision model."@en`
+    );
+    expect(turtle).not.toContain(`${PS(3)}> cprmvp:describes`);
+  });
+
+  test('an older version: the service keeps the one the catalog holds', async () => {
+    const plan = await invalidate(threeVersions(), PS(2));
+    expect(plan.fallback).toBe(PS(3));
+  });
+
+  test('earlier invalidations are skipped, and carried on', async () => {
+    const plan = await invalidate(threeVersions({ [PS(2)]: { at: AT, reason: null } }), PS(3));
+    expect(plan.fallback).toBe(PS(1));
+    expect(Object.keys(plan.invalidations)).toEqual([PS(2), PS(3)]);
+  });
+
+  test('its last valid version: the service leaves the catalog', async () => {
+    const files = threeVersions({
+      [PS(1)]: { at: AT, reason: null },
+      [PS(2)]: { at: AT, reason: null },
+    });
+    const plan = await invalidate(files, PS(3));
+    expect(plan.fallback).toBeNull();
+    const turtle = invalidationCatalogFile(plan);
+    expect(turtle).toContain(`cprmv:hasPart ( <${OTHER}> )`);
+  });
+
+  test('refuses a version that is invalidated already, or is not this service’s', async () => {
+    await expect(
+      invalidate(threeVersions({ [PS(3)]: { at: AT, reason: null } }), PS(3))
+    ).rejects.toThrow(`${PS(3)} is invalidated already.`);
+    await expect(invalidate(threeVersions(), 'PS_pv24_other_2026-01-01_1')).rejects.toThrow(
+      'PS_pv24_other_2026-01-01_1 is not a version of this service.'
+    );
+  });
+
+  test('opens a pull request that adds the next catalog version only', async () => {
+    const files = threeVersions();
+    const plan = await invalidate(files, PS(3));
+    const fake = fakeGithub({ files });
+    const pull = await invalidateInGit(plan, options(fake));
+    expect(pull.branch).toBe(`publish/${PS(3)}-invalidated`);
+    expect(Object.keys(fake.created)).toEqual([
+      'flevoland/catalogs/SC_pv24_2026-03-01_7/catalog.ttl',
+    ]);
+    const request = fake.calls.find((c) => c.path === '/pulls' && c.method === 'POST').body;
+    expect(request.title).toBe(`Invalidate ${PS(3)} in SC_pv24_2026-03-01_7`);
+    expect(request.body).toContain('Subsidie thuisbatterij is described by');
+    expect(request.body).toContain(PS(2));
+    // an open invalidation counts as an open publish for the organisation
+    fake.pulls.push({ number: 9, title: request.title, head: { ref: request.head } });
+    await expect(readDescriptionVersions(exampleDraft(), options(fake))).rejects.toThrow(
+      /#9 \(Invalidate/
+    );
+  });
+
+  test('its pull request says when the service leaves the catalog', async () => {
+    const files = threeVersions({
+      [PS(1)]: { at: AT, reason: null },
+      [PS(2)]: { at: AT, reason: null },
+    });
+    const plan = await invalidate(files, PS(3), '');
+    const fake = fakeGithub({ files });
+    await invalidateInGit(plan, options(fake));
+    const request = fake.calls.find((c) => c.path === '/pulls' && c.method === 'POST').body;
+    expect(request.body).toContain('has no valid version left, so it leaves the catalog');
+    expect(request.body).toContain(
+      'is invalidated (`prov:invalidatedAtTime`, open-regels/cprmv#118).'
+    );
+  });
+
+  test('a later publish carries the invalidations on', async () => {
+    const files = threeVersions({ [PS(2)]: { at: AT, reason: 'wrong' } });
+    const fake = fakeGithub({ files });
+    const plan = await planPublish(exampleDraft(), options(fake));
+    await publishToGit(plan, [], options(fake));
+    const catalog = Object.entries(fake.created).find(([path]) => path.includes('/catalogs/'))[1];
+    expect(catalog.content).toContain('prov:invalidatedAtTime');
+    expect(readWholeCatalog('x', catalog.content).invalidations).toEqual({
+      [PS(2)]: { at: AT, reason: 'wrong' },
+    });
   });
 });

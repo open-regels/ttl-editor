@@ -513,7 +513,12 @@ function PinnedVersion({ draft, update, service }) {
     requiredDescription(service).then(
       (found) => {
         if (!live) return;
-        setState({ service, status: found ? 'found' : 'absent', latest: found?.latest });
+        setState({
+          service,
+          status: found ? 'found' : 'absent',
+          latest: found?.latest,
+          invalidated: found?.invalidated ?? [],
+        });
         if (found && !pinned) update((d) => pinDescription(d, service, found.latest));
       },
       (error) => live && setState({ service, status: 'failed', error })
@@ -557,8 +562,18 @@ function PinnedVersion({ draft, update, service }) {
     );
   return (
     <div role="note" className="text-xs text-amber-900 bg-amber-50 rounded p-2 mt-1">
-      Pinned to <span className="font-mono">{pinned}</span>. A newer description is published:{' '}
-      <span className="font-mono">{shown.latest}</span>. Moving to it changes this description only.{' '}
+      Pinned to <span className="font-mono">{pinned}</span>
+      {shown.invalidated.includes(pinned) ? (
+        <>
+          , which is invalidated. Its valid description is{' '}
+          <span className="font-mono">{shown.latest}</span>.
+        </>
+      ) : (
+        <>
+          . A newer description is published: <span className="font-mono">{shown.latest}</span>.
+        </>
+      )}{' '}
+      Moving to it changes this description only.{' '}
       <button
         type="button"
         className="underline font-medium"
