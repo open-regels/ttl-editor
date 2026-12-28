@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { rulesetById } from './fixtures/registry';
 import { attachRuleset, exampleDraft, processIri } from './model';
 import {
   catalogFile,
@@ -228,6 +229,20 @@ describe('organisationFile', () => {
     expect(turtle).toContain('foaf:logo <logo.svg>');
     expect(turtle).toContain('prov:wasDerivedFrom <https://www.flevoland.nl/logo.svg>');
     expect(turtle).toContain('prov:generatedAtTime "2026-12-21T09:00:00.000Z"^^xsd:dateTime');
+  });
+});
+
+describe('rulesetFile, a DMN deployed in Operaton (workflow C)', () => {
+  test('records the deployment as its source', () => {
+    const draft = exampleDraft();
+    const url = 'https://operaton.open-regels.nl/engine-rest/deployment/d1';
+    draft.registry = {
+      'DMN1.3_PLACEHOLDER_2026-03-01_1': {
+        ...structuredClone(rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1')),
+        deployment: { id: 'd1', name: 'x', source: null, url },
+      },
+    };
+    expect(rulesetFile(draft, 'DMN1.3_PLACEHOLDER_2026-03-01_1')).toContain(`dct:source <${url}>`);
   });
 });
 

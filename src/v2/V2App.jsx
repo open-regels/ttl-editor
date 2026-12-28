@@ -278,7 +278,8 @@ function AboutDialog({ onClose }) {
           the repository lists the services the CPRMV API reads there, and opens the latest version
           of one, to edit it and publish the next; that needs no token. A required service the
           repository holds is pinned to a version of its description, and a newer one is offered.
-          Add a ruleset also offers the rulesets in other services' packages, as local variants.
+          Add a ruleset also offers the rulesets in other services' packages, as local variants. A
+          DMN deployed in Operaton says whether its deployment refers to the service.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have

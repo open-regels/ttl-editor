@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { beforeAll, vi } from 'vitest';
 
 import { loadMethods, lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
+import { deploymentOf } from '../deployments';
 import answers from '../fixtures/cprmv-answers.json';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
 import { attachRuleset, exampleDraft, rememberRuleset } from '../model';
@@ -566,6 +567,85 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
     fireEvent.click(within(note).getByRole('button', { name: 'Move to DMN1.3_ZON_2026-06-01_1' }));
     expect(draftNow().requiresDescriptions[ZON]).toBe('PS_pv24_zon_2026-06-01_1');
     expect(draftNow().variants[0].basedOn).toBe('DMN1.3_ZON_2026-06-01_1');
+  });
+});
+
+describe('RulesetsTab, a DMN this service produces that is deployed in Operaton (workflow C)', () => {
+  const OWN = 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/';
+  const DMN = 'DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27';
+  const URL = 'https://operaton.example/engine-rest/deployment/d1';
+  const produced = (d) => {
+    rememberRuleset(d, {
+      ...structuredClone(rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1')),
+      id: DMN,
+      lineage: 'DMN1.3_SubsidieConstantenThuisbatterij',
+      source: 'cprmv',
+      outputOf: OWN,
+    });
+    attach(d, DMN, 'contractManagement', 'produces');
+  };
+  const deployed = (source) => ({
+    id: 'd1',
+    name: 'dynamischeSubsidie-dashboard',
+    source,
+    url: URL,
+  });
+  const deploymentNote = () =>
+    waitFor(() => {
+      const found = screen
+        .getAllByRole('note')
+        .find((n) => n.textContent.startsWith('Deployed in Operaton'));
+      if (!found) throw new Error('no deployment note yet');
+      return found;
+    });
+
+  test('one without a service context says so, and what a redeploy would set', async () => {
+    deploymentOf.mockResolvedValueOnce(deployed(null));
+    renderTab(RulesetsTab, produced);
+    expect(screen.getByText('Asking Operaton for its deployment…')).toBeInTheDocument();
+    const note = await deploymentNote();
+    expect(note).toHaveTextContent(
+      `Deployed in Operaton as dynamischeSubsidie-dashboard (d1) without a service context: its source is empty. The package records the deployment as its source, and Publish puts the deployed file in the package. A redeploy with the source ${OWN} would make it refer to this service. The editor cannot do that yet: the LDE backend, which deploys, passes no source on to Operaton.`
+    );
+    expect(deploymentOf).toHaveBeenCalledWith(DMN, 'https://operaton.example/engine-rest');
+    // kept with the ruleset, so the package records it
+    expect(draftNow().registry[DMN].deployment).toEqual(deployed(null));
+  });
+
+  test('one whose source names something else, such as the modeler it came from', async () => {
+    deploymentOf.mockResolvedValueOnce(deployed('Camunda Modeler'));
+    renderTab(RulesetsTab, produced);
+    expect(await deploymentNote()).toHaveTextContent(
+      'with the source Camunda Modeler, not this service.'
+    );
+  });
+
+  test('one that refers to this service says so', async () => {
+    deploymentOf.mockResolvedValueOnce(deployed(OWN));
+    renderTab(RulesetsTab, produced);
+    expect(await screen.findByText(/which refers to this service/)).toHaveTextContent(
+      'Deployed in Operaton as dynamischeSubsidie-dashboard (d1), which refers to this service. The package records the deployment as its source.'
+    );
+  });
+
+  test('says when Operaton holds no deployment of it, or cannot be asked', async () => {
+    renderTab(RulesetsTab, produced);
+    expect(await screen.findByText('Operaton holds no deployment of it.')).toBeInTheDocument();
+  });
+
+  test('says when Operaton cannot be asked', async () => {
+    deploymentOf.mockRejectedValueOnce(new Error('Operaton answered 503'));
+    renderTab(RulesetsTab, produced);
+    expect(
+      await screen.findByText(
+        'Operaton could not be asked for its deployment: Operaton answered 503.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  test('a DMN the service follows, or a fixture, is not asked about', () => {
+    renderTab(RulesetsTab);
+    expect(screen.queryByText('Asking Operaton for its deployment…')).not.toBeInTheDocument();
   });
 });
 

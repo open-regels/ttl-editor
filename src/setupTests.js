@@ -137,6 +137,14 @@ vi.mock('./v2/repository', async (importOriginal) => ({
   requiredDescription: vi.fn(async () => null),
 }));
 
+// Operaton (v2/deployments.js, workflow C): the fixtures' DMNs have no deployment there, so the
+// Rulesets tab asks nothing of the network; deployments.test.js unmocks it.
+vi.mock('./v2/deployments', async (importOriginal) => ({
+  ...(await importOriginal()),
+  operatonEngine: vi.fn(async () => 'https://operaton.example/engine-rest'),
+  deploymentOf: vi.fn(async () => null),
+}));
+
 vi.mock('./v2/cprmv', async (importOriginal) => {
   const actual = await importOriginal();
   const { fixtureCprmv } = await import('./v2/fixtures/registry');

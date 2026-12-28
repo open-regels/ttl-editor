@@ -1,5 +1,6 @@
 import { DataFactory } from 'n3';
 
+import { rulesetById } from './fixtures/registry';
 import { attachRuleset, exampleDraft } from './model';
 import { packageFiles } from './package';
 import { shortName, validatePackage } from './shacl';
@@ -26,6 +27,21 @@ describe('validatePackage', () => {
     const known = run(results, 'cprmv').map((r) => r.known);
     expect(known.filter((k) => k.startsWith('Proposal of PLAN.md, 6.1'))).toHaveLength(1);
     expect(known.filter((k) => k.startsWith('CPRMV issue #72'))).not.toHaveLength(0);
+  });
+
+  test('a ruleset that records its Operaton deployment as its source passes every run', async () => {
+    const draft = exampleDraft();
+    draft.registry = {
+      'DMN1.3_PLACEHOLDER_2026-03-01_1': {
+        ...structuredClone(rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1')),
+        deployment: { url: 'https://operaton.open-regels.nl/engine-rest/deployment/d1' },
+      },
+    };
+    const files = packageFiles(draft);
+    expect(
+      files.find((f) => f.path === 'rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.ttl').content
+    ).toContain('dct:source');
+    expect(open(await validatePackage(draft, files))).toEqual([]);
   });
 
   test('a service required by hand passes CPSV-AP, as a derived one does', async () => {

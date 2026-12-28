@@ -2,6 +2,7 @@ import { Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
+import { deploymentOf, deploymentRef, operatonEngine, referenceOf } from '../deployments';
 import { methodOf, ownerName, searchRulesets } from '../fixtures/registry';
 import {
   attachedIdFor,
@@ -65,6 +66,77 @@ function Versions({ draft, update, of, moveLabel }) {
       >
         Move to {shown.newer.id}
       </button>
+    </div>
+  );
+}
+
+/**
+ * The Operaton deployment of a DMN this service produces (workflow C, PLAN.md 6.4): whether it
+ * refers to the service, through the deployment's source. Found, it is kept with the ruleset, so
+ * the package records it (dct:source). Operaton is only read: a source is set when a deployment
+ * is created, and the LDE backend, which deploys, passes none on yet.
+ */
+function Deployment({ draft, update, of }) {
+  const [state, setState] = useState({ id: null, status: 'checking' });
+  useEffect(() => {
+    let live = true;
+    operatonEngine()
+      .then((engine) => deploymentOf(of.id, engine))
+      .then(
+        (deployment) => {
+          if (!live) return;
+          setState({ id: of.id, status: deployment ? 'found' : 'absent', deployment });
+          if (deployment && of.deployment?.url !== deployment.url)
+            update((d) => rememberRuleset(d, { ...registryRuleset(d, of.id), deployment }));
+        },
+        (error) => live && setState({ id: of.id, status: 'failed', error })
+      );
+    return () => {
+      live = false;
+    };
+    // the ruleset's id, not the record, which this very effect changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [of.id]);
+  const shown = state.id === of.id ? state : { status: 'checking' };
+  if (shown.status === 'checking')
+    return <p className="text-xs text-gray-500 mt-1">Asking Operaton for its deployment…</p>;
+  if (shown.status === 'failed')
+    return (
+      <p className="text-xs text-gray-500 mt-1">
+        Operaton could not be asked for its deployment: {shown.error.message}.
+      </p>
+    );
+  if (shown.status === 'absent')
+    return <p className="text-xs text-gray-500 mt-1">Operaton holds no deployment of it.</p>;
+  const { deployment } = shown;
+  const service = serviceIri(draft);
+  const reference = referenceOf(deployment, service);
+  const named = (
+    <>
+      Deployed in Operaton as {deployment.name ?? 'an unnamed deployment'} (
+      <span className="font-mono">{deployment.id}</span>)
+    </>
+  );
+  if (reference === 'refers')
+    return (
+      <p className="text-xs text-gray-500 mt-1">
+        {named}, which refers to this service. The package records the deployment as its source.
+      </p>
+    );
+  return (
+    <div role="note" className="text-xs text-amber-900 bg-amber-50 rounded p-2 mt-1">
+      {named}{' '}
+      {reference === 'none' ? (
+        'without a service context: its source is empty.'
+      ) : (
+        <>
+          with the source <span className="font-mono">{deployment.source}</span>, not this service.
+        </>
+      )}{' '}
+      The package records the deployment as its source, and Publish puts the deployed file in the
+      package. A redeploy with the source <span className="font-mono">{service}</span> would make it
+      refer to this service. The editor cannot do that yet: the LDE backend, which deploys, passes
+      no source on to Operaton.
     </div>
   );
 }
@@ -229,6 +301,10 @@ function RulesetRow({ attachment, draft, update, onRemove }) {
               moveLabel="Every process that uses this version moves with it."
             />
           )}
+          {r.source === 'cprmv' &&
+            !r.variant &&
+            attachment.role === 'produces' &&
+            deploymentRef(r.id) && <Deployment draft={draft} update={update} of={r} />}
           {original?.source === 'cprmv' && attachment.role === 'produces' && (
             <Versions
               draft={draft}

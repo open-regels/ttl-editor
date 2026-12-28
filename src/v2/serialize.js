@@ -411,7 +411,9 @@ export function rulesetQuads(draft, id) {
     .add(s, n('cprmv:hasMethod'), n(methodOf(r).term))
     .add(s, n('cprmv:validFrom'), typed(r.validFrom, 'xsd:date'))
     .add(s, n('cprmv:isOutputOf'), r.outputOf ? n(r.outputOf) : null)
-    .add(s, n('cprmv:isBasedOn'), r.isBasedOn.map(rulesetNode));
+    .add(s, n('cprmv:isBasedOn'), r.isBasedOn.map(rulesetNode))
+    // the Operaton deployment it was taken from (workflow C, PLAN.md 6.4)
+    .add(s, n('dct:source'), r.deployment?.url ? n(r.deployment.url) : null);
   if (r.rules.length)
     t.add(s, n('cprmv:hasPart'), t.list(r.rules.map((rule) => ruleNode(r.id, rule.id))));
   for (const rule of r.rules) {

@@ -868,11 +868,19 @@ deployment (in Operaton, say) is a deployment of it that refers to its service.
 - **C:** attach a ruleset that is already deployed without a service context. The package
   records the deployment as its source. A check says the deployment does not refer to the
   service, and the editor offers to bring the original into the package and redeploy it
-  with the service context. How a deployment names its service (the Operaton deployment's
-  `source` or name, or a property in the DMN) is to settle with CPRMV's `operaton` and
-  `dmn13` modules.
+  with the service context. **Decided 28 December 2026:** a deployment names its service in
+  Operaton's deployment `source`, holding the service IRI: it stays the same across
+  description versions, where the version IRI would mean a redeploy on every republish.
+  CPRMV does not define how a DMN is deployed; it follows what the deploying side does.
+  Operaton sets a `source` only when a deployment is created, so setting it is a redeploy,
+  and the LDE backend, which deploys, passes no source on yet (it sends `deployment-name`
+  only). Tools already use the field: Camunda Modeler writes its own name there.
 - A check warns when the original in the package and the deployed file differ, since what
-  is deployed is what is in use.
+  is deployed is what is in use. **Not built as a check of its own:** a CPRMV id of a DMN
+  names one deployment (by its ids) or one version of a decision (by its key), and an
+  Operaton deployment does not change, so the file Publish takes from the CPRMV API is the
+  deployed one. What is in use changes when a newer version of the decision is deployed,
+  which the "newer version" check already reports for a key-based id.
 
 ---
 
@@ -1432,6 +1440,16 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
     lacks: a variant has no file of its own, since it reuses its original's rules, and the
     dialog now says so.
 - **Batch 3, done.**
+- **Batch 4, workflow C, done** (unit tests only; Operaton is read, never written):
+  - For a DMN this service produces whose id names an Operaton deployment, the Rulesets tab
+    reads the deployment (`src/v2/deployments.js`): by its ids, or for a key-based id the
+    deployment of that version of the decision (`/decision-definition?key=…&version=…`).
+  - It says whether the deployment refers to the service through its `source`: the service
+    IRI, none, or something else (such as "Camunda Modeler"). If not, it says what a
+    redeploy would set, and that the editor cannot do it yet (the LDE backend passes no
+    source on). That request waits for the talk about v2 with the LDE.
+  - The package records the deployment as the ruleset's source (`dct:source <…/engine-rest/
+deployment/{id}>`), and Publish already puts the deployed file in it, from `/raw`.
 
 **Phase 8: retire v1 and migrate**
 
