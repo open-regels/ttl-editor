@@ -184,12 +184,35 @@ function readLogo(files, organisation) {
 }
 
 /** The index of the description version (PS_…_{index}); a package written before it had one is 1. */
-function readDescriptionIndex(quads) {
+/** The index of this service's description version: of the version node that describes it. */
+function readDescriptionIndex(quads, service) {
   const version = quads.find(
-    (q) => q.predicate.equals(rdf.type) && q.object.equals(n('cprmvp:ServiceDescription'))
+    (q) =>
+      q.predicate.equals(rdf.type) &&
+      q.object.equals(n('cprmvp:ServiceDescription')) &&
+      quads.some(
+        (d) =>
+          d.subject.equals(q.subject) &&
+          d.predicate.equals(n('cprmvp:describes')) &&
+          d.object.equals(service)
+      )
   );
   const id = version ? value(quads, version.subject, 'dct:identifier') : null;
   return Number(/_(\d+)$/.exec(id ?? '')?.[1] ?? 1);
+}
+
+/**
+ * The versions of required services' descriptions the service is pinned to: by the service
+ * each version node describes, its id (cprmvp:requiresDescription, PLAN.md 6.4).
+ */
+function readPinnedDescriptions(quads, service) {
+  const pins = {};
+  for (const version of objects(quads, service, 'cprmvp:requiresDescription')) {
+    const described = value(quads, version, 'cprmvp:describes');
+    const id = value(quads, version, 'dct:identifier');
+    if (described && id) pins[described] = id;
+  }
+  return pins;
 }
 
 function readCatalog(files) {
@@ -236,7 +259,8 @@ export function readPackage(files) {
     processes,
     variants: readVariants(files, produced),
     logo: authority ? readLogo(files, authority) : null,
-    catalog: { ...readCatalog(files), descriptionIndex: readDescriptionIndex(quads) },
+    catalog: { ...readCatalog(files), descriptionIndex: readDescriptionIndex(quads, service) },
+    requiresDescriptions: readPinnedDescriptions(quads, service),
   });
   // dct:requires that no attached ruleset derives were added by hand. A ruleset the CPRMV API
   // describes only after Open may derive one of them later: it then shows as derived.

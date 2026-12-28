@@ -125,6 +125,13 @@ vi.mock('./v2/themes', async (importOriginal) => {
 });
 // The CPRMV API (v2/cprmv.js, phase 4) answers from the fixtures' real rulesets, so the tests
 // stay off the network; cprmv.test.js unmocks it and gives it its own fetch.
+// The service model repository (v2/repository.js, phase 7): no required service is in it, so
+// the Service tab asks nothing of the network; repository.test.js unmocks it.
+vi.mock('./v2/repository', async (importOriginal) => ({
+  ...(await importOriginal()),
+  requiredDescription: vi.fn(async () => null),
+}));
+
 vi.mock('./v2/cprmv', async (importOriginal) => {
   const actual = await importOriginal();
   const { fixtureCprmv } = await import('./v2/fixtures/registry');

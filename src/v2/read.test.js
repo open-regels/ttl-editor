@@ -103,6 +103,17 @@ describe('readPackage, required services', () => {
       'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
     ]);
   });
+
+  test('reads the version each required service is pinned to, and its own version apart', () => {
+    const draft = fullDraft();
+    const zon =
+      'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/';
+    // a pinned version with another index than this service's own
+    draft.requiresDescriptions = { [zon]: 'PS_pv24_zon_2026-01-01_7' };
+    const read = readPackage(packageFiles(draft));
+    expect(read.requiresDescriptions).toEqual({ [zon]: 'PS_pv24_zon_2026-01-01_7' });
+    expect(read.catalog.descriptionIndex).toBe(draft.catalog.descriptionIndex);
+  });
 });
 
 describe('readPackage', () => {

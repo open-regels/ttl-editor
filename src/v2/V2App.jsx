@@ -275,7 +275,8 @@ function AboutDialog({ onClose }) {
           service&apos;s own rulesets, never those of another service. Publishing needs a GitHub
           token for the repository, which the editor keeps only while the page is open. Open from
           the repository lists the services the CPRMV API reads there, and opens the latest version
-          of one, to edit it and publish the next; that needs no token.
+          of one, to edit it and publish the next; that needs no token. A required service the
+          repository holds is pinned to a version of its description, and a newer one is offered.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have

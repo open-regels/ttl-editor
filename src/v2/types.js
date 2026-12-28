@@ -43,12 +43,14 @@ import { PROCESSES } from './vocab';
  *   title: LangText, description: LangText, themes: string[], keywords: Keyword[],
  *   rulesets: RulesetRef[], processes: Record<string, Process>, variants: Variant[],
  *   registry: Record<string, object>, logo: Logo | null, requires: string[],
- *   catalog: CatalogVersion,
+ *   requiresDescriptions: Record<string, string>, catalog: CatalogVersion,
  * }} ServiceDescription
  *   `registry` holds the rulesets fetched from the CPRMV API that the draft refers to, by id
  *   (cprmv.js): what the API said of them, so the editor need not ask again. It is not part of
  *   the package; Open asks the API again for what it refers to. `requires` holds the services
  *   required by hand (dct:requires that no ruleset derives, model.js, addedRequires).
+ *   `requiresDescriptions` pins a required service, by IRI, to a version of its description
+ *   (PS_…, cprmvp:requiresDescription), the version in the service model repository.
  */
 
 const text = (value) => (value ?? '').trim();
@@ -150,6 +152,7 @@ export function serviceDescription(value) {
     registry: structuredClone(value.registry ?? {}),
     logo: value.logo ? { ...value.logo } : null,
     requires: [...new Set((value.requires ?? []).map(text).filter(Boolean))],
+    requiresDescriptions: { ...(value.requiresDescriptions ?? {}) },
     catalog: { ...value.catalog },
   };
 }

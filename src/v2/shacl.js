@@ -7,11 +7,11 @@
 
 import { rulesetIri } from './fixtures/registry';
 import {
+  allRequires,
   attachedRulesetIds,
   closure,
   derivedLanguages,
   derivedLegalResources,
-  derivedRequires,
   ownRulesetIds,
   referencedRulesetIds,
   resolveRuleset,
@@ -67,8 +67,7 @@ export function contextQuads(draft, countries = []) {
   for (const process of PROCESSES)
     for (const channel of draft.processes[process.key].channels)
       t.add(n(`chan:${channelTypeByKey(channel.type).code}`), rdf.type, concept);
-  for (const service of derivedRequires(draft))
-    t.add(n(service), rdf.type, n('cpsv:PublicService'));
+  for (const service of allRequires(draft)) t.add(n(service), rdf.type, n('cpsv:PublicService'));
   for (const legal of derivedLegalResources(draft))
     t.add(n(legal), rdf.type, n('http://data.europa.eu/eli/ontology#LegalResource'));
   for (const id of attachedRulesetIds(draft)) {

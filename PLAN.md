@@ -1394,6 +1394,13 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
   - Open from the repository lists the repository's services through the CPRMV API and
     opens the latest description version of one (`src/v2/repository.js`), so a republish
     starts from what was published, with its rulesets attached.
+  - Pinned `dct:requires`: a required service the repository holds is pinned to its latest
+    description version when it is first seen (`cprmvp:requiresDescription`, with a version
+    node that says which service it describes). A newer version is offered under Required
+    services, as a newer ruleset version is; moving to it changes this description only. A
+    service the repository does not hold is required by its IRI only.
+  - Check types every required service as a `cpsv:PublicService`, not only the derived
+    ones: one added by hand was reported as "a value of the wrong class".
 
 **Phase 8: retire v1 and migrate**
 

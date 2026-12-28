@@ -9,6 +9,7 @@ import {
   derivedRequirements,
   LOGO_TYPES,
   organisationOf,
+  pinDescription,
   processTitle,
   serviceIri,
 } from '../model';
@@ -18,6 +19,7 @@ import {
   SEARCH_MIN_LENGTH,
   searchOrganisations,
 } from '../organisations';
+import { requiredDescription } from '../repository';
 import { BUILT_IN_TOP, display, loadTopList, themeGroups } from '../themes';
 import { Badge, dangerLink, Derived, secondaryButton, Section, TextField } from '../ui';
 import { LANGUAGES, NS, PROCESSES } from '../vocab';
@@ -472,6 +474,77 @@ const serviceTitle = (draft, iri) =>
   currentServices(organisationOf(draft)?.iri).find((sv) => sv.iri === iri)?.title ?? iri;
 
 /**
+ * The version of a required service's description this one is pinned to (PLAN.md, 6.4):
+ * cprmvp:requiresDescription. A required service in the service model repository is pinned to
+ * its latest version when it is first seen; a newer version is offered, as a newer ruleset
+ * version is. One the repository does not hold is required by its IRI only.
+ */
+function PinnedVersion({ draft, update, service }) {
+  const [state, setState] = useState({ service: null, status: 'checking' });
+  const pinned = draft.requiresDescriptions?.[service];
+  useEffect(() => {
+    let live = true;
+    requiredDescription(service).then(
+      (found) => {
+        if (!live) return;
+        setState({ service, status: found ? 'found' : 'absent', latest: found?.latest });
+        if (found && !pinned) update((d) => pinDescription(d, service, found.latest));
+      },
+      (error) => live && setState({ service, status: 'failed', error })
+    );
+    return () => {
+      live = false;
+    };
+    // Asked again for another service only: a pin set here must not ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [service]);
+  const shown = state.service === service ? state : { status: 'checking' };
+  const note = 'text-xs text-gray-500';
+  if (shown.status === 'checking')
+    return <p className={note}>Asking the service model repository for its description…</p>;
+  if (shown.status === 'failed')
+    return (
+      <p className={note}>
+        The repository could not be asked for its description: {shown.error.message}.
+        {pinned && (
+          <>
+            {' '}
+            Pinned to <span className="font-mono">{pinned}</span>.
+          </>
+        )}
+      </p>
+    );
+  if (shown.status === 'absent')
+    return pinned ? (
+      <p className={note}>
+        Pinned to <span className="font-mono">{pinned}</span>; the repository no longer lists the
+        service.
+      </p>
+    ) : (
+      <p className={note}>Not in the service model repository: required by its IRI only.</p>
+    );
+  if (!pinned || pinned === shown.latest)
+    return (
+      <p className={note}>
+        Pinned to <span className="font-mono">{shown.latest}</span>, its latest description.
+      </p>
+    );
+  return (
+    <div role="note" className="text-xs text-amber-900 bg-amber-50 rounded p-2 mt-1">
+      Pinned to <span className="font-mono">{pinned}</span>. A newer description is published:{' '}
+      <span className="font-mono">{shown.latest}</span>. Moving to it changes this description only.{' '}
+      <button
+        type="button"
+        className="underline font-medium"
+        onClick={() => update((d) => pinDescription(d, service, shown.latest))}
+      >
+        Move to {shown.latest}
+      </button>
+    </div>
+  );
+}
+
+/**
  * dct:requires: the services this one makes use of. Most are derived from the rulesets
  * (principle 5); one with no ruleset between the two, such as an earlier service whose decision
  * is a precondition, is added by hand: picked from the organisation's catalog or pasted.
@@ -503,6 +576,7 @@ function RequiredServices({ draft, update }) {
               <span className="text-xs text-gray-500">
                 (it produced <span className="font-mono">{rulesets.join(', ')}</span>)
               </span>
+              <PinnedVersion draft={draft} update={update} service={service} />
             </li>
           ))}
         </ul>
@@ -513,16 +587,19 @@ function RequiredServices({ draft, update }) {
       {added.length ? (
         <ul className="text-sm mb-2">
           {added.map((iri) => (
-            <li key={iri} className="flex items-center gap-2">
-              <span>{serviceTitle(draft, iri)}</span>
-              <button
-                type="button"
-                className={dangerLink}
-                aria-label={`Remove required service ${serviceTitle(draft, iri)}`}
-                onClick={() => update((d) => (d.requires = d.requires.filter((s) => s !== iri)))}
-              >
-                Remove
-              </button>
+            <li key={iri}>
+              <div className="flex items-center gap-2">
+                <span>{serviceTitle(draft, iri)}</span>
+                <button
+                  type="button"
+                  className={dangerLink}
+                  aria-label={`Remove required service ${serviceTitle(draft, iri)}`}
+                  onClick={() => update((d) => (d.requires = d.requires.filter((s) => s !== iri)))}
+                >
+                  Remove
+                </button>
+              </div>
+              <PinnedVersion draft={draft} update={update} service={iri} />
             </li>
           ))}
         </ul>

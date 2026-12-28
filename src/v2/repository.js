@@ -72,3 +72,52 @@ export async function latestPackage(service, fetchImpl = fetch) {
   const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? `${service.lineage}.zip`;
   return { bytes: new Uint8Array(await response.arrayBuffer()), name };
 }
+
+// ------------------------------------------------------------------ pinned requirements
+
+let listed = null;
+
+/** The repository's services, asked once while the page is open; asked again after a failure. */
+export function cachedRepositoryServices(fetchImpl = fetch) {
+  listed ??= repositoryServices(fetchImpl).catch((error) => {
+    listed = null;
+    throw error;
+  });
+  return listed;
+}
+
+/** Forget the services asked for (tests). */
+export const resetRepositoryServices = () => {
+  listed = null;
+};
+
+const localName = (iri) => iri.split(/[#/]/).pop();
+const entry = (o, name) =>
+  o && typeof o === 'object'
+    ? Object.entries(o).find(([k]) => localName(k) === name)?.[1]
+    : undefined;
+
+/**
+ * The id of a service's latest description version: the version the CPRMV API's answer for
+ * its lineage (/rules/PS_{organisation code}_{service}) names as the service's description.
+ */
+export async function latestDescriptionId(service, fetchImpl = fetch) {
+  const response = await fetchImpl(`${apiBase()}/rules/${encodeURIComponent(service.lineage)}`);
+  if (!response.ok) throw await failure(response, `the description of ${service.title}`);
+  const named = entry(await response.json(), 'hasServiceDescription');
+  const versions = [named ?? []].flat();
+  const version = versions.find((v) => entry(v, 'describes') === service.iri) ?? versions[0];
+  const id = entry(version, 'identifier');
+  if (!id) throw new RepositoryError(`the CPRMV API names no description of ${service.title}`);
+  return id;
+}
+
+/**
+ * A required service as the repository has it: { service, latest } with the id of its latest
+ * description version, or null when the repository does not hold the service.
+ */
+export async function requiredDescription(iri, fetchImpl = fetch) {
+  const service = (await cachedRepositoryServices(fetchImpl)).find((s) => s.iri === iri);
+  if (!service) return null;
+  return { service, latest: await latestDescriptionId(service, fetchImpl) };
+}

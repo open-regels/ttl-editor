@@ -1,5 +1,17 @@
 import { apiBase } from './cprmv';
-import { latestPackage, RepositoryError, repositoryServices, serviceFromItem } from './repository';
+import {
+  cachedRepositoryServices,
+  latestDescriptionId,
+  latestPackage,
+  RepositoryError,
+  repositoryServices,
+  requiredDescription,
+  resetRepositoryServices,
+  serviceFromItem,
+} from './repository';
+
+// setupTests.js mocks requiredDescription for the other tests; here it is the real one.
+vi.unmock('./repository');
 
 /** An item of /services, as the CPRMV API lists a service of the repository. */
 const item = (slug, name, catalog = 'SC_pv24_2026-03-01_3') => ({
@@ -126,5 +138,90 @@ describe('latestPackage', () => {
     ).rejects.toThrow(
       'the CPRMV API could not give the package of Subsidie thuisbatterij (404: not found)'
     );
+  });
+});
+
+describe('latestDescriptionId', () => {
+  const service = serviceFromItem(item('thuisbatterij', 'Subsidie thuisbatterij'));
+  const P = 'https://standaarden.open-regels.nl/standards/cprmv/proposed#';
+  const DCT = 'http://purl.org/dc/terms/';
+  const version = (id, describes = service.iri) => ({
+    [`${DCT}identifier`]: id,
+    [`${P}describes`]: describes,
+  });
+
+  test('is the version the answer for the lineage names', async () => {
+    const fetchImpl = vi.fn(async () =>
+      json({ [`${P}hasServiceDescription`]: version('PS_pv24_thuisbatterij_2026-03-01_4') })
+    );
+    expect(await latestDescriptionId(service, fetchImpl)).toBe(
+      'PS_pv24_thuisbatterij_2026-03-01_4'
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(`${apiBase()}/rules/PS_pv24_thuisbatterij`);
+  });
+
+  test('of several versions, the one that describes the service', async () => {
+    const answer = {
+      [`${P}hasServiceDescription`]: [
+        version('PS_pv24_other_2026-01-01_1', 'https://example.org/other/'),
+        version('PS_pv24_thuisbatterij_2026-03-01_4'),
+      ],
+    };
+    expect(await latestDescriptionId(service, async () => json(answer))).toBe(
+      'PS_pv24_thuisbatterij_2026-03-01_4'
+    );
+  });
+
+  test('says when the answer names no description', async () => {
+    await expect(latestDescriptionId(service, async () => json({}))).rejects.toThrow(
+      'the CPRMV API names no description of Subsidie thuisbatterij'
+    );
+  });
+
+  test('says what the API answered when it fails', async () => {
+    await expect(
+      latestDescriptionId(service, async () => json({ detail: 'no such lineage' }, 404))
+    ).rejects.toThrow(
+      'the CPRMV API could not give the description of Subsidie thuisbatterij (404: no such lineage)'
+    );
+  });
+});
+
+describe('requiredDescription', () => {
+  const P = 'https://standaarden.open-regels.nl/standards/cprmv/proposed#';
+  const THUISBATTERIJ = item('thuisbatterij', 'Subsidie thuisbatterij');
+  const answering = () =>
+    vi.fn(async (url) =>
+      url.includes('/services?')
+        ? json({ items: [THUISBATTERIJ], next: null })
+        : json({
+            [`${P}hasServiceDescription`]: {
+              'http://purl.org/dc/terms/identifier': 'PS_pv24_thuisbatterij_2026-03-01_4',
+            },
+          })
+    );
+  beforeEach(resetRepositoryServices);
+
+  test('gives the latest version of a service the repository holds', async () => {
+    const found = await requiredDescription(THUISBATTERIJ.id, answering());
+    expect(found.latest).toBe('PS_pv24_thuisbatterij_2026-03-01_4');
+    expect(found.service.lineage).toBe('PS_pv24_thuisbatterij');
+  });
+
+  test('is null for a service the repository does not hold', async () => {
+    expect(await requiredDescription('https://example.org/other/', answering())).toBeNull();
+  });
+
+  test('asks for the services once while the page is open', async () => {
+    const fetchImpl = answering();
+    await requiredDescription(THUISBATTERIJ.id, fetchImpl);
+    await requiredDescription('https://example.org/other/', fetchImpl);
+    expect(fetchImpl.mock.calls.filter(([url]) => url.includes('/services?'))).toHaveLength(1);
+  });
+
+  test('asks again after a failure', async () => {
+    const failing = async () => json({ detail: 'down' }, 502);
+    await expect(cachedRepositoryServices(failing)).rejects.toThrow('502: down');
+    expect(await cachedRepositoryServices(answering())).toHaveLength(1);
   });
 });

@@ -132,6 +132,31 @@ describe('required services', () => {
       turtle.split('https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/')
     ).toHaveLength(2);
   });
+
+  const ZON =
+    'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/';
+
+  test('a pinned one names the version of its description, which says what it describes', () => {
+    const draft = exampleDraft();
+    draft.requires = [ZON];
+    draft.requiresDescriptions = { [ZON]: 'PS_pv24_zon_2026-01-01_2' };
+    const turtle = serviceTurtle(draft).replace(/\s+/g, ' ');
+    expect(turtle).toContain(
+      'cprmvp:requiresDescription <https://cprmv.open-regels.nl/rules/PS_pv24_zon_2026-01-01_2>'
+    );
+    expect(turtle).toContain(
+      `<https://cprmv.open-regels.nl/rules/PS_pv24_zon_2026-01-01_2> a cprmvp:ServiceDescription ; dct:identifier "PS_pv24_zon_2026-01-01_2" ; cprmvp:describes <${ZON}> .`
+    );
+    expect(turtle).toContain('# --- The versions of the required services');
+  });
+
+  test('a pin of a service no longer required is left out', () => {
+    const draft = exampleDraft();
+    draft.requiresDescriptions = { [ZON]: 'PS_pv24_zon_2026-01-01_2' };
+    const turtle = serviceTurtle(draft);
+    expect(turtle).not.toContain('PS_pv24_zon');
+    expect(turtle).not.toContain('# --- The versions of the required services');
+  });
 });
 
 describe('the catalog version', () => {

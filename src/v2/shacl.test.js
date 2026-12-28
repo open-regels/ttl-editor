@@ -28,6 +28,21 @@ describe('validatePackage', () => {
     expect(known.filter((k) => k.startsWith('CPRMV issue #72'))).not.toHaveLength(0);
   });
 
+  test('a service required by hand passes CPSV-AP, as a derived one does', async () => {
+    const draft = exampleDraft();
+    draft.requires = ['https://example.org/svc/'];
+    expect(open(await validatePackage(draft, packageFiles(draft)))).toEqual([]);
+  });
+
+  test('a required service pinned to a version of its description passes every run', async () => {
+    const draft = exampleDraft();
+    const zon =
+      'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/';
+    draft.requires = [zon];
+    draft.requiresDescriptions = { [zon]: 'PS_pv24_zon_2026-01-01_2' };
+    expect(open(await validatePackage(draft, packageFiles(draft)))).toEqual([]);
+  });
+
   test('a local variant without rules of its own is known, not an error', async () => {
     const draft = exampleDraft();
     attachRuleset(draft, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1', 'execution', 'follows');

@@ -146,6 +146,13 @@ cprmvp:hasServiceDescription
     rdfs:domain cprmv:ServiceCatalog ;
     rdfs:range cprmvp:ServiceDescription .
 
+cprmvp:requiresDescription
+    a owl:ObjectProperty ;
+    rdfs:label "requires description"@en ;
+    rdfs:comment "The version of a required service's description that this service depends on. Next to dct:requires, which names the service itself, since CPSV-AP requires a cpsv:PublicService there; the version node says which service it describes (cprmvp:describes)."@en ;
+    rdfs:domain cpsv:PublicService ;
+    rdfs:range cprmvp:ServiceDescription .
+
 # --- A process operates under a ruleset (open decision D3).
 #     cpsv:follows has the range cpsv:Rule, and a CPRMV ruleset is not a cpsv:Rule.
 #     The alternative: CPRMV relates cprmv:RuleSet to cpsv:Rule, and the editor uses cpsv:follows.

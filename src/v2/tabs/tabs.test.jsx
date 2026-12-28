@@ -7,6 +7,7 @@ import answers from '../fixtures/cprmv-answers.json';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
 import { attachRuleset, exampleDraft } from '../model';
 import { describeOrganisation, searchOrganisations } from '../organisations';
+import { requiredDescription } from '../repository';
 import { BUILT_IN_TOP, loadTopList } from '../themes';
 import ChannelsTab from './ChannelsTab';
 import InsightTab from './InsightTab';
@@ -106,6 +107,71 @@ describe('ServiceTab, required services', () => {
     expect(screen.getByText('https://example.org/svc/')).toBeInTheDocument();
     fireEvent.change(field, { target: { value: 'https://example.org/svc/' } });
     expect(add).toBeDisabled();
+  });
+});
+
+describe('ServiceTab, the description version a required service is pinned to', () => {
+  const ZON =
+    'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/';
+  const requireZon = (pin) => (d) => {
+    d.requires = [ZON];
+    if (pin) d.requiresDescriptions = { [ZON]: pin };
+  };
+  const found = (latest) => ({ service: { iri: ZON }, latest });
+
+  test('one in the repository is pinned to its latest description', async () => {
+    requiredDescription.mockResolvedValueOnce(found('PS_pv24_zon_2026-01-01_2'));
+    renderTab(ServiceTab, requireZon());
+    expect(
+      screen.getByText('Asking the service model repository for its description…')
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/its latest description/)).toHaveTextContent(
+      'Pinned to PS_pv24_zon_2026-01-01_2, its latest description.'
+    );
+    expect(draftNow().requiresDescriptions).toEqual({ [ZON]: 'PS_pv24_zon_2026-01-01_2' });
+    expect(requiredDescription).toHaveBeenCalledWith(ZON);
+  });
+
+  test('a newer description is offered, and moving to it pins that one', async () => {
+    requiredDescription.mockResolvedValueOnce(found('PS_pv24_zon_2026-01-01_2'));
+    renderTab(ServiceTab, requireZon('PS_pv24_zon_2026-01-01_1'));
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(
+      'Pinned to PS_pv24_zon_2026-01-01_1. A newer description is published: PS_pv24_zon_2026-01-01_2.'
+    );
+    fireEvent.click(within(note).getByRole('button', { name: 'Move to PS_pv24_zon_2026-01-01_2' }));
+    expect(draftNow().requiresDescriptions[ZON]).toBe('PS_pv24_zon_2026-01-01_2');
+  });
+
+  test('one the repository does not hold is required by its IRI only', async () => {
+    renderTab(ServiceTab, requireZon());
+    expect(
+      await screen.findByText('Not in the service model repository: required by its IRI only.')
+    ).toBeInTheDocument();
+    expect(draftNow().requiresDescriptions).toEqual({});
+  });
+
+  test('a pin stays when the repository no longer lists the service', async () => {
+    renderTab(ServiceTab, requireZon('PS_pv24_zon_2026-01-01_1'));
+    expect(await screen.findByText(/no longer lists the service/)).toHaveTextContent(
+      'Pinned to PS_pv24_zon_2026-01-01_1; the repository no longer lists the service.'
+    );
+  });
+
+  test('says when the repository cannot be asked, with the pin it keeps', async () => {
+    requiredDescription.mockRejectedValueOnce(new Error('offline'));
+    renderTab(ServiceTab, requireZon('PS_pv24_zon_2026-01-01_1'));
+    expect(await screen.findByText(/could not be asked/)).toHaveTextContent(
+      'The repository could not be asked for its description: offline. Pinned to PS_pv24_zon_2026-01-01_1.'
+    );
+  });
+
+  test('says when the repository cannot be asked, for a service not pinned yet', async () => {
+    requiredDescription.mockRejectedValueOnce(new Error('offline'));
+    renderTab(ServiceTab, requireZon());
+    expect(await screen.findByText(/could not be asked/)).toHaveTextContent(
+      'The repository could not be asked for its description: offline.'
+    );
   });
 });
 

@@ -19,6 +19,7 @@ import {
   organisationIri,
   organisationOf,
   outputIri,
+  pinnedDescriptions,
   processIri,
   processTitle,
   resolveRuleset,
@@ -104,6 +105,19 @@ export function descriptionQuads(draft) {
   return t.quads;
 }
 
+/**
+ * The versions of the required services' descriptions this description is pinned to: a
+ * version node of each, as the publish step of that service wrote it, naming the service.
+ */
+export function pinnedDescriptionQuads(draft) {
+  const t = new Triples();
+  for (const { service, id } of pinnedDescriptions(draft))
+    t.add(descriptionNode(id), rdf.type, n('cprmvp:ServiceDescription'))
+      .add(descriptionNode(id), n('dct:identifier'), lit(id))
+      .add(descriptionNode(id), n('cprmvp:describes'), n(service));
+  return t.quads;
+}
+
 /** The service itself: the part the editor edits. */
 export function serviceQuads(draft) {
   const t = new Triples();
@@ -131,6 +145,12 @@ export function serviceQuads(draft) {
     // derived from the attached rulesets, never typed in:
     .add(s, n('cv:hasLegalResource'), derivedLegalResources(draft).map(n))
     .add(s, n('dct:requires'), allRequires(draft).map(n))
+    // the version of each required service's description, where it is pinned (PLAN.md, 6.4)
+    .add(
+      s,
+      n('cprmvp:requiresDescription'),
+      pinnedDescriptions(draft).map(({ id }) => descriptionNode(id))
+    )
     .add(
       s,
       n('dct:language'),
@@ -258,6 +278,12 @@ function serviceSections(draft) {
     },
     { comment: '--- The service description: plain CPSV-AP.', quads: serviceQuads(draft) },
   ];
+  const pinned = pinnedDescriptionQuads(draft);
+  if (pinned.length)
+    sections.push({
+      comment: '--- The versions of the required services this description is pinned to.',
+      quads: pinned,
+    });
   for (const process of PROCESSES) {
     sections.push({ quads: processQuads(draft, process) });
     for (const channel of draft.processes[process.key].channels)

@@ -107,6 +107,8 @@ export function exampleDraft() {
     // Services this one requires that no ruleset links it to (dct:requires, by hand); the
     // rest is derived (principle 5, derivedRequires).
     requires: [],
+    // The versions of the required services' descriptions they are pinned to, by service.
+    requiresDescriptions: {},
     // The catalog version a publish would create, and the version of this service's description
     // in it (written by the publish step, which counts the versions in the repository).
     catalog: { validFrom: '2026-03-01', publishedOn: '2026-02-16', index: 1, descriptionIndex: 1 },
@@ -372,6 +374,20 @@ export function addedRequires(draft) {
 
 /** Every dct:requires the description states: the derived ones, then those added by hand. */
 export const allRequires = (draft) => [...derivedRequires(draft), ...addedRequires(draft)];
+
+/**
+ * The description versions the requirements are pinned to (PLAN.md, 6.4): { service, id } for
+ * each required service with a pin. A pin of a service no longer required is left out.
+ */
+export const pinnedDescriptions = (draft) =>
+  allRequires(draft)
+    .filter((service) => draft.requiresDescriptions?.[service])
+    .map((service) => ({ service, id: draft.requiresDescriptions[service] }));
+
+/** Pin a required service to a version of its description (mutates the draft). */
+export function pinDescription(draft, service, id) {
+  draft.requiresDescriptions = { ...draft.requiresDescriptions, [service]: id };
+}
 
 // ---------------------------------------------------------------------------- the package
 
