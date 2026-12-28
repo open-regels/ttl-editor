@@ -59,6 +59,11 @@ export function InvalidateForm({ draft, token, setToken, onClose, now = () => ne
     setStep({ status: 'invalidating' });
     try {
       setStep({ status: 'opened', ...(await invalidateInGit(plan, { repo, token })) });
+      // What was read is out of date now: the pull request adds the next catalog version, so
+      // another invalidation planned on it would choose the same one.
+      setRead(null);
+      setChosen('');
+      setReason('');
     } catch (error) {
       setStep({ status: 'failed', message: error.message });
     }
@@ -173,7 +178,8 @@ export function InvalidateForm({ draft, token, setToken, onClose, now = () => ne
           <a href={step.url} target="_blank" rel="noreferrer" className="underline">
             #{step.number} <ExternalLink size={12} className="inline" />
           </a>{' '}
-          opened, from {step.branch}. Merging it invalidates the version.
+          opened, from {step.branch}. Merging it invalidates the version. To invalidate another
+          version, read the repository again once it is merged or closed.
         </p>
       )}
 

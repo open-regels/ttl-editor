@@ -211,7 +211,20 @@ describe('V2App', () => {
     ).toBeInTheDocument();
     fireEvent.click(go);
     expect(await within(dialog).findByText(/Merging it invalidates the version/)).toHaveTextContent(
-      'opened, from publish/PS_pv24_thuisbatterij_2026-03-01_1-invalidated.'
+      'opened, from publish/PS_pv24_thuisbatterij_2026-03-01_1-invalidated. Merging it invalidates the version. To invalidate another version, read the repository again once it is merged or closed.'
+    );
+    // what was read is dropped: no plan is offered on it any more
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('SC_pv24_2026-03-01_2')).not.toBeInTheDocument();
+    // reading again while the pull request is open is refused
+    fake.pulls.push({
+      number: 1,
+      title: 'Invalidate PS_pv24_thuisbatterij_2026-03-01_1 in SC_pv24_2026-03-01_2',
+      head: { ref: 'publish/PS_pv24_thuisbatterij_2026-03-01_1-invalidated' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Read the repository' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'An open pull request already publishes for Provincie Flevoland: #1'
     );
     vi.unstubAllGlobals();
   });
