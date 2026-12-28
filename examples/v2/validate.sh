@@ -46,11 +46,11 @@ check() {
 }
 
 # CPRMV core. The kinds of RuleMethod are data (SKOS concepts) in cprmv.ttl, so it is passed
-# as data too, as CPRMV's own test.sh does. The proposed method goes in on its own: cprmvp.ttl
-# is left out, see cpsv-editor-method.ttl.
+# as data too, as CPRMV's own test.sh does. The catalog's method goes in on its own: cprmvp.ttl
+# is left out, see git-service-repository-method.ttl.
 check 2 "CPRMV 0.4.4 core" shapes/cprmv-0.4.4.shacl.ttl \
   -e shapes/cprmv-0.4.4.ttl -i both -- \
-  service-description.ttl cpsv-editor-method.ttl shapes/cprmv-0.4.4.ttl
+  service-description.ttl git-service-repository-method.ttl shapes/cprmv-0.4.4.ttl
 
 # CPSV-AP. context.ttl types what the example only points at (see that file).
 check 0 "CPSV-AP 3.2.0" shapes/cpsv-ap-3.2.0-SHACL.ttl -- \

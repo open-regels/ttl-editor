@@ -26,7 +26,7 @@ const SHAPES = {
   cpsvAp: () => import('../../examples/v2/shapes/cpsv-ap-3.2.0-SHACL.ttl?raw'),
   proposals: () => import('../../examples/v2/cprmvp.ttl?raw'),
   proposalShapes: () => import('../../examples/v2/cprmvp.shacl.ttl?raw'),
-  method: () => import('../../examples/v2/cpsv-editor-method.ttl?raw'),
+  method: () => import('../../examples/v2/git-service-repository-method.ttl?raw'),
 };
 
 const RULES = 'https://cprmv.open-regels.nl/rules/';
@@ -189,7 +189,7 @@ function runs(draft, files, shapes) {
       label: 'CPRMV 0.4.4 core',
       shapes: shapes.cprmvShapes,
       // CPRMV's kinds of method are data in its vocabulary, so the vocabulary goes in as data,
-      // as validate.sh and CPRMV's own test.sh do; the proposed method goes in on its own.
+      // as validate.sh and CPRMV's own test.sh do; the catalog's method goes in on its own.
       data: [catalog, description, rulesets, referencedQuads(draft), shapes.method, shapes.cprmv],
       infer: true,
       own,

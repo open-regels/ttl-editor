@@ -25,7 +25,7 @@
 <https://cprmv.open-regels.nl/rules/SC_pv24_2026-03-01_1>
     a cprmv:ServiceCatalog ;                       # a RuleSet whose method is of kind cprmv:ServiceRegister
     cprmv:id "SC_pv24_2026-03-01_1" ;              # id format follows CPRMV: {source}{id}_{date}_{index}
-    cprmv:hasMethod cprmvmethods:cpsv-editor ;     # PROPOSED method (6.1)
+    cprmv:hasMethod cprmvmethods:git-service-repository ;  # the service model repository (6.4)
     cprmv:isOutputOf <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/dienstencatalogus/> ;  # D11
     cprmv:validFrom "2026-03-01"^^xsd:date ;
     cprmv:publishedOn "2026-02-16"^^xsd:date ;

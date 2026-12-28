@@ -69,7 +69,7 @@ export function catalogQuads(draft, otherServices = [], descriptions = {}) {
   const s = n(`https://cprmv.open-regels.nl/rules/${id}`);
   t.add(s, rdf.type, n('cprmv:ServiceCatalog'))
     .add(s, n('cprmv:id'), lit(id))
-    .add(s, n('cprmv:hasMethod'), n('cprmvmethods:cpsv-editor'))
+    .add(s, n('cprmv:hasMethod'), n('cprmvmethods:git-service-repository'))
     .add(s, n('cprmv:isOutputOf'), n(catalogServiceIri(draft)))
     .add(s, n('cprmv:validFrom'), typed(draft.catalog.validFrom, 'xsd:date'))
     .add(s, n('cprmv:publishedOn'), typed(draft.catalog.publishedOn, 'xsd:date'));

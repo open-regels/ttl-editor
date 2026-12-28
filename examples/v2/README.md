@@ -16,7 +16,7 @@ checked against TOOI and ROO in phase 3.
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `service-description.ttl`           | The example: one catalog version, and the service description it lists (plain CPSV-AP, with its three USM processes as sub-services).                |
 | `cprmvp.ttl`                        | The terms proposed to CPRMV, in the placeholder namespace `cprmvp:` (PLAN.md, section 6.1).                                                          |
-| `cpsv-editor-method.ttl`            | The proposed method `cprmvmethods:cpsv-editor`, of kind `cprmv:ServiceRegister`. A file of its own, for the reason given in its header.              |
+| `git-service-repository-method.ttl` | The catalog's method `cprmvmethods:git-service-repository`, as CPRMV 0.4.4 defines it. A file of its own, for the reason given in its header.        |
 | `cprmvp.shacl.ttl`                  | Shapes for the proposed terms and the editor's own conventions (TOOI organisations, the TOOI TOP list).                                              |
 | `context.ttl`                       | Validation only: what the example points at but does not describe (organisation, code lists, rulesets), as their own sources would type it.          |
 | `shapes/`                           | Copies of the standards it is checked against (below).                                                                                               |
@@ -51,7 +51,7 @@ Four validation runs, and a comparison:
 
 The prototype runs the same three SHACL runs in the browser, under Check (`src/v2/shacl.js`),
 on the whole package it builds: the files here, its catalog and its rulesets. It reads the
-shapes from `shapes/`, `cprmvp.ttl`, `cprmvp.shacl.ttl` and `cpsv-editor-method.ttl`, so a
+shapes from `shapes/`, `cprmvp.ttl`, `cprmvp.shacl.ttl` and `git-service-repository-method.ttl`, so a
 new copy of a standard here is a new copy there too. `src/v2/shacl.test.js` checks that the
 example package gives only the results expected above.
 

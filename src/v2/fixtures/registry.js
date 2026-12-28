@@ -102,22 +102,26 @@ export const METHODS = {
     ],
   },
   praExplanation: {
-    label: 'PRA explanation (proposed)',
-    term: 'cprmvp:pra-explanation',
+    label: 'PRA explanation',
+    term: 'cprmvmethods:pra-explanation',
     instrument: 'PRA',
     kind: 'Explanation',
-    proposed: true,
     methodKinds: ['ExplanationMethod'],
-    methodIds: [['pra-explanation', 'en']],
+    methodIds: [
+      ['pra-explanation', 'en'],
+      ['pra-explanation', 'nl'],
+    ],
   },
   praQa: {
-    label: 'PRA Q&A model (proposed)',
-    term: 'cprmvp:pra-qa',
+    label: 'PRA Q&A model',
+    term: 'cprmvmethods:pra-qa',
     instrument: 'PRA',
     kind: 'Q&A model',
-    proposed: true,
     methodKinds: ['ExplanationMethod'],
-    methodIds: [['pra-qa', 'en']],
+    methodIds: [
+      ['pra-qa', 'en'],
+      ['pra-qa', 'nl'],
+    ],
   },
 };
 

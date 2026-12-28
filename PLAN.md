@@ -580,10 +580,11 @@ The proposed terms:
     `cpsv:Rule`.
   - Alternative: CPRMV declares how `cprmv:RuleSet` relates to `cpsv:Rule`, and the editor
     uses `cpsv:follows`. To be decided with CPRMV (D3).
-- **Method `cprmvmethods:cpsv-editor`**, of kind `cprmv:ServiceRegister`: the instrument
-  that publishes service catalog versions. It is named in the `cprmvmethods:` namespace
-  because methods live there, but it is **not in 0.4.4 yet**. Like `dso-service-register`,
-  it reads a register; this one is the git repository of D4.
+- **The catalog's method.** Decided (CPRMV #113): a catalog version names
+  `cprmvmethods:git-service-repository`, of kind `cprmv:ServiceRegister` and
+  `cprmv:PublicationMethod`, the method that reads the service model repository of D4 (6.4).
+  The editor proposed a method `cprmvmethods:cpsv-editor`; CPRMV describes the editor as a
+  tool instead (`cprmvtools:cpsv-editor`, a `cprmv:Tool`), since the API never calls it.
 - **`cpsv:PublicService` as a part of a `cprmv:ServiceCatalog`.** In 0.4.4 the range of
   `cprmv:hasPart` is `cprmv:Rule`, and a `cpsv:PublicService` is not a `cprmv:Rule`. The
   proposal is that CPRMV allows a `cpsv:PublicService` as a part of a `ServiceCatalog`.
@@ -602,9 +603,10 @@ The proposed terms:
   So a catalog version that is also a `dcat:Dataset` could list its services with
   `dct:hasPart`, with no change to `cprmv:hasPart`.
 
-- **Explanation kinds:** `cprmvp:QAModel` (a kind of `cprmv:Explanation`), and a method of
-  kind `cprmv:ExplanationMethod` for the PRA's explanation format. This builds on the PRA
-  proposal §2.3.
+- **Explanation kinds:** `cprmvp:QAModel` (a kind of `cprmv:Explanation`). This builds on
+  the PRA proposal §2.3. The methods are decided (CPRMV #115): `cprmvmethods:pra-explanation`
+  and `cprmvmethods:pra-qa`, of kind `cprmv:ExplanationMethod`, in CPRMV's method module
+  `pra`. They have no publication of their own: the git method serves their rulesets.
 - **Binding rulesets** at the ontologic echelon. This may need no new class: a method of
   kind `FormalisationMethod` whose `refinesTowards` is `cprmv:OntologicEchelon`. To be
   checked against CPRMV.
@@ -636,7 +638,7 @@ must be checked against ROO.
 <https://cprmv.open-regels.nl/rules/SC_pv24_2026-03-01_1>
     a cprmv:ServiceCatalog ;                       # a RuleSet whose method is of kind cprmv:ServiceRegister
     cprmv:id "SC_pv24_2026-03-01_1" ;              # id format follows CPRMV: {source}{id}_{date}_{index}
-    cprmv:hasMethod cprmvmethods:cpsv-editor ;     # PROPOSED method (6.1)
+    cprmv:hasMethod cprmvmethods:git-service-repository ;  # the service model repository (6.4)
     cprmv:isOutputOf <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/dienstencatalogus/> ;  # D11
     cprmv:validFrom "2026-03-01"^^xsd:date ;
     cprmv:publishedOn "2026-02-16"^^xsd:date ;
@@ -878,12 +880,12 @@ The editor depends on these. Each becomes an issue in its repository, written in
 1. Decide on the proposals in 6.1:
    - the USM process concepts;
    - `follows`, or a RuleSet ↔ `cpsv:Rule` relation;
-   - QA-model and explanation methods;
+   - the QA model (the explanation methods are decided, #115);
    - binding rulesets;
    - the channel terms (D5, D15): `cprmvp:channelType` with `PraChannel`, `PaChannel` and
      `ApiChannel`, `cprmvp:contactPoint` from a channel to its `cv:ContactPoint`, and
      `cprmvp:accessType` with `OpenAccess` and `IamRequired`;
-   - the `cpsv-editor` method;
+   - the `cpsv-editor` method (decided: `git-service-repository`, #113);
    - `cpsv:PublicService` as a part of a `cprmv:ServiceCatalog` (the range of `hasPart`).
 2. A **stable ruleset IRI**: today the real identifier is the `cprmv:id` literal, and the
    XSLs mint IRIs differently per method. The plan uses
@@ -1372,6 +1374,16 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
   - The GitHub token is kept while the page is open and never stored.
   - The unit tests use an in-memory GitHub (`src/v2/fixtures/fakeGithub.js`); the real
     check is a publish to the test repository.
+- **Done, batch 2.** CPRMV #113 (pull request #114): the method `git-service-repository`
+  serves the test repository on CPRMV acc: catalog versions, description versions with
+  `dct:isReplacedBy`, a package's rulesets and originals, the package as a zip, and
+  `/services`. Checked against the repository on 28 December 2026. The two follow-ups
+  were decided with CPRMV:
+  - a catalog version names `cprmvmethods:git-service-repository` as its method;
+  - the PRA's explanation methods are CPRMV's, `cprmvmethods:pra-explanation` and
+    `cprmvmethods:pra-qa` (#115, pull request #116).
+- **Batch 3, started.** The editor writes both: the catalog's method, and the PRA methods
+  of explanation and Q&A rulesets, which are no longer marked as proposed.
 
 **Phase 8: retire v1 and migrate**
 

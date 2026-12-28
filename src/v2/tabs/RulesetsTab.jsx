@@ -206,7 +206,6 @@ function RulesetRow({ attachment, draft, update, onRemove }) {
                 test deploy: removed after {r.testDeploy.ttlHours} hours
               </Badge>
             )}
-            {method.proposed && <Badge color="amber">method proposed</Badge>}
             {r.variant && (
               <Badge color="purple" title="Reuse: this service is responsible for it">
                 local variant

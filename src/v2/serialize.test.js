@@ -232,9 +232,10 @@ describe('rulesetFile', () => {
     expect(turtle).toContain('all its rules are part of this ruleset implicitly');
   });
 
-  test('a proposed method is written in the proposal namespace', () => {
+  test('an explanation names the PRA explanation method of CPRMV', () => {
     const turtle = rulesetFile(exampleDraft(), 'EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1');
-    expect(turtle).toContain('cprmv:hasMethod cprmvp:pra-explanation');
+    expect(turtle).toContain('cprmv:hasMethod cprmvmethods:pra-explanation');
+    expect(turtle).not.toContain('cprmvp:pra-');
     expect(turtle).toContain('"Explanation home battery subsidy"@en');
   });
 });
