@@ -7,7 +7,7 @@ import answers from '../fixtures/cprmv-answers.json';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
 import { attachRuleset, exampleDraft } from '../model';
 import { describeOrganisation, searchOrganisations } from '../organisations';
-import { requiredDescription } from '../repository';
+import { cachedRepositoryServices, requiredDescription } from '../repository';
 import { BUILT_IN_TOP, loadTopList } from '../themes';
 import ChannelsTab from './ChannelsTab';
 import InsightTab from './InsightTab';
@@ -107,6 +107,74 @@ describe('ServiceTab, required services', () => {
     expect(screen.getByText('https://example.org/svc/')).toBeInTheDocument();
     fireEvent.change(field, { target: { value: 'https://example.org/svc/' } });
     expect(add).toBeDisabled();
+  });
+});
+
+describe('ServiceTab, required services from the service model repository', () => {
+  const TEST2 =
+    'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij2test/';
+  const inRepository = (
+    iri,
+    title,
+    organisation = 'https://identifier.overheid.nl/tooi/id/provincie/pv24'
+  ) => ({
+    iri,
+    title,
+    organisation,
+  });
+
+  test('the organisation’s services in the repository are offered too, and pinned when picked', async () => {
+    cachedRepositoryServices.mockResolvedValueOnce([
+      inRepository(TEST2, 'Subsidie thuisbatterij 2 test'),
+      // the service itself, another organisation's, and one the catalog already offers
+      inRepository(
+        'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
+        'Subsidie thuisbatterij'
+      ),
+      inRepository(
+        'https://example.org/other/',
+        'Elders',
+        'https://identifier.overheid.nl/tooi/id/gemeente/gm0363'
+      ),
+      inRepository(
+        'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+        'Zonnepanelen'
+      ),
+    ]);
+    requiredDescription.mockResolvedValueOnce({
+      service: { iri: TEST2 },
+      latest: 'PS_pv24_thuisbatterij2test_2026-03-01_1',
+    });
+    renderTab(ServiceTab);
+    const pick = screen.getByLabelText("A service of the organisation's catalog");
+    await waitFor(() =>
+      expect(
+        within(pick)
+          .getAllByRole('option')
+          .map((o) => o.textContent)
+      ).toEqual([
+        "Add one of Provincie Flevoland's services…",
+        'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+        'Subsidie thuisbatterij 2 test (in the service model repository)',
+      ])
+    );
+    fireEvent.change(pick, { target: { value: TEST2 } });
+    expect(draftNow().requires).toEqual([TEST2]);
+    expect(screen.getByText('Subsidie thuisbatterij 2 test')).toBeInTheDocument();
+    expect(await screen.findByText(/its latest description/)).toHaveTextContent(
+      'Pinned to PS_pv24_thuisbatterij2test_2026-03-01_1, its latest description.'
+    );
+  });
+
+  test('a repository that cannot be read leaves the catalog’s services', async () => {
+    cachedRepositoryServices.mockRejectedValueOnce(new Error('offline'));
+    renderTab(ServiceTab);
+    await waitFor(() => expect(cachedRepositoryServices).toHaveBeenCalled());
+    expect(
+      within(screen.getByLabelText("A service of the organisation's catalog"))
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toHaveLength(2);
   });
 });
 

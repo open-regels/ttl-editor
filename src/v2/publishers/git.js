@@ -81,6 +81,27 @@ async function folders(repo, path, options) {
   return Array.isArray(listing) ? listing.filter((e) => e.type === 'dir').map((e) => e.name) : [];
 }
 
+/**
+ * The open pull requests that publish for an organisation: their branch is publish/PS_{code}_….
+ * Each adds a catalog version of the organisation, so while one is open, another publish would
+ * count the same versions and choose the same catalog id.
+ */
+async function openPublishes(repo, code, options) {
+  const pulls = (await github(repo, '/pulls?state=open&per_page=100', options)) ?? [];
+  return pulls.filter((p) => p.head?.ref?.startsWith(`publish/PS_${code}_`));
+}
+
+/** Refuses while another publish for the organisation is open (see openPublishes). */
+async function refuseWhileOpen(repo, org, options) {
+  const open = await openPublishes(repo, org.code, options);
+  if (!open.length) return;
+  const named = open.map((p) => `#${p.number} (${p.title})`).join(', ');
+  const one = open.length === 1;
+  throw new GitPublishError(
+    `${one ? 'An open pull request already publishes' : 'Open pull requests already publish'} for ${org.name}: ${named}. ${one ? 'It adds' : 'Each adds'} a catalog version, so this publish would choose the same one. Merge or close ${one ? 'it' : 'them'}, then read the repository again.`
+  );
+}
+
 const VERSION = /_(\d{4}-\d{2}-\d{2})_(\d+)$/;
 
 /** The latest of a list of version ids ({…}_{date}_{index}), by date and then index. */
@@ -141,6 +162,7 @@ export async function planPublish(
 ) {
   const options = { token, fetchImpl };
   const org = organisationOf(draft);
+  await refuseWhileOpen(repo, org, options);
   const probe = { ...draft, catalog: { ...draft.catalog, validFrom } };
   const paths = repositoryPaths(probe, '');
   const [catalogs, versions] = await Promise.all([
@@ -199,6 +221,13 @@ export async function publishToGit(plan, files, { repo, token, fetchImpl = fetch
   const head = await github(repo, `/git/ref/heads/${base}`, options);
   if (!head) throw new GitPublishError(`${repo.owner}/${repo.name} has no branch ${base}.`);
   const parent = await github(repo, `/git/commits/${head.object.sha}`, options);
+  // What was read may be out of date: a publish merged, or one opened, since.
+  await refuseWhileOpen(repo, organisationOf(draft), options);
+  for (const folder of [`${paths.catalogs}/${catalogIdValue}`, paths.version])
+    if (await github(repo, `/contents/${folder}?ref=${encodeURIComponent(base)}`, options))
+      throw new GitPublishError(
+        `${folder.split('/').pop()} was published after the repository was read: read it again.`
+      );
 
   const all = [
     {

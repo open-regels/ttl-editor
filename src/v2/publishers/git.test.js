@@ -156,7 +156,7 @@ describe('publishToGit', () => {
     expect(catalog.descriptions[OTHER]).toBe('PS_pv24_zonnepanelen_2026-01-15_1');
     expect(catalog.descriptions[OWN]).toBe('PS_pv24_thuisbatterij_2027-01-01_2');
 
-    const pr = fake.calls.find((c) => c.path === '/pulls').body;
+    const pr = fake.calls.find((c) => c.path === '/pulls' && c.method === 'POST').body;
     expect(pr).toMatchObject({
       title: 'Publish PS_pv24_thuisbatterij_2027-01-01_2 in SC_pv24_2027-01-01_1',
       head: 'publish/PS_pv24_thuisbatterij_2027-01-01_2',
@@ -182,7 +182,7 @@ describe('publishToGit', () => {
       content: btoa('PNG'),
       encoding: 'base64',
     });
-    const pr = fake.calls.find((c) => c.path === '/pulls').body.body;
+    const pr = fake.calls.find((c) => c.path === '/pulls' && c.method === 'POST').body.body;
     expect(pr).toContain(', the first.');
     expect(pr).toContain('Unchanged: no other services.');
     expect(pr).toContain('new in this version');
@@ -207,6 +207,72 @@ describe('publishToGit', () => {
         : fake.fetchImpl(url, init);
     await expect(publishToGit(plan, [], { ...options(fake), fetchImpl })).rejects.toThrow(
       'open-regels/service-repository has no branch main.'
+    );
+  });
+
+  const pull = (number, versionId) => ({
+    number,
+    title: `Publish ${versionId}`,
+    head: { ref: `publish/${versionId}` },
+  });
+
+  test('is refused while another publish for the organisation is open', async () => {
+    const fake = fakeGithub({
+      files: publishedBefore(),
+      pulls: [pull(6, 'PS_pv24_thuisbatterij_2026-03-01_5')],
+    });
+    await expect(planPublish(exampleDraft(), options(fake))).rejects.toThrow(
+      'An open pull request already publishes for Provincie Flevoland: #6 (Publish PS_pv24_thuisbatterij_2026-03-01_5). It adds a catalog version, so this publish would choose the same one. Merge or close it, then read the repository again.'
+    );
+  });
+
+  test('names each open publish when there are several', async () => {
+    const fake = fakeGithub({
+      pulls: [pull(6, 'PS_pv24_a_2026-03-01_1'), pull(7, 'PS_pv24_b_2026-03-01_1')],
+    });
+    await expect(planPublish(exampleDraft(), options(fake))).rejects.toThrow(
+      /^Open pull requests already publish for .*#6 .*#7 .*Each adds a catalog version.*Merge or close them/
+    );
+  });
+
+  test('another organisation’s publish, or another pull request, does not stop it', async () => {
+    const fake = fakeGithub({
+      pulls: [
+        pull(8, 'PS_gm0363_parkeren_2026-03-01_1'),
+        { number: 9, title: 'Fix the README', head: { ref: 'docs/readme' } },
+      ],
+    });
+    await expect(planPublish(exampleDraft(), options(fake))).resolves.toBeTruthy();
+  });
+
+  test('is refused when a publish was opened after the repository was read', async () => {
+    const fake = fakeGithub({ files: publishedBefore() });
+    const plan = await planPublish(exampleDraft(), options(fake));
+    fake.pulls.push(pull(6, 'PS_pv24_thuisbatterij_2026-03-01_5'));
+    await expect(publishToGit(plan, [], options(fake))).rejects.toThrow(
+      /An open pull request already publishes for Provincie Flevoland: #6/
+    );
+    expect(fake.calls.some((c) => c.path === '/git/blobs')).toBe(false);
+  });
+
+  test('is refused when its catalog version was merged after the repository was read', async () => {
+    const files = publishedBefore();
+    const fake = fakeGithub({ files });
+    const plan = await planPublish(exampleDraft(), options(fake));
+    files['flevoland/catalogs/SC_pv24_2027-01-01_1/catalog.ttl'] = 'merged meanwhile';
+    await expect(publishToGit(plan, [], options(fake))).rejects.toThrow(
+      'SC_pv24_2027-01-01_1 was published after the repository was read: read it again.'
+    );
+  });
+
+  test('is refused when its description version was merged after the repository was read', async () => {
+    const files = publishedBefore();
+    const fake = fakeGithub({ files });
+    const plan = await planPublish(exampleDraft(), options(fake));
+    files['flevoland/services/thuisbatterij/PS_pv24_thuisbatterij_2027-01-01_2/manifest.ttl'] =
+      'merged meanwhile';
+    await expect(publishToGit(plan, [], options(fake))).rejects.toThrow(
+      'PS_pv24_thuisbatterij_2027-01-01_2 was published after the repository was read'
     );
   });
 

@@ -141,39 +141,45 @@ describe('latestPackage', () => {
   });
 });
 
+const ORG = 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland';
+/** The CPRMV API's Turtle answer for a lineage: a catalog version and its description versions. */
+const catalogAnswer = (...versions) => {
+  const node = ([id, slug]) =>
+    `<https://cprmv.open-regels.nl/rules/${id}> a cprmvp:ServiceDescription ; dct:identifier "${id}" ; cprmvp:describes <${ORG}/${slug}/> .`;
+  const text = [
+    '@prefix cprmvp: <https://standaarden.open-regels.nl/standards/cprmv/proposed#> .',
+    '@prefix dct: <http://purl.org/dc/terms/> .',
+    `<https://cprmv.open-regels.nl/rules/SC_pv24_2026-03-01_6> cprmvp:hasServiceDescription ${versions
+      .map(([id]) => `<https://cprmv.open-regels.nl/rules/${id}>`)
+      .join(' , ')} .`,
+    ...versions.map(node),
+  ].join('\n');
+  return { ok: true, status: 200, text: async () => text };
+};
+
 describe('latestDescriptionId', () => {
   const service = serviceFromItem(item('thuisbatterij', 'Subsidie thuisbatterij'));
-  const P = 'https://standaarden.open-regels.nl/standards/cprmv/proposed#';
-  const DCT = 'http://purl.org/dc/terms/';
-  const version = (id, describes = service.iri) => ({
-    [`${DCT}identifier`]: id,
-    [`${P}describes`]: describes,
-  });
 
-  test('is the version the answer for the lineage names', async () => {
+  test('is the highest version that describes the service, asked as Turtle', async () => {
     const fetchImpl = vi.fn(async () =>
-      json({ [`${P}hasServiceDescription`]: version('PS_pv24_thuisbatterij_2026-03-01_4') })
+      catalogAnswer(
+        // another service whose name starts with this one's, as the JSON view gave
+        ['PS_pv24_thuisbatterij2test_2026-03-01_1', 'thuisbatterij2test'],
+        ['PS_pv24_thuisbatterij_2026-03-01_5', 'thuisbatterij'],
+        ['PS_pv24_thuisbatterij_2026-03-01_4', 'thuisbatterij']
+      )
     );
     expect(await latestDescriptionId(service, fetchImpl)).toBe(
-      'PS_pv24_thuisbatterij_2026-03-01_4'
+      'PS_pv24_thuisbatterij_2026-03-01_5'
     );
-    expect(fetchImpl).toHaveBeenCalledWith(`${apiBase()}/rules/PS_pv24_thuisbatterij`);
-  });
-
-  test('of several versions, the one that describes the service', async () => {
-    const answer = {
-      [`${P}hasServiceDescription`]: [
-        version('PS_pv24_other_2026-01-01_1', 'https://example.org/other/'),
-        version('PS_pv24_thuisbatterij_2026-03-01_4'),
-      ],
-    };
-    expect(await latestDescriptionId(service, async () => json(answer))).toBe(
-      'PS_pv24_thuisbatterij_2026-03-01_4'
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `${apiBase()}/rules/PS_pv24_thuisbatterij?format=turtle`
     );
   });
 
-  test('says when the answer names no description', async () => {
-    await expect(latestDescriptionId(service, async () => json({}))).rejects.toThrow(
+  test('says when no version describes the service, rather than give another one', async () => {
+    const answer = catalogAnswer(['PS_pv24_thuisbatterij2test_2026-03-01_1', 'thuisbatterij2test']);
+    await expect(latestDescriptionId(service, async () => answer)).rejects.toThrow(
       'the CPRMV API names no description of Subsidie thuisbatterij'
     );
   });
@@ -188,17 +194,12 @@ describe('latestDescriptionId', () => {
 });
 
 describe('requiredDescription', () => {
-  const P = 'https://standaarden.open-regels.nl/standards/cprmv/proposed#';
   const THUISBATTERIJ = item('thuisbatterij', 'Subsidie thuisbatterij');
   const answering = () =>
     vi.fn(async (url) =>
       url.includes('/services?')
         ? json({ items: [THUISBATTERIJ], next: null })
-        : json({
-            [`${P}hasServiceDescription`]: {
-              'http://purl.org/dc/terms/identifier': 'PS_pv24_thuisbatterij_2026-03-01_4',
-            },
-          })
+        : catalogAnswer(['PS_pv24_thuisbatterij_2026-03-01_4', 'thuisbatterij'])
     );
   beforeEach(resetRepositoryServices);
 

@@ -19,7 +19,7 @@ import {
   SEARCH_MIN_LENGTH,
   searchOrganisations,
 } from '../organisations';
-import { requiredDescription } from '../repository';
+import { cachedRepositoryServices, requiredDescription } from '../repository';
 import { BUILT_IN_TOP, display, loadTopList, themeGroups } from '../themes';
 import { Badge, dangerLink, Derived, secondaryButton, Section, TextField } from '../ui';
 import { LANGUAGES, NS, PROCESSES } from '../vocab';
@@ -469,9 +469,35 @@ function Keywords({ draft, update }) {
   );
 }
 
-/** A service's title where the editor knows it: the organisation's catalog, else its IRI. */
-const serviceTitle = (draft, iri) =>
-  currentServices(organisationOf(draft)?.iri).find((sv) => sv.iri === iri)?.title ?? iri;
+/**
+ * The services the editor knows of the organisation: those of its catalog, and those the service
+ * model repository holds for it, marked `inRepository`. The repository's are added once they are
+ * read; if it cannot be read, only the catalog's are known (the pins say why).
+ */
+function useKnownServices(organisation) {
+  const [repository, setRepository] = useState([]);
+  useEffect(() => {
+    let live = true;
+    cachedRepositoryServices().then(
+      (services) => live && setRepository(services),
+      () => live && setRepository([])
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const catalog = currentServices(organisation);
+  const listed = new Set(catalog.map((sv) => sv.iri));
+  return [
+    ...catalog,
+    ...repository
+      .filter((sv) => sv.organisation === organisation && !listed.has(sv.iri))
+      .map((sv) => ({ iri: sv.iri, title: sv.title, inRepository: true })),
+  ];
+}
+
+/** A service's title where the editor knows it (useKnownServices), else its IRI. */
+const serviceTitle = (known, iri) => known.find((sv) => sv.iri === iri)?.title ?? iri;
 
 /**
  * The version of a required service's description this one is pinned to (PLAN.md, 6.4):
@@ -547,7 +573,8 @@ function PinnedVersion({ draft, update, service }) {
 /**
  * dct:requires: the services this one makes use of. Most are derived from the rulesets
  * (principle 5); one with no ruleset between the two, such as an earlier service whose decision
- * is a precondition, is added by hand: picked from the organisation's catalog or pasted.
+ * is a precondition, is added by hand: picked from the organisation's catalog or the service model repository,
+ * or pasted.
  * Context only: the order in which they run is the BPMN's.
  */
 function RequiredServices({ draft, update }) {
@@ -556,7 +583,8 @@ function RequiredServices({ draft, update }) {
   const added = addedRequires(draft);
   const own = serviceIri(draft);
   const taken = new Set([own, ...derived.map((r) => r.service), ...added]);
-  const offered = currentServices(organisationOf(draft)?.iri).filter((sv) => !taken.has(sv.iri));
+  const known = useKnownServices(organisationOf(draft)?.iri);
+  const offered = known.filter((sv) => !taken.has(sv.iri));
   const valid = /^https?:\/\/\S+$/.test(pasted.trim());
   const add = (iri) =>
     update((d) => {
@@ -572,7 +600,7 @@ function RequiredServices({ draft, update }) {
         <ul className="text-sm mb-3">
           {derived.map(({ service, rulesets }) => (
             <li key={service}>
-              {serviceTitle(draft, service)}{' '}
+              {serviceTitle(known, service)}{' '}
               <span className="text-xs text-gray-500">
                 (it produced <span className="font-mono">{rulesets.join(', ')}</span>)
               </span>
@@ -589,11 +617,11 @@ function RequiredServices({ draft, update }) {
           {added.map((iri) => (
             <li key={iri}>
               <div className="flex items-center gap-2">
-                <span>{serviceTitle(draft, iri)}</span>
+                <span>{serviceTitle(known, iri)}</span>
                 <button
                   type="button"
                   className={dangerLink}
-                  aria-label={`Remove required service ${serviceTitle(draft, iri)}`}
+                  aria-label={`Remove required service ${serviceTitle(known, iri)}`}
                   onClick={() => update((d) => (d.requires = d.requires.filter((s) => s !== iri)))}
                 >
                   Remove
@@ -623,7 +651,7 @@ function RequiredServices({ draft, update }) {
               <option value="">Add one of {organisationOf(draft).name}&apos;s services…</option>
               {offered.map((sv) => (
                 <option key={sv.iri} value={sv.iri}>
-                  {sv.title}
+                  {sv.inRepository ? `${sv.title} (in the service model repository)` : sv.title}
                 </option>
               ))}
             </select>

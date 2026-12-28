@@ -1401,6 +1401,19 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
     service the repository does not hold is required by its IRI only.
   - Check types every required service as a `cpsv:PublicService`, not only the derived
     ones: one added by hand was reported as "a value of the wrong class".
+  - Publishes no longer cross. Two publishes for one organisation read the repository while
+    neither was merged, so both chose the same catalog version (`SC_pv24_2026-03-01_6`, test
+    repository pull requests 6 and 7), and the second one's catalog still listed the first
+    service at its older version. Reading the repository is now refused while a pull request
+    that publishes for the organisation is open (branch `publish/PS_{code}_…`), and the publish
+    checks again just before it opens its pull request: an open publish, or its catalog or
+    description version merged meanwhile, stops it with "read it again".
+  - The required-services menu also offers the services the repository holds for the
+    organisation, so one published there can be picked, and is then pinned.
+  - A pin's latest version is read from the CPRMV API's Turtle answer, as the highest
+    version that describes the service. The JSON view keeps one value of each property, so it
+    named one of the catalog's description versions: thuisbatterij was offered
+    thuisbatterij2test's.
 
 **Phase 8: retire v1 and migrate**
 

@@ -11,10 +11,18 @@ const answer = (status, data) => ({
 
 /**
  * `files` is the default branch's content, path → text. `empty` makes the repository have no
- * commits; `status` answers every call with that status. Gives { fetchImpl, created, calls }:
- * `created` is what the publish's tree adds, path → { content, encoding }.
+ * commits; `status` answers every call with that status. `pulls` are the open pull requests,
+ * as GitHub lists them ({ number, title, head: { ref } }). A test may change `files` and `pulls`
+ * between calls, as merges do. Gives { fetchImpl, created, calls, pulls }: `created` is what the
+ * publish's tree adds, path → { content, encoding }.
  */
-export function fakeGithub({ files = {}, empty = false, status = null, missing = false } = {}) {
+export function fakeGithub({
+  files = {},
+  empty = false,
+  status = null,
+  missing = false,
+  pulls = [],
+} = {}) {
   const created = {};
   const calls = [];
   const blobs = {};
@@ -60,6 +68,7 @@ export function fakeGithub({ files = {}, empty = false, status = null, missing =
     }
     if (path === '/git/commits') return answer(201, { sha: 'commit1' });
     if (path === '/git/refs') return answer(201, { ref: body.ref });
+    if (method === 'GET' && path === '/pulls') return answer(200, pulls);
     if (path === '/pulls')
       return answer(201, {
         html_url: 'https://github.com/open-regels/service-repository/pull/1',
@@ -67,5 +76,5 @@ export function fakeGithub({ files = {}, empty = false, status = null, missing =
       });
     return answer(404, { message: `the fake does not know ${method} ${path}` });
   };
-  return { fetchImpl, created, calls };
+  return { fetchImpl, created, calls, pulls };
 }

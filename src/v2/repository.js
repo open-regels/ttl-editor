@@ -4,6 +4,8 @@
 // GitHub token; only Publish, which writes, does.
 
 import { apiBase } from './cprmv';
+import { latestVersion } from './publishers/git';
+import { parseTurtle } from './rdf';
 
 /** The CPRMV method that reads the service model repository. */
 export const REGISTER = 'git-service-repository';
@@ -91,23 +93,30 @@ export const resetRepositoryServices = () => {
   listed = null;
 };
 
-const localName = (iri) => iri.split(/[#/]/).pop();
-const entry = (o, name) =>
-  o && typeof o === 'object'
-    ? Object.entries(o).find(([k]) => localName(k) === name)?.[1]
-    : undefined;
+const PROPOSED = 'https://standaarden.open-regels.nl/standards/cprmv/proposed#';
+const DCT_IDENTIFIER = 'http://purl.org/dc/terms/identifier';
 
 /**
- * The id of a service's latest description version: the version the CPRMV API's answer for
- * its lineage (/rules/PS_{organisation code}_{service}) names as the service's description.
+ * The id of a service's latest description version, from the CPRMV API's answer for its lineage
+ * (/rules/PS_{organisation code}_{service}). That answer holds the catalog version, which lists
+ * the description versions of all its services, so the version is the highest one that
+ * cprmvp:describes this service. It is read as Turtle: the JSON view keeps one value of each
+ * property, and so names one of the catalog's description versions, not always this service's.
  */
 export async function latestDescriptionId(service, fetchImpl = fetch) {
-  const response = await fetchImpl(`${apiBase()}/rules/${encodeURIComponent(service.lineage)}`);
+  const response = await fetchImpl(
+    `${apiBase()}/rules/${encodeURIComponent(service.lineage)}?format=turtle`
+  );
   if (!response.ok) throw await failure(response, `the description of ${service.title}`);
-  const named = entry(await response.json(), 'hasServiceDescription');
-  const versions = [named ?? []].flat();
-  const version = versions.find((v) => entry(v, 'describes') === service.iri) ?? versions[0];
-  const id = entry(version, 'identifier');
+  const quads = parseTurtle(await response.text());
+  const versions = quads
+    .filter((q) => q.predicate.value === `${PROPOSED}describes` && q.object.value === service.iri)
+    .map((q) => q.subject.value);
+  const ids = quads
+    .filter((q) => q.predicate.value === DCT_IDENTIFIER && versions.includes(q.subject.value))
+    .map((q) => q.object.value)
+    .filter((id) => id.startsWith(`${service.lineage}_`));
+  const id = latestVersion(ids);
   if (!id) throw new RepositoryError(`the CPRMV API names no description of ${service.title}`);
   return id;
 }
