@@ -367,3 +367,48 @@ function currentVersion(lineage, options) {
 }
 
 export const resetVersions = () => current.clear();
+
+// ---------------------------------------------------------------------------- raw files
+
+/** The file extension of a method's original serialisation; otherwise one the content tells. */
+const RAW_EXTENSION = { dmn13: 'dmn' };
+
+export function rawExtension(method, content) {
+  if (RAW_EXTENSION[method]) return RAW_EXTENSION[method];
+  const start = content.trimStart()[0];
+  if (start === '<') return 'xml';
+  if (start === '{' || start === '[') return 'json';
+  return 'txt';
+}
+
+const RAW_TYPE = { dmn: 'application/xml', xml: 'application/xml', json: 'application/json' };
+
+/** A ruleset's original serialisation, from /raw/{id}: { content, extension, type }. */
+export async function fetchRaw(r, fetchImpl = fetch) {
+  const response = await fetchImpl(`${apiBase()}/raw/${encodeURIComponent(r.id)}`);
+  if (!response.ok)
+    throw new Error(`the CPRMV API has no original of ${r.id} (${response.status})`);
+  const content = await response.text();
+  const extension = rawExtension(r.method, content);
+  return { content, extension, type: RAW_TYPE[extension] ?? 'text/plain' };
+}
+
+/**
+ * The originals of the given rulesets (the service's own; never another service's, PLAN.md,
+ * phase 7), by id, as far as the CPRMV API has them: { raw, missing, unknown }. Only rulesets
+ * the API described (source 'cprmv') are asked for; `missing` are those it has no original
+ * of. `unknown` are the others, which the API does not know: a fixture, a draft or a local
+ * variant, which has no original there.
+ */
+export async function rawFiles(rulesets, fetchImpl = fetch) {
+  const asked = rulesets.filter((r) => r?.source === 'cprmv');
+  const unknown = rulesets.filter((r) => r && r.source !== 'cprmv').map((r) => r.id);
+  const results = await Promise.allSettled(asked.map((r) => fetchRaw(r, fetchImpl)));
+  const raw = {};
+  const missing = [];
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') raw[asked[i].id] = result.value;
+    else missing.push(asked[i].id);
+  });
+  return { raw, missing, unknown };
+}

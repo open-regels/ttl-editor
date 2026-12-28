@@ -1,8 +1,9 @@
 # PLAN: from "TTL editor" to a CPSV editor that follows CPRMV
 
 Status: **draft for discussion**, 17 December 2026. Updated 18 December 2026 with the
-review of the phase 1 prototype (section 5, P1–P5), and 21 December 2026 with P6–P8.
-Phases 0 to 6 are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
+review of the phase 1 prototype (section 5, P1–P5), 21 December 2026 with P6–P8, and
+28 December 2026 with the service model repository (6.4, D4, D11, D13).
+Phases 0 to 6, and the first batch of phase 7, are on `feat/cpsv-v2` (pull request #337); the phases are stacked there and
 merged into `acc` together, later.
 
 Inputs:
@@ -407,16 +408,22 @@ edit field here.
   - principle 4 (one version per date);
   - principle 3 (only published rulesets in execution, before release);
   - PRA channel readiness.
-- **Publish:** the editor is a component of the IOU, so Publish hands the package to the
-  rest of it. The first step is what the current editor already does: send the service
-  description and the logo to the Linked Data Explorer (TriplyDB, through the LDE
-  backend). Where the whole package is published in the end, a GitHub or another web
-  repository, is not decided yet (D13). Whatever the target:
+- **Publish** writes to the **service model repository** (6.4, decisions D4 and D13): a
+  git repository that is the ground truth. The CPRMV API reads it through a `git` method
+  (section 7, item 8), and the Linked Data Explorer may index it, so TriplyDB becomes an
+  index that can be rebuilt from the repository instead of a second source (D14). Publish:
   1. Creates a new, immutable **version of the organisation's service catalog**, with
      `cprmv:validFrom` and `cprmv:publishedOn`. It holds the new description of this
      service and the unchanged descriptions of the organisation's other services.
-  2. Draft rulesets owned by this service are published with it.
-  3. A catalog version can later be **invalidated** (D6), never edited or deleted.
+  2. Creates a new **version of this service's description**, with an id of its own (D11).
+  3. Draft rulesets owned by this service are published with it.
+  4. Does so as a **pull request** (D7): merging it publishes.
+  5. A catalog version can later be **invalidated** (D6), never edited or deleted.
+- **Signing in to publish** is a git identity. For now, a fine-grained GitHub token for the
+  repository is pasted in the editor and kept only while the page is open. Later, in the
+  IOU, the Keycloak sign-in with Keycloak brokering access to the IOU's git host; outside
+  the IOU, a GitHub sign-in from the editor, which needs a small token-exchange endpoint
+  and a GitHub App.
 - **Withdrawing a service** needs no special term: the next catalog version leaves it out,
   and the service stays visible in the versions that did include it.
 - **Fetching the result.** From then on the CPRMV API can return:
@@ -809,6 +816,57 @@ The transitive walk keeps the set of rulesets it has visited, so a circular `isB
 between services ends the walk instead of looping. Included rulesets go under `external/`
 and are marked as such in the manifest.
 
+**Originals only of the service's own rulesets.** An own ruleset brings its original
+serialisation (`/raw/{id}`, a `.dmn` for a decision model) next to its RDF. An included
+ruleset of another service is only the TTL the CPRMV API gives, never its original: that
+lives in its own service's package. The PRA can still explain from the included TTL.
+
+### 6.4 The service model repository
+
+A git repository holds the packages, for one organisation (one it runs itself) or for many
+(one a service provider runs). The layout is organisation > service > ruleset:
+
+```
+{organisation}/
+  catalogs/{SC id}/catalog.ttl                    # a whole catalog version: every service, and its description version
+  services/{service}/{PS id}/                     # one version of the description: the package of 6.3
+    service-description.ttl, catalog.ttl, organisation.ttl, logo, manifest.ttl
+    rulesets/{id}.ttl (+ {id}.dmn …)
+    external/{id}.ttl
+```
+
+- **Every version is a new folder**, so a publish pull request only adds files, and a
+  version stays readable at HEAD without walking the git history.
+- **Catalog versions are per organisation** (D11): a publish by one organisation adds a
+  version of its own catalog only, even in a shared repository.
+- **A description version has an id of its own**, `PS_{organisation code}_{short name}_
+{date}_{index}` (`cprmvp:ServiceDescription`). A republish of another service then adds
+  a catalog version but no version of this description. The catalog version names the
+  description version of each service (`cprmvp:hasServiceDescription`).
+- **Dependencies pin versions.** A followed ruleset and a local variant's `isBasedOn` name
+  a versioned CPRMV id. A `dct:requires` also names a version of the required service's
+  description: `dct:requires` keeps the service IRI, since CPSV-AP requires a
+  `cpsv:PublicService` there, and a proposed `cprmvp:requiresDescription` names the
+  version. A newer version shows up as the "newer version" check; adopting it is a new
+  publish of the dependent service only.
+
+**Which is the ground truth when a ruleset is already deployed.** The end state is the same
+for every workflow: the package in the repository holds the official ruleset, and a
+deployment (in Operaton, say) is a deployment of it that refers to its service.
+
+- **A, encouraged:** upload the raw ruleset in the editor, publish the package, then deploy
+  it with a reference to the service.
+- **B:** attach a ruleset from another service's package, through the CPRMV `git` method:
+  a local variant that `cprmv:isBasedOn` the original (principle 5).
+- **C:** attach a ruleset that is already deployed without a service context. The package
+  records the deployment as its source. A check says the deployment does not refer to the
+  service, and the editor offers to bring the original into the package and redeploy it
+  with the service context. How a deployment names its service (the Operaton deployment's
+  `source` or name, or a property in the DMN) is to settle with CPRMV's `operaton` and
+  `dmn13` modules.
+- A check warns when the original in the package and the deployed file differ, since what
+  is deployed is what is in use.
+
 ---
 
 ## 7. What other repositories need
@@ -874,11 +932,16 @@ The editor depends on these. Each becomes an issue in its repository, written in
    `validFrom`, so that a PA can follow them (4.2). Until then, the editor asks for the
    lineage itself (`/rules/CVDR750157`), which the API answers with the version in effect
    today, and offers that one when it is newer (phase 4).
-8. **A method that reads service catalog versions** from the register (D4). It serves:
+8. **A `git` method that reads the service model repository** (D4, 6.4), in the same way
+   for an organisation, service or ruleset register. It serves:
    - a catalog version, whole;
    - one service in it, through a rule path, marked as a view: its `hasPart` lists only
      that service, so without a marker it reads as a version of one service (6.3);
    - the **package** format of 6.3.
+
+   - a description version by its id (`PS_…`), and the newer versions of one;
+   - the rulesets in packages, so the editor can attach one from another service's
+     package (workflow B in 6.4).
 
    Also: finish `get_services_by_organisation` and `get_rulesets_by_service` for this
    method. They are stubs today.
@@ -934,8 +997,9 @@ before v1 is retired (phase 8):
 2. **Binding rulesets** in place of `skos:exactMatch` for its chains (4.4).
 3. **Deployment and test status kept in its own store** (it already keeps `deploymentId`
    for BPMN) or in Operaton, not in the published graph.
-4. **Versioned publishing**: one graph per catalog version, or an index of the register
-   (D4, D13), instead of replacing a service's graph in place (principle 3).
+4. **An index of the service model repository** (D4, D13, 6.4): the LDE builds its index or
+   knowledge graph from the repository as ground truth, instead of from what is written
+   to TriplyDB, which replaces a service's graph in place (principle 3).
 5. **The resource id from a deploy**, as long as ids are deployment-based: `/v1/dmns/deploy`
    returns only `deploymentId`. A key-based id (item 10) makes this unnecessary.
 6. **Server-side help for the editor** (D14): the logo download, and later the logo
@@ -968,23 +1032,23 @@ channel publisher module (4.7).
 
 These are for the user, the colleague, and in D1 the TOOI owners.
 
-| #   | Decision                                                 | Options                                                                                                                                                                                                                                                                                | Leaning                                                                                                                                                                                                                                                                                                             |
-| --- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | **The service IRI**                                      | (a) our own `regels.overheid.nl/services/{id}`; (b) a TOOI `…/tooi/id/upl/…` IRI minted in this editor; (c) an existing catalogue IRI (UPL / Samenwerkende Catalogi)                                                                                                                   | (b), as CPRMV's test data already does. **Discuss with Andre van Brussel and Marco Aarts**, who decide whether the editor may mint TOOI IRIs, under which pattern, and how they are registered.                                                                                                                     |
-| D2  | **How to model the USM processes**                       | (a) sub-services with `dct:type` (as in 6.2); (b) one service with a qualified "ruleset usage" node per process; (c) only a process concept on each ruleset reference                                                                                                                  | (a): plain CPSV-AP for channels, outputs and competent authority per process, and CPRMV's `isOutputOf` fits contract management directly. Costs three extra nodes.                                                                                                                                                  |
-| D3  | **Service → ruleset link**                               | `cprmvp:follows`, or `cpsv:follows` once CPRMV relates RuleSet to Rule                                                                                                                                                                                                                 | ask CPRMV                                                                                                                                                                                                                                                                                                           |
-| D4  | **The service register: where catalog versions live**    | (a) TriplyDB as now; (b) a git repository (the register), indexed by the LDE and read by a CPRMV method                                                                                                                                                                                | (b), in line with the rules registry. Proposed layout: one folder per catalog, with one `.ttl` per service plus `catalog.ttl`. Each publish is a commit that adds a new catalog version as a tag or a dated file. Two people publishing different services of the same organisation then merge as ordinary commits. |
-| D11 | **Catalog identity**                                     | the catalog's id format (`SC_{organisation code}_{date}_{index}`?); which service the catalog `isOutputOf` (SHACL requires one): the organisation's own "manage the service catalog" service, or the register's; addressing one service with a rule path (`{catalog id},{service id}`) | settle with CPRMV, together with the stable ruleset IRI (section 7, item 2)                                                                                                                                                                                                                                         |
-| D5  | **Channel details** (URL, address, accessType)           | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | **Decided** (21 December 2026): a `cv:ContactPoint` per channel, on its process too (`cv:contactPoint`), linked from the channel by the proposal `cprmvp:contactPoint`; an address is `locn:address` (4.3, phase 6)                                                                                                 |
-| D6  | **Invalidation**                                         | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | ask CPRMV                                                                                                                                                                                                                                                                                                           |
-| D7  | **Who may publish, and how**                             | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                         |
-| D8  | **Number of USM processes in the UI**                    | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                     |
-| D9  | **Rollout**                                              | replace in place; or a v2 next to v1 at a separate path until it can do everything users need                                                                                                                                                                                          | v2 next to v1: the current editor keeps working while v2 grows                                                                                                                                                                                                                                                      |
-| D10 | **DMN deploy and test** (today in the DMN tab)           | drop it; or move it to the LDE or a separate tool; or keep publishing, as a separate publisher module                                                                                                                                                                                  | **revised 21 December 2026:** upload, check and publish become the Operaton publisher module (4.7), separate from the tabs; testing, evaluating and extracting rules move to the LDE, which already has DMN tooling                                                                                                 |
-| D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                      |
-| D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | not decided. Phase 7 starts with the LDE, which the current editor already publishes to (description and logo); the package's home follows from D4                                                                                                                                                                  |
-| D14 | **The LDE's role next to v2**                            | (a) the LDE backend is the editor's server, and the LDE indexes what the register and the CPRMV API publish; (b) the editor gets a backend of its own; (c) the LDE stays the store of record for service descriptions, as now                                                          | (a): the LDE backend already has the sign-in, the `lde-author` role, the test deploy on ACC, the TriplyDB token and the DMN proxy. A second backend would duplicate them. **Discuss with the LDE's owner first**, with the v2 prototype                                                                             |
-| D15 | **The PRA channel's type**                               | the Europass type "Other" (`c_8106f76d`), as now, told apart by its identifier `pra`; a CPRMV concept for it (`cprmvp:`, then CPRMV); a type in the PRA's own vocabulary                                                                                                               | **Decided** (21 December 2026): a CPRMV concept, `cprmvp:PraChannel` (and `PaChannel`, `ApiChannel`), on the proposal property `cprmvp:channelType`; `dct:type` stays Europass "Other", since CPSV-AP allows a channel one. To settle with the PRA and CPRMV as a proposal (section 7, item 1)                      |
+| #   | Decision                                                 | Options                                                                                                                                                                                                                                                                                | Leaning                                                                                                                                                                                                                                                                                                                                                                            |
+| --- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **The service IRI**                                      | (a) our own `regels.overheid.nl/services/{id}`; (b) a TOOI `…/tooi/id/upl/…` IRI minted in this editor; (c) an existing catalogue IRI (UPL / Samenwerkende Catalogi)                                                                                                                   | (b), as CPRMV's test data already does. **Discuss with Andre van Brussel and Marco Aarts**, who decide whether the editor may mint TOOI IRIs, under which pattern, and how they are registered.                                                                                                                                                                                    |
+| D2  | **How to model the USM processes**                       | (a) sub-services with `dct:type` (as in 6.2); (b) one service with a qualified "ruleset usage" node per process; (c) only a process concept on each ruleset reference                                                                                                                  | (a): plain CPSV-AP for channels, outputs and competent authority per process, and CPRMV's `isOutputOf` fits contract management directly. Costs three extra nodes.                                                                                                                                                                                                                 |
+| D3  | **Service → ruleset link**                               | `cprmvp:follows`, or `cpsv:follows` once CPRMV relates RuleSet to Rule                                                                                                                                                                                                                 | ask CPRMV                                                                                                                                                                                                                                                                                                                                                                          |
+| D4  | **The service register: where catalog versions live**    | (a) TriplyDB as now; (b) a git repository (the register), indexed by the LDE and read by a CPRMV method                                                                                                                                                                                | **Decided** (28 December 2026): (b), a git repository, the service model repository (6.4), read by the CPRMV `git` method and indexed by the LDE. Every version is a new folder: `{organisation}/catalogs/{SC id}/` and `{organisation}/services/{service}/{PS id}/`. Each publish is a pull request. The test repository is `open-regels/service-repository`                      |
+| D11 | **Catalog identity**                                     | the catalog's id format (`SC_{organisation code}_{date}_{index}`?); which service the catalog `isOutputOf` (SHACL requires one): the organisation's own "manage the service catalog" service, or the register's; addressing one service with a rule path (`{catalog id},{service id}`) | **Decided** (28 December 2026): per organisation, `SC_{organisation code}_{date}_{index}`; a description version has its own id, `PS_{organisation code}_{short name}_{date}_{index}`, so another service's republish is no new version of this one. A `dct:requires` names a description version (`cprmvp:requiresDescription`). The stable IRI is still open (section 7, item 2) |
+| D5  | **Channel details** (URL, address, accessType)           | CPSV-AP `cv:ContactPoint` on the channel, or `foaf:page` / `schema:url`                                                                                                                                                                                                                | **Decided** (21 December 2026): a `cv:ContactPoint` per channel, on its process too (`cv:contactPoint`), linked from the channel by the proposal `cprmvp:contactPoint`; an address is `locn:address` (4.3, phase 6)                                                                                                                                                                |
+| D6  | **Invalidation**                                         | `prov:invalidatedAtTime` in a new publish; or a registry-level status                                                                                                                                                                                                                  | ask CPRMV                                                                                                                                                                                                                                                                                                                                                                          |
+| D7  | **Who may publish, and how**                             | Keycloak role as now; a pull request on the registry repository; organisation-signed (CPRMV 0.4.5 roadmap)                                                                                                                                                                             | drafting stays anonymous; publishing as a pull request first, signing later                                                                                                                                                                                                                                                                                                        |
+| D8  | **Number of USM processes in the UI**                    | five, or three (support bundled)                                                                                                                                                                                                                                                       | three, with support split later                                                                                                                                                                                                                                                                                                                                                    |
+| D9  | **Rollout**                                              | replace in place; or a v2 next to v1 at a separate path until it can do everything users need                                                                                                                                                                                          | v2 next to v1: the current editor keeps working while v2 grows                                                                                                                                                                                                                                                                                                                     |
+| D10 | **DMN deploy and test** (today in the DMN tab)           | drop it; or move it to the LDE or a separate tool; or keep publishing, as a separate publisher module                                                                                                                                                                                  | **revised 21 December 2026:** upload, check and publish become the Operaton publisher module (4.7), separate from the tabs; testing, evaluating and extracting rules move to the LDE, which already has DMN tooling                                                                                                                                                                |
+| D12 | **Which organisations a user may describe services for** | none, as now (any signed-in author, any organisation); a claim listing the user's organisations, which limits the organisation search; the same claim, with a warning instead of a limit                                                                                               | skip until the identity provider holds such claims; then limit, with a warning as the fallback                                                                                                                                                                                                                                                                                     |
+| D13 | **Where Publish sends the package**                      | the LDE (TriplyDB) only, as now; a GitHub repository; another web repository; a combination, with the LDE as index                                                                                                                                                                     | **Decided** (28 December 2026): the service model repository (D4); the LDE is an index of it, not a target                                                                                                                                                                                                                                                                         |
+| D14 | **The LDE's role next to v2**                            | (a) the LDE backend is the editor's server, and the LDE indexes what the register and the CPRMV API publish; (b) the editor gets a backend of its own; (c) the LDE stays the store of record for service descriptions, as now                                                          | (a) for sign-in and server-side help, but the LDE backend is no longer where v2 writes to: Publish goes to the repository (D13). **Discuss with the LDE's owner first**, with the v2 prototype                                                                                                                                                                                     |
+| D15 | **The PRA channel's type**                               | the Europass type "Other" (`c_8106f76d`), as now, told apart by its identifier `pra`; a CPRMV concept for it (`cprmvp:`, then CPRMV); a type in the PRA's own vocabulary                                                                                                               | **Decided** (21 December 2026): a CPRMV concept, `cprmvp:PraChannel` (and `PaChannel`, `ApiChannel`), on the proposal property `cprmvp:channelType`; `dct:type` stays Europass "Other", since CPSV-AP allows a channel one. To settle with the PRA and CPRMV as a proposal (section 7, item 1)                                                                                     |
 
 ---
 
@@ -992,7 +1056,7 @@ These are for the user, the colleague, and in D1 the TOOI owners.
 
 Each phase is a reviewable batch. The phases are stacked on one branch, `feat/cpsv-v2`
 (pull request #337), and merged into `acc` together once the plan is far enough along.
-Phases 0 to 6 are done.
+Phases 0 to 6 are done, and the first batch of phase 7.
 
 **Phase 0: decide and propose (no code)**
 
@@ -1277,14 +1341,37 @@ Phases 0 to 6 are done.
 
 **Phase 7: Publish**
 
-- An immutable new catalog version in the register (D4). It holds this service's new
-  description and the organisation's other services unchanged, and is published
-  together with any draft rulesets.
-- Publish to the LDE first, as the current editor does (service description and logo),
-  into graphs of v2's own, one per catalog version (section 7, LDE item 4); then the
-  package to wherever D13 decides.
-- The CPRMV method that serves them, and the package (in the CPRMV repository).
-- Invalidation (D6).
+To the service model repository (6.4), tested on `open-regels/service-repository` and CPRMV
+acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In batches:
+
+1. **The editor publishes to the repository.**
+   - A description version id (`PS_…`), apart from the catalog's.
+   - The originals of own rulesets in the package.
+   - The git publisher (`src/v2/publishers/git.js`): a branch and a pull request, with a
+     pasted token.
+   - The Publish dialog reads the latest catalog version from the repository, instead of
+     the fixture.
+2. **The CPRMV `git` method** (section 7, item 8), in the CPRMV repository, deployed to CPRMV
+   acc through a CPRMV pull request.
+3. **The editor on the `git` method:**
+   - pinned `dct:requires` (`cprmvp:requiresDescription`);
+   - newer description versions;
+   - attaching a ruleset from another service's package (workflow B).
+4. **Workflow C** (6.4): the check that a deployment does not refer to its service, and the
+   offer to redeploy. Unit tests only, since Operaton is not touched.
+5. **Invalidation** (D6), if CPRMV agrees.
+
+- **Done, batch 1.** Publish opens a pull request on the repository.
+  - It adds the whole catalog version, under `catalogs/`, and the package as a new
+    description version, under `services/`.
+  - The catalog version carries the organisation's other services with their description
+    versions, in the previous version's order.
+  - Indexes count the versions already on the chosen date.
+  - The package holds the originals of own rulesets the CPRMV API has (`/raw/{id}`), and
+    says which it has none of.
+  - The GitHub token is kept while the page is open and never stored.
+  - The unit tests use an in-memory GitHub (`src/v2/fixtures/fakeGithub.js`); the real
+    check is a publish to the test repository.
 
 **Phase 8: retire v1 and migrate**
 

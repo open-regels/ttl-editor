@@ -22,7 +22,19 @@
     cprmv:isOutputOf <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/dienstencatalogus/> ;
     cprmv:validFrom "2026-03-01"^^xsd:date ;
     cprmv:publishedOn "2026-02-16"^^xsd:date ;
-    cprmv:hasPart ( <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/> ) .
+    cprmv:hasPart ( <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/> ) ;
+    cprmvp:hasServiceDescription <https://cprmv.open-regels.nl/rules/PS_pv24_thuisbatterij_2026-03-01_1> .
+
+<https://cprmv.open-regels.nl/rules/PS_pv24_thuisbatterij_2026-03-01_1>
+    cprmvp:describes <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/> .
+
+# --- This version of the description (written by the publish step).
+
+<https://cprmv.open-regels.nl/rules/PS_pv24_thuisbatterij_2026-03-01_1>
+    a cprmvp:ServiceDescription ;
+    dct:identifier "PS_pv24_thuisbatterij_2026-03-01_1" ;
+    cprmvp:describes <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/> ;
+    dct:issued "2026-02-16"^^xsd:date .
 
 # --- The service description: plain CPSV-AP.
 

@@ -123,6 +123,29 @@ cprmvp:IamRequired
     a skos:Concept ; skos:inScheme cprmvp:AccessTypes ;
     skos:prefLabel "IAM required"@en .
 
+# --- A version of a service's description (decision D11), apart from the catalog version.
+#     A republish of another service of the same catalog adds a catalog version, not a new
+#     version of this service's description; a dct:requires can pin a version
+#     (cprmvp:requiresDescription, to come with the CPRMV git method).
+
+cprmvp:ServiceDescription
+    a owl:Class ;
+    rdfs:label "service description"@en ;
+    rdfs:comment "One version of the description of a public service, with an id of its own: PS_{organisation code}_{short name}_{date}_{index}."@en .
+
+cprmvp:describes
+    a owl:ObjectProperty ;
+    rdfs:label "describes"@en ;
+    rdfs:domain cprmvp:ServiceDescription ;
+    rdfs:range cpsv:PublicService .
+
+cprmvp:hasServiceDescription
+    a owl:ObjectProperty ;
+    rdfs:label "has service description"@en ;
+    rdfs:comment "The version of a service's description that a catalog version holds."@en ;
+    rdfs:domain cprmv:ServiceCatalog ;
+    rdfs:range cprmvp:ServiceDescription .
+
 # --- A process operates under a ruleset (open decision D3).
 #     cpsv:follows has the range cpsv:Rule, and a CPRMV ruleset is not a cpsv:Rule.
 #     The alternative: CPRMV relates cprmv:RuleSet to cpsv:Rule, and the editor uses cpsv:follows.

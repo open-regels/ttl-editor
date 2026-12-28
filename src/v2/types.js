@@ -26,7 +26,11 @@ import { PROCESSES } from './vocab';
  *   A local variant of another service's ruleset (principle 5).
  * @typedef {{ source: string, retrievedAt: string, type: string, data: string }} Logo
  *   The organisation's logo: where and when it was downloaded, its image type, base64 data.
- * @typedef {{ validFrom: string, publishedOn: string, index: number }} CatalogVersion
+ * @typedef {{
+ *   validFrom: string, publishedOn: string, index: number, descriptionIndex?: number,
+ * }} CatalogVersion
+ *   The catalog version a publish creates; descriptionIndex numbers this service's description
+ *   version on that date (model.js, descriptionVersionId).
  * @typedef {{
  *   iri: string, code: string, name: string, type: string, slug: string,
  *   homepage: string | null, spatial: string[],

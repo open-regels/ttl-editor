@@ -1,4 +1,4 @@
-// The v2 CPSV editor prototype (PLAN.md, phases 1 to 4): four tabs, Check and Publish, with an
+// The v2 CPSV editor prototype (PLAN.md, phases 1 to 7): four tabs, Check and Publish, with an
 // RDF core: the package is written as RDF, read back by Open, and validated with SHACL under
 // Check. The Service tab is live (organisations and the TOP list), and so are the rulesets the
 // CPRMV API has; the rest is fixture data.
@@ -20,18 +20,10 @@ import { useMemo, useState } from 'react';
 
 import { runChecks } from './checks';
 import { lookUpRuleset } from './cprmv';
-import { CURRENT_CATALOG, currentServices } from './fixtures/registry';
-import {
-  catalogId,
-  exampleDraft,
-  organisationOf,
-  rememberRuleset,
-  serviceIri,
-  unknownRulesetIds,
-} from './model';
+import { exampleDraft, organisationOf, rememberRuleset, unknownRulesetIds } from './model';
 import { INCLUDE_OPTIONS, PACKAGE_FOLDER, packageFiles, zipPackage } from './package';
+import { PublishForm, useRawFiles } from './Publish';
 import { readPackage, unzipPackage } from './read';
-import { catalogTurtle } from './serialize';
 import ShaclResults from './ShaclResults';
 import ChannelsTab from './tabs/ChannelsTab';
 import InsightTab from './tabs/InsightTab';
@@ -122,74 +114,22 @@ function CheckPanel({ draft, findings, onGoTo, onClose }) {
   );
 }
 
-function PublishDialog({ draft, findings, onClose }) {
-  const org = organisationOf(draft);
-  const current = CURRENT_CATALOG[org.iri];
-  const own = serviceIri(draft);
-  const others = currentServices(org.iri).filter((sv) => sv.iri !== own);
-  const isChange = currentServices(org.iri).some((sv) => sv.iri === own);
-  const errors = findings.filter((f) => f.level === 'error');
+function PublishDialog(props) {
   return (
-    <Dialog title="Publish a new catalog version" onClose={onClose}>
-      <p className="text-sm text-gray-700 mb-3">
-        Publishing creates a new, immutable version of {org.name}&apos;s service catalog. It holds
-        this service&apos;s new description and the other services unchanged. A version can later be
-        invalidated, never edited or deleted.
-      </p>
-      <p className="text-sm text-gray-700 mb-3">
-        The editor is a component of the IOU, so Publish hands the service model package on: first
-        the service description and the logo to the Linked Data Explorer, as the current editor
-        does. Where the package itself is published is not decided yet (PLAN.md, D13).
-      </p>
-      <dl className="grid grid-cols-2 gap-2 text-sm mb-4">
-        <dt className="text-gray-500">New version</dt>
-        <dd className="font-mono">{catalogId(draft)}</dd>
-        <dt className="text-gray-500">Replaces</dt>
-        <dd className="font-mono">{current?.id ?? 'nothing: the first version'}</dd>
-        <dt className="text-gray-500">Valid from</dt>
-        <dd>{draft.catalog.validFrom}</dd>
-        <dt className="text-gray-500">This service</dt>
-        <dd>{isChange ? 'changed: its new description' : 'new in this version'}</dd>
-        <dt className="text-gray-500">Unchanged</dt>
-        <dd>{others.length ? others.map((sv) => sv.title).join(', ') : 'no other services'}</dd>
-      </dl>
-      <p className="text-xs text-gray-500 mb-3">
-        The package&apos;s catalog.ttl holds only this service&apos;s part of the version, as the
-        CPRMV API gives one rule wrapped in its ruleset; the whole version is the register&apos;s.
-      </p>
-      {errors.length > 0 && (
-        <p className="text-sm text-red-700 mb-3">
-          {errors.length} error{errors.length > 1 ? 's' : ''} to fix first: run Check.
-        </p>
-      )}
-      <pre className="text-xs bg-gray-900 text-gray-100 p-3 rounded overflow-x-auto mb-4">
-        {catalogTurtle(
-          draft,
-          currentServices(org.iri).map((sv) => sv.iri)
-        )}
-      </pre>
-      <div className="flex justify-end gap-2">
-        <button type="button" className={secondaryButton} onClick={onClose}>
-          Close
-        </button>
-        <button
-          type="button"
-          className={primaryButton}
-          disabled
-          title="Phase 7: the service register"
-        >
-          <Send size={16} /> Publish (not in the prototype)
-        </button>
-      </div>
+    <Dialog title="Publish a new catalog version" onClose={props.onClose}>
+      <PublishForm {...props} />
     </Dialog>
   );
 }
 
-function PackagePanel({ draft }) {
-  const [include, setInclude] = useState('none');
+function PackagePanel({ draft, include, setInclude }) {
   const [selected, setSelected] = useState('service-description.ttl');
   const org = organisationOf(draft);
-  const files = useMemo(() => (org ? packageFiles(draft, include) : []), [draft, org, include]);
+  const { raw } = useRawFiles(draft);
+  const files = useMemo(
+    () => (org ? packageFiles(draft, include, raw) : []),
+    [draft, org, include, raw]
+  );
   const file = files.find((f) => f.path === selected) ?? files[0];
 
   const download = () => {
@@ -229,6 +169,7 @@ function PackagePanel({ draft }) {
                   {f.kind === 'image' ? <Image size={14} /> : <FileText size={14} />}
                   <span className="break-all">{f.path}</span>
                   {f.external && <Badge color="indigo">other service</Badge>}
+                  {f.kind === 'raw' && <Badge color="gray">original</Badge>}
                 </button>
               </li>
             ))}
@@ -276,7 +217,7 @@ function AboutDialog({ onClose }) {
       <div className="text-sm text-gray-700 space-y-3">
         <p>
           This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
-          CPRMV 0.4.4 (PLAN.md in the repository), at phase 6. It shows how the new editor would
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 7. It shows how the new editor would
           look and work, and the service model package it would write.
         </p>
         <p>
@@ -312,10 +253,17 @@ function AboutDialog({ onClose }) {
           PRA and a PA still need.
         </p>
         <p>
+          Phase 7 publishes to a service model repository, a git repository that is the ground
+          truth: a pull request adds a new catalog version and a new version of this service&apos;s
+          description, each in a folder of its own. The package holds the originals of the
+          service&apos;s own rulesets, never those of another service. Publishing needs a GitHub
+          token for the repository, which the editor keeps only while the page is open.
+        </p>
+        <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
           yet (the decision model and the PRA&apos;s explanations), and their rules, parameters and
-          concepts. Their ids carry _PLACEHOLDER. Nothing is saved, and only a DMN is published. The
-          Europass channel types are real, as a copy.
+          concepts. Their ids carry _PLACEHOLDER. Nothing is saved in the browser. The Europass
+          channel types are real, as a copy.
         </p>
         <p>
           With the example unchanged, the Turtle on the right is the same graph as
@@ -337,6 +285,9 @@ export default function V2App() {
   const [showCheck, setShowCheck] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [openError, setOpenError] = useState(null);
+  const [include, setInclude] = useState('none');
+  // The GitHub token Publish uses: kept while the page is open, never stored (PLAN.md, phase 7).
+  const [token, setToken] = useState('');
 
   /** Open a downloaded service-model.zip: the draft it holds replaces the current one. */
   const openPackage = async (file) => {
@@ -380,9 +331,9 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype (PLAN.md, phases 1 to 6). Organisations and themes are live, from TOOI and ROO,
-          and rulesets from the CPRMV API where it has them; the rest is fixture data. Nothing is
-          saved, and only a DMN is published.
+          Prototype (PLAN.md, phases 1 to 7). Organisations and themes are live, from TOOI and ROO,
+          and rulesets from the CPRMV API where it has them; the rest is fixture data. Publish opens
+          a pull request on a service model repository, and a DMN can be published.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -490,12 +441,25 @@ export default function V2App() {
             </div>
           </main>
 
-          <PackagePanel draft={draft} />
+          <PackagePanel draft={draft} include={include} setInclude={setInclude} />
         </div>
       </div>
 
       {dialog === 'publish' && (
-        <PublishDialog draft={draft} findings={findings} onClose={() => setDialog(null)} />
+        <PublishDialog
+          draft={draft}
+          findings={findings}
+          include={include}
+          token={token}
+          setToken={setToken}
+          // The draft takes the published version's numbers, so the package matches the repository.
+          onPublished={(catalog) =>
+            update((d) => {
+              d.catalog = catalog;
+            })
+          }
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
     </div>

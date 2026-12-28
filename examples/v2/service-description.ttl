@@ -32,7 +32,20 @@
     cprmv:hasPart (                                # PROPOSED: a cpsv:PublicService as a part (6.1)
         <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/>
         # … the organisation's other services, unchanged from the previous version
-    ) .
+    ) ;
+    # PROPOSED: which version of each service's description this catalog version holds (D11)
+    cprmvp:hasServiceDescription <https://cprmv.open-regels.nl/rules/PS_pv24_thuisbatterij_2026-03-01_1> .
+
+# --- This version of the service's description, with an id of its own (D11), so a new
+#     catalog version for another service is no new version of this one. A dct:requires
+#     elsewhere can pin it. Not cprmv:id or cprmv:validFrom: their domain would make it a
+#     cprmv:RuleSet. It is valid from the date of the catalog version that holds it.
+
+<https://cprmv.open-regels.nl/rules/PS_pv24_thuisbatterij_2026-03-01_1>
+    a cprmvp:ServiceDescription ;
+    dct:identifier "PS_pv24_thuisbatterij_2026-03-01_1" ;   # PS_{organisation code}_{short name}_{date}_{index}
+    cprmvp:describes <https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/> ;
+    dct:issued "2026-02-16"^^xsd:date .
 
 # --- The service description: one entry of the catalog, plain CPSV-AP.
 #     This is what the editor edits, downloads and imports (plus a few derived lines, marked).

@@ -132,6 +132,8 @@ vi.mock('./v2/cprmv', async (importOriginal) => {
     ...actual,
     lookUpRuleset: vi.fn(fixtureCprmv.lookUpRuleset),
     newerVersion: vi.fn(fixtureCprmv.newerVersion),
+    // /raw: the fixtures have no originals
+    rawFiles: vi.fn(async () => ({ raw: {}, missing: [], unknown: [] })),
     // /methods as recorded: the publication methods the Rulesets tab offers (phase 4b)
     loadMethods: vi.fn(
       async () => (await import('./v2/fixtures/cprmv-answers.json')).default.publicationMethods

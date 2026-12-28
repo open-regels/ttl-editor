@@ -183,6 +183,15 @@ function readLogo(files, organisation) {
   };
 }
 
+/** The index of the description version (PS_…_{index}); a package written before it had one is 1. */
+function readDescriptionIndex(quads) {
+  const version = quads.find(
+    (q) => q.predicate.equals(rdf.type) && q.object.equals(n('cprmvp:ServiceDescription'))
+  );
+  const id = version ? value(quads, version.subject, 'dct:identifier') : null;
+  return Number(/_(\d+)$/.exec(id ?? '')?.[1] ?? 1);
+}
+
 function readCatalog(files) {
   const { quads } = graph(files, 'catalog.ttl');
   const catalog = quads.find(
@@ -227,7 +236,7 @@ export function readPackage(files) {
     processes,
     variants: readVariants(files, produced),
     logo: authority ? readLogo(files, authority) : null,
-    catalog: readCatalog(files),
+    catalog: { ...readCatalog(files), descriptionIndex: readDescriptionIndex(quads) },
   });
   // dct:requires that no attached ruleset derives were added by hand. A ruleset the CPRMV API
   // describes only after Open may derive one of them later: it then shows as derived.
@@ -261,8 +270,9 @@ export function unzipPackage(bytes) {
     .filter(([path]) => path.startsWith(prefix) && !path.endsWith('/'))
     .map(([path, data]) => {
       const inner = path.slice(prefix.length);
-      return BINARY.test(inner)
-        ? { path: inner, kind: 'image', content: toBase64(data) }
-        : { path: inner, kind: 'turtle', content: new TextDecoder().decode(data) };
+      if (BINARY.test(inner)) return { path: inner, kind: 'image', content: toBase64(data) };
+      const content = new TextDecoder().decode(data);
+      // A ruleset's original (rulesets/{id}.dmn and the like) is kept as it is, not read as RDF.
+      return { path: inner, kind: inner.endsWith('.ttl') ? 'turtle' : 'raw', content };
     });
 }

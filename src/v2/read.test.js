@@ -52,7 +52,12 @@ function fullDraft() {
     url: 'https://pa.example.org/thuisbatterij',
   });
   draft.processes.support.channels[0].phone = '+31 320 265 265';
-  draft.catalog = { validFrom: '2026-04-01', publishedOn: '2026-03-15', index: 2 };
+  draft.catalog = {
+    validFrom: '2026-04-01',
+    publishedOn: '2026-03-15',
+    index: 2,
+    descriptionIndex: 3,
+  };
   return draft;
 }
 
@@ -231,5 +236,23 @@ describe('unzipPackage', () => {
     const files = unzipPackage(zipPackage(packageFiles(exampleDraft())));
     expect(files.map((f) => f.path)).toContain('service-description.ttl');
     expect(files.every((f) => !f.path.startsWith('service-model/'))).toBe(true);
+  });
+
+  test('keeps the original of a ruleset as it is, and Open reads the draft past it', () => {
+    const draft = exampleDraft();
+    const raw = {
+      'DMN1.3_PLACEHOLDER_2026-03-01_1': {
+        content: '<definitions/>',
+        extension: 'dmn',
+        type: 'application/xml',
+      },
+    };
+    const files = unzipPackage(zipPackage(packageFiles(draft, 'none', raw)));
+    expect(files.find((f) => f.path.endsWith('.dmn'))).toEqual({
+      path: 'rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.dmn',
+      kind: 'raw',
+      content: '<definitions/>',
+    });
+    expect(readPackage(files)).toEqual(draft);
   });
 });

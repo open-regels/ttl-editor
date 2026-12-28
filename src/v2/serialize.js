@@ -14,6 +14,7 @@ import {
   channelIri,
   derivedLanguages,
   derivedLegalResources,
+  descriptionVersionId,
   logoFileName,
   organisationIri,
   organisationOf,
@@ -52,6 +53,9 @@ const langStrings = (value) =>
 
 const rulesetNode = (id) => n(rulesetIri(id));
 
+/** A service description version (PS_…) has its id under the same base as a ruleset. */
+export const descriptionNode = (id) => n(rulesetIri(id));
+
 // ---------------------------------------------------------------------------- quads
 
 /**
@@ -59,7 +63,7 @@ const rulesetNode = (id) => n(rulesetIri(id));
  * whole version, as Publish writes it to the register; without them it is this service's view of
  * it, as the package holds it, like the CPRMV API's rule path {catalog id},{service id} (D11).
  */
-export function catalogQuads(draft, otherServices = []) {
+export function catalogQuads(draft, otherServices = [], descriptions = {}) {
   const t = new Triples();
   const id = catalogId(draft);
   const s = n(`https://cprmv.open-regels.nl/rules/${id}`);
@@ -73,6 +77,30 @@ export function catalogQuads(draft, otherServices = []) {
   const own = serviceIri(draft);
   const parts = otherServices.includes(own) ? otherServices : [...otherServices, own];
   t.add(s, n('cprmv:hasPart'), t.list(parts.map(n)));
+  // Which version of each service's description this catalog version holds (PLAN.md, D11): this
+  // service's new one, and the others' unchanged ones, where the previous version names them.
+  const versions = { ...descriptions, [own]: descriptionVersionId(draft) };
+  const described = parts.filter((iri) => versions[iri]);
+  t.add(
+    s,
+    n('cprmvp:hasServiceDescription'),
+    described.map((iri) => descriptionNode(versions[iri]))
+  );
+  for (const iri of described) t.add(descriptionNode(versions[iri]), n('cprmvp:describes'), n(iri));
+  return t.quads;
+}
+
+/** This version of the service's description: its own id, apart from the catalog's (D11). */
+export function descriptionQuads(draft) {
+  const t = new Triples();
+  const id = descriptionVersionId(draft);
+  const s = descriptionNode(id);
+  // Not cprmv:id or cprmv:validFrom: their domain would make it a cprmv:RuleSet. It is valid
+  // from the date of the catalog version that holds it.
+  t.add(s, rdf.type, n('cprmvp:ServiceDescription'))
+    .add(s, n('dct:identifier'), lit(id))
+    .add(s, n('cprmvp:describes'), n(serviceIri(draft)))
+    .add(s, n('dct:issued'), typed(draft.catalog.publishedOn, 'xsd:date'));
   return t.quads;
 }
 
@@ -224,6 +252,10 @@ export function channelQuads(draft, processKey, channel) {
 /** The service description's sections: the service, then each process with its channels. */
 function serviceSections(draft) {
   const sections = [
+    {
+      comment: '--- This version of the description (written by the publish step).',
+      quads: descriptionQuads(draft),
+    },
     { comment: '--- The service description: plain CPSV-AP.', quads: serviceQuads(draft) },
   ];
   for (const process of PROCESSES) {
@@ -237,8 +269,11 @@ function serviceSections(draft) {
 // ---------------------------------------------------------------------------- Turtle
 
 /** The catalog version as Turtle, without prefixes (the Publish dialog shows it). */
-export const catalogTurtle = (draft, otherServices) =>
-  writeTurtle([{ quads: catalogQuads(draft, otherServices) }], ['cprmv', 'cprmvmethods', 'xsd'])
+export const catalogTurtle = (draft, otherServices, descriptions) =>
+  writeTurtle(
+    [{ quads: catalogQuads(draft, otherServices, descriptions) }],
+    ['cprmv', 'cprmvmethods', 'cprmvp', 'xsd']
+  )
     .split('\n')
     .filter((line) => !line.startsWith('@prefix'))
     .join('\n')
@@ -273,7 +308,22 @@ export const catalogFile = (draft) =>
         quads: catalogQuads(draft),
       },
     ],
-    ['cprmv', 'cprmvmethods', 'xsd']
+    ['cprmv', 'cprmvmethods', 'cprmvp', 'xsd']
+  );
+
+/**
+ * The whole catalog version, as Publish writes it to the repository: every service of the
+ * organisation, in the previous version's order, with the description version of each.
+ */
+export const wholeCatalogFile = (draft, otherServices, descriptions) =>
+  writeTurtle(
+    [
+      {
+        comment: '--- A version of the service catalog: every service of the organisation.',
+        quads: catalogQuads(draft, otherServices, descriptions),
+      },
+    ],
+    ['cprmv', 'cprmvmethods', 'cprmvp', 'xsd']
   );
 
 /** The service description on its own: service-description.ttl. */
@@ -404,7 +454,7 @@ export function manifestQuads(draft, { files, references }) {
     t.add(n(f.path), n('dct:subject'), rulesetNode(f.ruleset)).add(
       n(f.path),
       n('dct:format'),
-      lit('text/turtle')
+      lit(f.kind === 'raw' ? f.type : 'text/turtle')
     );
   }
   return t.quads;

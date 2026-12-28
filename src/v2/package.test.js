@@ -50,6 +50,23 @@ describe('packageFiles', () => {
     expect(files.at(-1).content).not.toContain('dct:references');
   });
 
+  test('the original of an own ruleset goes next to its RDF, that of another service never', () => {
+    const draft = exampleDraft();
+    attachRuleset(draft, 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1', 'execution', 'follows');
+    const original = { content: '<definitions/>', extension: 'dmn', type: 'application/xml' };
+    const files = packageFiles(draft, 'all', {
+      'DMN1.3_PLACEHOLDER_2026-03-01_1': original,
+      'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1': original,
+    });
+    const own = files.find((f) => f.path === 'rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.dmn');
+    expect(own).toMatchObject({ kind: 'raw', type: 'application/xml', content: '<definitions/>' });
+    expect(paths(files).filter((p) => p.endsWith('.dmn'))).toEqual([own.path]);
+    expect(files.at(-1).content).toContain('"application/xml"');
+    // the zip holds it as it is
+    const zip = unzipSync(zipPackage(files));
+    expect(strFromU8(zip[`service-model/${own.path}`])).toBe('<definitions/>');
+  });
+
   test('an organisation without a catalog yet gets a first catalog version', () => {
     const draft = exampleDraft();
     draft.organisation = organisationByIri(

@@ -107,8 +107,9 @@ export function exampleDraft() {
     // Services this one requires that no ruleset links it to (dct:requires, by hand); the
     // rest is derived (principle 5, derivedRequires).
     requires: [],
-    // The catalog version a publish would create (written by the publish step).
-    catalog: { validFrom: '2026-03-01', publishedOn: '2026-02-16', index: 1 },
+    // The catalog version a publish would create, and the version of this service's description
+    // in it (written by the publish step, which counts the versions in the repository).
+    catalog: { validFrom: '2026-03-01', publishedOn: '2026-02-16', index: 1, descriptionIndex: 1 },
   };
 }
 
@@ -156,6 +157,17 @@ export function outputIri(draft, processKey, outputId) {
 export function catalogId(draft) {
   const org = organisationOf(draft);
   return `SC_${org.code}_${draft.catalog.validFrom}_${draft.catalog.index}`;
+}
+
+/**
+ * The version of this service's description that a publish creates: PS_{organisation code}_
+ * {short name}_{date}_{index}, apart from the catalog's id, so that a republish of another
+ * service of the same catalog is no new version of this one (PLAN.md, D11). The date is the
+ * catalog version's; the index counts this service's versions on that date.
+ */
+export function descriptionVersionId(draft) {
+  const org = organisationOf(draft);
+  return `PS_${org.code}_${draft.slug}_${draft.catalog.validFrom}_${draft.catalog.descriptionIndex ?? 1}`;
 }
 
 export function catalogServiceIri(draft) {

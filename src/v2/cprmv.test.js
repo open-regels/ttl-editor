@@ -13,6 +13,8 @@ import {
   lookUpRuleset,
   newerVersion,
   publicationMethods,
+  rawExtension,
+  rawFiles,
   resetMethods,
   resetVersions,
   rulesetFromAnswer,
@@ -489,5 +491,52 @@ describe('a newer version', () => {
     );
     await expect(newerVersion(v1, { fetchImpl })).rejects.toThrow('answered 500');
     expect(await newerVersion(v1, { fetchImpl })).toMatchObject({ id: 'CVDR750157_2' });
+  });
+});
+
+describe('the originals of rulesets (/raw)', () => {
+  const text = (body, status = 200) => ({ ok: status === 200, status, text: async () => body });
+
+  test('the extension is that of the method, or what the content looks like', () => {
+    expect(rawExtension('dmn13', '<definitions/>')).toBe('dmn');
+    expect(rawExtension('bwb', '  <toestand/>')).toBe('xml');
+    expect(rawExtension('x', '{"a": 1}')).toBe('json');
+    expect(rawExtension('x', '[1]')).toBe('json');
+    expect(rawExtension('x', 'plain')).toBe('txt');
+  });
+
+  test('only rulesets the API described are asked for; those it has no original of are missing', async () => {
+    const fetchImpl = vi.fn(async (url) =>
+      url.includes('DMN1.3_A') ? text('<definitions/>') : text('', 404)
+    );
+    const result = await rawFiles(
+      [
+        { id: 'DMN1.3_A_2026-01-01_1', method: 'dmn13', source: 'cprmv' },
+        { id: 'CVDR1_1', method: 'cvdr', source: 'cprmv' },
+        { id: 'X_PLACEHOLDER_1', method: 'dmn13' },
+        undefined,
+      ],
+      fetchImpl
+    );
+    expect(result).toEqual({
+      raw: {
+        'DMN1.3_A_2026-01-01_1': {
+          content: '<definitions/>',
+          extension: 'dmn',
+          type: 'application/xml',
+        },
+      },
+      missing: ['CVDR1_1'],
+      unknown: ['X_PLACEHOLDER_1'],
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[0][0]).toMatch(/\/raw\/DMN1\.3_A_2026-01-01_1$/);
+  });
+
+  test('a plain-text original is text/plain', async () => {
+    const { raw } = await rawFiles([{ id: 'T_1', method: 'x', source: 'cprmv' }], async () =>
+      text('rules')
+    );
+    expect(raw.T_1).toEqual({ content: 'rules', extension: 'txt', type: 'text/plain' });
   });
 });

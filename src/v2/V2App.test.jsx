@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-import { lookUpRuleset } from './cprmv';
+import { lookUpRuleset, rawFiles } from './cprmv';
+import { fakeGithub } from './fixtures/fakeGithub';
 import { rulesetById } from './fixtures/registry';
 import { exampleDraft } from './model';
 import { packageFiles, zipPackage } from './package';
@@ -136,23 +137,124 @@ describe('V2App', () => {
     expect(turtle()).toContain('dct:type chan:1fc1caefa8');
   });
 
-  test('Publish shows the catalog version it would create, and does not publish', () => {
+  test('Publish reads the repository, then opens a pull request with the package', async () => {
+    const fake = fakeGithub();
+    vi.stubGlobal('fetch', fake.fetchImpl);
     render(<V2App />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog', { name: 'Publish a new catalog version' });
-    expect(within(dialog).getByText('SC_pv24_2026-03-01_1')).toBeInTheDocument();
-    expect(within(dialog).getByText('SC_pv24_2026-01-15_1')).toBeInTheDocument();
-    // the whole version: this service changed in its place, the other one unchanged
-    expect(within(dialog).getByText('changed: its new description')).toBeInTheDocument();
-    expect(
-      within(dialog).getByText('Subsidie zonnepanelen op bedrijfsdaken (placeholder)')
-    ).toBeInTheDocument();
-    expect(within(dialog).getByText(/cprmv:hasPart/)).toHaveTextContent(
-      /thuisbatterij\/> <.*zonnepanelen-bedrijfsdaken_PLACEHOLDER\/>/
+    expect(within(dialog).getByLabelText('Service model repository')).toHaveValue(
+      'open-regels/service-repository'
+    );
+    const read = within(dialog).getByRole('button', { name: 'Read the repository' });
+    expect(read).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('GitHub token'), {
+      target: { value: 'secret' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Valid from'), {
+      target: { value: '2027-01-01' },
+    });
+    fireEvent.click(read);
+    expect(await within(dialog).findByText('SC_pv24_2027-01-01_1')).toBeInTheDocument();
+    expect(within(dialog).getByText('nothing: the first version')).toBeInTheDocument();
+    expect(within(dialog).getByText('PS_pv24_thuisbatterij_2027-01-01_1')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Publish as a pull request/ }));
+    expect(await within(dialog).findByText(/opened, from publish\//)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: /#1/ })).toHaveAttribute(
+      'href',
+      'https://github.com/open-regels/service-repository/pull/1'
+    );
+    expect(Object.keys(fake.created)).toContain(
+      'flevoland/services/thuisbatterij/PS_pv24_thuisbatterij_2027-01-01_1/service-description.ttl'
     );
     expect(
-      within(dialog).getByRole('button', { name: /Publish \(not in the prototype\)/ })
+      within(dialog).getByRole('button', { name: /Publish as a pull request/ })
     ).toBeDisabled();
+    // the draft takes the published numbers: the package shows the new version
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    openFile('catalog.ttl');
+    expect(contents('catalog.ttl')).toContain('SC_pv24_2027-01-01_1');
+  });
+
+  test('Publish says what GitHub refused, and a new choice asks to read again', async () => {
+    vi.stubGlobal('fetch', fakeGithub({ status: 401 }).fetchImpl);
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('GitHub token'), { target: { value: 'x' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Read the repository' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/refused the token/);
+    fireEvent.change(within(dialog).getByLabelText('Service model repository'), {
+      target: { value: 'nonsense' },
+    });
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Give it as owner/name.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Read the repository' })).toBeDisabled();
+  });
+
+  test('a failing publish is shown, and Publish can be tried again', async () => {
+    const fake = fakeGithub();
+    vi.stubGlobal('fetch', async (url, init) =>
+      url.endsWith('/pulls')
+        ? {
+            ok: false,
+            status: 422,
+            json: async () => ({ message: 'A pull request already exists' }),
+          }
+        : fake.fetchImpl(url, init)
+    );
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('GitHub token'), { target: { value: 'x' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Read the repository' }));
+    const publish = await within(dialog).findByRole('button', {
+      name: /Publish as a pull request/,
+    });
+    await waitFor(() => expect(publish).toBeEnabled());
+    fireEvent.click(publish);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'GitHub answered 422: A pull request already exists.'
+    );
+    expect(publish).toBeEnabled();
+  });
+
+  test('the package holds the original of an own ruleset the CPRMV API has', async () => {
+    rawFiles.mockResolvedValueOnce({
+      raw: {
+        'DMN1.3_PLACEHOLDER_2026-03-01_1': {
+          content: '<definitions />',
+          extension: 'dmn',
+          type: 'application/xml',
+        },
+      },
+      missing: [],
+    });
+    render(<V2App />);
+    fireEvent.click(await screen.findByRole('button', { name: /PLACEHOLDER_2026-03-01_1\.dmn/ }));
+    expect(contents('rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.dmn')).toBe('<definitions />');
+    openFile('manifest.ttl');
+    expect(contents('manifest.ttl')).toContain('"application/xml"');
+  });
+
+  test('Publish says which own rulesets have no original, and why', async () => {
+    rawFiles.mockResolvedValue({ raw: {}, missing: ['CVDR1_1'], unknown: ['A_1', 'B_1'] });
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
+    expect(await screen.findByText(/The CPRMV API has no original of CVDR1_1/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No original of A_1, B_1: the CPRMV API does not know them/)
+    ).toHaveTextContent(/holds only their RDF/);
+    rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: ['A_1'] });
+  });
+
+  test('one unknown ruleset is named in the singular', async () => {
+    rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: ['A_1'] });
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
+    expect(await screen.findByText(/does not know it/)).toHaveTextContent(/holds only its RDF/);
+    rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: [] });
   });
 
   test('without an organisation the Turtle asks for one, and Reset brings the example back', async () => {
@@ -224,7 +326,7 @@ describe('V2App, around the tabs', () => {
     fireEvent.change(screen.getByLabelText('Identifier'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     expect(screen.getByText('1 error to fix first: run Check.')).toBeInTheDocument();
-    expect(screen.getByText(/to the Linked Data Explorer/)).toBeInTheDocument();
+    expect(screen.getByText(/a pull request on the service model repository/)).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
@@ -238,7 +340,6 @@ describe('V2App, around the tabs', () => {
     const dialog = screen.getByRole('dialog');
     // the identifier, and the province's regulation, which Lelystad cannot follow directly
     expect(within(dialog).getByText('2 errors to fix first: run Check.')).toBeInTheDocument();
-    expect(within(dialog).getByText('nothing: the first version')).toBeInTheDocument();
   });
 
   test('Check also validates the package with SHACL', async () => {
