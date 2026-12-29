@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { initAuth, signIn } from '../../utils/auth';
 import { loadMethods, lookUpRuleset, publicationMethods } from '../cprmv';
+import { METHODS, PACKAGED } from '../fixtures/registry';
 import { attachRuleset, organisationOf, rememberRuleset, serviceIri } from '../model';
 import { publishable } from '../publishers';
 import {
@@ -18,6 +19,7 @@ import {
   resourceOf,
 } from '../publishers/iouOperaton';
 import { Badge, primaryButton, secondaryButton } from '../ui';
+import { PackagedPanel } from './PackagedRuleset';
 
 const SIGN_IN_ROUTES = [
   { route: 'flevoland', label: 'Flevoland-account' },
@@ -316,7 +318,9 @@ export function usePublicationMethods() {
  * first one whose chain includes it, or undefined where the editor has no module for it.
  */
 export const publicationMethodFor = (list, method) =>
-  list?.find((p) => method && p.instance.chain.includes(method));
+  PACKAGED[method]
+    ? { packaged: method }
+    : list?.find((p) => method && p.instance.chain.includes(method));
 
 /**
  * A ruleset that does not exist yet, published with the module for its method (PLAN.md, 4.7):
@@ -327,9 +331,12 @@ export const publicationMethodFor = (list, method) =>
 export default function PublishRuleset({ draft, update, method }) {
   const methods = usePublicationMethods();
   const [chosen, setChosen] = useState(null);
-  const selected =
-    methods.list?.find((p) => p.instance.id === chosen) ??
-    (chosen === null ? publicationMethodFor(methods.list, method) : undefined);
+  // The CPRMV API's publication methods by their instance id; the package's own by method key.
+  const initial = publicationMethodFor(methods.list, method);
+  const choice =
+    chosen ?? (initial?.packaged ? `package:${initial.packaged}` : initial?.instance.id);
+  const held = choice?.startsWith('package:') ? choice.slice('package:'.length) : null;
+  const selected = held ? null : methods.list?.find((p) => p.instance.id === choice);
   return (
     <div>
       <p className="text-sm text-gray-600 mb-4">
@@ -357,7 +364,7 @@ export default function PublishRuleset({ draft, update, method }) {
                   type="radio"
                   name="v2-publication-method"
                   className="mt-1"
-                  checked={selected?.instance.id === instance.id}
+                  checked={choice === instance.id}
                   onChange={() => setChosen(instance.id)}
                 />
                 <span>
@@ -367,9 +374,30 @@ export default function PublishRuleset({ draft, update, method }) {
                 </span>
               </label>
             ))}
+            {Object.keys(PACKAGED).map((key) => (
+              <label key={key} className="flex items-start gap-2 text-sm py-0.5">
+                <input
+                  type="radio"
+                  name="v2-publication-method"
+                  className="mt-1"
+                  checked={held === key}
+                  onChange={() => setChosen(`package:${key}`)}
+                />
+                <span>
+                  {METHODS[key].label}{' '}
+                  <span className="block font-mono text-xs text-gray-500">
+                    {METHODS[key].term.replace('cprmvmethods:', '')}
+                  </span>
+                  <Badge>in the package</Badge>
+                </span>
+              </label>
+            ))}
           </fieldset>
           <div className="md:col-span-2">
-            {!selected && <p className="text-sm text-gray-500">Choose a publication method.</p>}
+            {!selected && !held && (
+              <p className="text-sm text-gray-500">Choose a publication method.</p>
+            )}
+            {held && <PackagedPanel key={held} draft={draft} update={update} method={held} />}
             {selected?.modules[0].link && <LinkPanel module={selected.modules[0]} />}
             {selected && !selected.modules[0].link && (
               <OperatonPanel instance={selected.instance} draft={draft} update={update} />

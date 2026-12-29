@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { beforeAll, vi } from 'vitest';
 
+import { authorRuleset } from '../authored';
 import { loadMethods, lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
 import { deploymentOf } from '../deployments';
 import answers from '../fixtures/cprmv-answers.json';
@@ -1395,5 +1396,39 @@ describe('RulesetsTab: Coverage selects what is shown', () => {
       )
     ).toBe('DMN1.3_4edd…54c0R4edd…54c0_2026-12-28_1');
     expect(shortId('CVDR750157_1')).toBe('CVDR750157_1');
+  });
+});
+
+describe('RulesetsTab: a ruleset the package holds', () => {
+  let id;
+  const held = (d) => {
+    id = authorRuleset(d, {
+      method: 'praQa',
+      language: 'nl',
+      basedOn: null,
+      content: '{"questions":[{"id":"a","answer":"Ja."}]}',
+    });
+  };
+  const choose = (name, text) =>
+    fireEvent.change(screen.getByLabelText(`Replace the file of ${id}`), {
+      target: { files: [new File([text], name)] },
+    });
+
+  test('says so, and its file can be replaced', async () => {
+    renderRulesets(RulesetsTab, held);
+    const block = screen.getByRole('group', { name: new RegExp(id) });
+    expect(within(block).getAllByText('in this package').length).toBeGreaterThan(0);
+    choose('qa.json', '{"questions":[{"id":"b","answer":"Nee."}]}');
+    await waitFor(() => expect(draftNow().registry[id].rules).toEqual([{ id: 'b', text: 'Nee.' }]));
+  });
+
+  test('a file that is not JSON is refused, and nothing changes', async () => {
+    renderRulesets(RulesetsTab, held);
+    choose('qa.json', 'nope');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /The file cannot be used: it is not JSON/
+    );
+    expect(draftNow().registry[id].rules).toEqual([{ id: 'a', text: 'Ja.' }]);
+    fireEvent.change(screen.getByLabelText(`Replace the file of ${id}`), { target: { files: [] } });
   });
 });

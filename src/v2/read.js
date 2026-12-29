@@ -8,7 +8,8 @@
 
 import { unzipSync } from 'fflate';
 
-import { rulesetById } from './fixtures/registry';
+import { FILE, rulesFromFile } from './authored';
+import { METHODS, PACKAGED, rulesetById } from './fixtures/registry';
 import {
   derivedRequires,
   LOGO_TYPES,
@@ -137,6 +138,7 @@ function readVariants(files, produced) {
     if (rulesetById(id)) continue;
     const file = graph(files, `rulesets/${id}.ttl`);
     const node = n(`${RULES}${id}`);
+    if (packagedMethod(file.quads, node)) continue;
     const basedOn = objects(file.quads, node, 'cprmv:isBasedOn').map((o) => local(o.value, RULES));
     if (basedOn.length === 1 && !objects(file.quads, node, 'cprmv:hasPart').length)
       variants.push({
@@ -146,6 +148,58 @@ function readVariants(files, produced) {
       });
   }
   return variants;
+}
+
+/** The method a package holds rulesets of (PACKAGED), when this ruleset has one. */
+function packagedMethod(quads, node) {
+  const method = value(quads, node, 'cprmv:hasMethod');
+  return Object.keys(PACKAGED).find((key) => n(METHODS[key].term).value === method);
+}
+
+/**
+ * The rulesets the package holds itself (authored.js): their RDF and their file are in it, so
+ * Open reads them from it rather than asking the CPRMV API. Their rules are read from the file,
+ * as the editor wrote them.
+ */
+function readPackaged(files, produced, owner) {
+  const registry = {};
+  for (const id of produced) {
+    // a fixture describes itself (fixtures/registry.js)
+    if (rulesetById(id)) continue;
+    const file = graph(files, `rulesets/${id}.ttl`, { required: false });
+    if (!file) continue;
+    const node = n(`${RULES}${id}`);
+    const method = packagedMethod(file.quads, node);
+    if (!method) continue;
+    const raw = files.find((f) => f.path.startsWith(`rulesets/${id}.`) && !f.path.endsWith('.ttl'));
+    if (!raw) throw new PackageError(`The package has the RDF of ${id}, but not its file.`);
+    let rules;
+    try {
+      rules = rulesFromFile(method, JSON.parse(raw.content));
+    } catch (error) {
+      throw new PackageError(`${raw.path} is not valid JSON: ${error.message}`);
+    }
+    const title = objects(file.quads, node, 'dct:title')[0];
+    registry[id] = {
+      id,
+      lineage: id.replace(/_\d{4}-\d{2}-\d{2}_\d+$/, ''),
+      title: title?.value ?? id,
+      method,
+      echelon: PACKAGED[method].echelon,
+      language: title?.language || undefined,
+      validFrom: value(file.quads, node, 'cprmv:validFrom'),
+      status: 'draft',
+      owner,
+      outputOf: value(file.quads, node, 'cprmv:isOutputOf'),
+      isBasedOn: objects(file.quads, node, 'cprmv:isBasedOn').map((o) => local(o.value, RULES)),
+      rules,
+      parameters: [],
+      concepts: [],
+      source: 'package',
+      raw: { ...FILE, content: raw.content },
+    };
+  }
+  return registry;
 }
 
 /**
@@ -262,6 +316,7 @@ export function readPackage(files) {
     catalog: { ...readCatalog(files), descriptionIndex: readDescriptionIndex(quads, service) },
     requiresDescriptions: readPinnedDescriptions(quads, service),
   });
+  draft.registry = readPackaged(files, produced, authority ?? null);
   // dct:requires that no attached ruleset derives were added by hand. A ruleset the CPRMV API
   // describes only after Open may derive one of them later: it then shows as derived.
   const derived = new Set(derivedRequires(draft));

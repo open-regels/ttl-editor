@@ -114,12 +114,16 @@ describe('publishing a new ruleset', () => {
 
   test('offers the CPRMV API’s publication methods that a module serves', async () => {
     renderPanel();
-    expect(await screen.findAllByRole('radio')).toHaveLength(4);
+    // four of the API's, and the three methods whose rulesets the package itself holds
+    expect(await screen.findAllByRole('radio')).toHaveLength(7);
     for (const name of [
       /National legislation \(BWB\) repository-overheid-nl-bwb/,
       /Local regulation \(CVDR\) repository-overheid-nl-cvdr/,
       /Applicable rules of the Omgevingswet \(STTR\) dso/,
       /Operaton in the IOU.*operaton\.open-regels\.nl/,
+      /PRA explanation pra-explanation\s*in the package/,
+      /PRA Q&A model pra-qa\s*in the package/,
+      /PRA decision binding pra-binding\s*in the package/,
     ])
       expect(screen.getByRole('radio', { name })).toBeInTheDocument();
     expect(screen.getByText('Choose a publication method.')).toBeInTheDocument();
@@ -363,8 +367,14 @@ describe('publishing a new ruleset', () => {
   });
 
   test('a method no module serves opens with nothing chosen', async () => {
-    render(<PublishRuleset draft={exampleDraft()} update={() => {}} method="praQa" />);
+    render(<PublishRuleset draft={exampleDraft()} update={() => {}} method="elifmx4" />);
     expect(await screen.findByText('Choose a publication method.')).toBeInTheDocument();
+  });
+
+  test('a method the package holds opens its panel', async () => {
+    render(<PublishRuleset draft={exampleDraft()} update={() => {}} method="praQa" />);
+    expect(await screen.findByRole('radio', { name: /PRA Q&A model/ })).toBeChecked();
+    expect(screen.getByLabelText('Language')).toBeInTheDocument();
   });
 });
 
@@ -384,3 +394,99 @@ function RulesetsTabHarness({ initial }) {
     </>
   );
 }
+
+describe('a ruleset the package holds', () => {
+  const QA = JSON.stringify({
+    type: 'cprmv:QA',
+    questions: [
+      { id: 'wie', question: 'Wie kan subsidie krijgen?', answer: 'Eigenaren en huurders.' },
+      { id: 'hoeveel', question: 'Hoeveel?', answer: 'Tot 2.500 euro.' },
+    ],
+  });
+  const paste = (text) =>
+    fireEvent.change(screen.getByLabelText(/Its file \(JSON\)/), { target: { value: text } });
+
+  test('is written as its file, and produced and followed by the service', async () => {
+    renderPanel();
+    await choose('PRA Q&A model');
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'en' } });
+    paste(QA);
+    expect(screen.getByText('2 parts, each a rule of the ruleset.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the package' }));
+    const id = 'QA_thuisbatterij-en_pv24_2026-03-01_1';
+    expect(await screen.findByText(id)).toBeInTheDocument();
+    const draft = draftNow();
+    expect(draft.registry[id]).toMatchObject({
+      method: 'praQa',
+      language: 'en',
+      source: 'package',
+      isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
+      rules: [
+        { id: 'wie', text: 'Eigenaren en huurders.' },
+        { id: 'hoeveel', text: 'Tot 2.500 euro.' },
+      ],
+      raw: { extension: 'json', type: 'application/json', content: QA },
+    });
+    expect(draft.rulesets.filter((a) => a.id === id)).toEqual([
+      { id, process: 'contractManagement', role: 'produces' },
+      { id, process: 'execution', role: 'follows' },
+    ]);
+  });
+
+  test('a binding has no language, and a second one gets the next number', async () => {
+    renderPanel();
+    await choose('PRA decision binding');
+    expect(screen.queryByLabelText('Language')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Based on the decision model'), {
+      target: { value: '' },
+    });
+    const binding = JSON.stringify({ fields: [{ id: 'huurder', type: 'boolean' }] });
+    paste(binding);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the package' }));
+    paste(binding);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to the package' }));
+    const draft = draftNow();
+    expect(draft.registry['BIND_thuisbatterij_pv24_2026-03-01_1']).toMatchObject({
+      isBasedOn: [],
+      rules: [{ id: 'huurder', text: 'boolean' }],
+    });
+    expect(draft.registry['BIND_thuisbatterij_pv24_2026-03-01_2']).toBeDefined();
+  });
+
+  test('a file that is not JSON cannot be added', async () => {
+    renderPanel();
+    await choose('PRA explanation');
+    paste('{ not json');
+    expect(screen.getByRole('alert')).toHaveTextContent(/The file cannot be used: it is not JSON/);
+    expect(screen.getByRole('button', { name: 'Add to the package' })).toBeDisabled();
+    paste('[1, 2]');
+    expect(screen.getByRole('alert')).toHaveTextContent('it is not a JSON object');
+    paste('{"other": true}');
+    expect(
+      screen.getByText('It holds no parts the editor recognises: it is kept as it is.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to the package' })).toBeEnabled();
+  });
+
+  test('a file can be chosen instead of pasted', async () => {
+    renderPanel();
+    await choose('PRA explanation');
+    const file = new File(
+      [JSON.stringify({ sections: [{ id: 'a', title: 'T', body: 'B' }] })],
+      'e.json'
+    );
+    fireEvent.change(screen.getByLabelText('Choose its file'), { target: { files: [file] } });
+    expect(await screen.findByText('1 part, each a rule of the ruleset.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Choose its file'), { target: { files: [] } });
+    expect(screen.getByText('1 part, each a rule of the ruleset.')).toBeInTheDocument();
+  });
+
+  test('needs an organisation', async () => {
+    renderPanel((d) => {
+      d.organisation = null;
+    });
+    await choose('PRA explanation');
+    paste('{}');
+    expect(screen.getByRole('button', { name: 'Add to the package' })).toBeDisabled();
+  });
+});

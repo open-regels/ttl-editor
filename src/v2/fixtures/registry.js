@@ -123,6 +123,31 @@ export const METHODS = {
       ['pra-qa', 'nl'],
     ],
   },
+  // A proposal to CPRMV (PLAN.md, phase 8): which data a decision model's inputs are filled
+  // from, in the PRA's DecisionBinding format, until a method of CPRMV's own replaces it.
+  praBinding: {
+    label: 'PRA decision binding',
+    term: 'cprmvmethods:pra-binding',
+    instrument: 'PRA',
+    kind: 'Binding',
+    methodKinds: ['ExecutionMethod'],
+    methodIds: [
+      ['pra-binding', 'en'],
+      ['pra-binding', 'nl'],
+    ],
+  },
+};
+
+/**
+ * The methods whose rulesets the service's own package holds: no instrument publishes them, so
+ * the editor writes them, each with its file in the PRA's JSON format (authored.js). `prefix`
+ * starts their ids; `languages` says whether a ruleset is in one language; `echelon` is where
+ * they sit.
+ */
+export const PACKAGED = {
+  praExplanation: { prefix: 'EXPL', languages: true, echelon: 'Support' },
+  praQa: { prefix: 'QA', languages: true, echelon: 'Support' },
+  praBinding: { prefix: 'BIND', languages: false, echelon: 'Operable' },
 };
 
 const thuisbatterij = `${UPL}provincie/flevoland/thuisbatterij/`;

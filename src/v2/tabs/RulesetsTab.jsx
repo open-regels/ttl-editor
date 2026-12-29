@@ -22,6 +22,7 @@ import {
 import { cachedRepositoryServices, latestDescriptionId, newerPackageRuleset } from '../repository';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
+import { ReplaceFile } from './PackagedRuleset';
 import { publicationMethodFor, usePublicationMethods } from './PublishRuleset';
 import {
   ComposedInLde,
@@ -429,13 +430,17 @@ function RulesetBlock({ draft, update, id, status, conflicts, warnings, engine, 
     >
       <summary className="cursor-pointer px-3 py-2 text-sm">
         <span className="font-semibold text-gray-800">{r.title}</span> <Badge>{kindOf(r)}</Badge>{' '}
-        {r.source === 'cprmv' ? (
+        {r.source === 'cprmv' && (
           <Badge color="green" title="Described by the CPRMV API">
             CPRMV API
           </Badge>
-        ) : (
-          <Badge color="amber">fixture</Badge>
-        )}{' '}
+        )}
+        {r.source === 'package' && (
+          <Badge color="purple" title="Held by this package, with its file">
+            in this package
+          </Badge>
+        )}
+        {!['cprmv', 'package'].includes(r.source) && <Badge color="amber">fixture</Badge>}{' '}
         <span className="font-mono text-xs text-gray-500" title={id}>
           {shortId(id)}
         </span>{' '}
@@ -495,6 +500,7 @@ function RulesetBlock({ draft, update, id, status, conflicts, warnings, engine, 
             />
           )}
           <DependencyTree draft={draft} ids={r.isBasedOn} attached={attached} />
+          {r.source === 'package' && <ReplaceFile update={update} ruleset={r} />}
         </div>
 
         <div>

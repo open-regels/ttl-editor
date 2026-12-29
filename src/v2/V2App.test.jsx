@@ -209,11 +209,15 @@ describe('V2App', () => {
     render(<V2App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
     fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
-    // the decision model it produces; the regulation it follows, and the explanations, whose
-    // method no module serves, offer nothing
-    const links = await screen.findAllByRole('button', { name: /^Publish a new .* ruleset$/ });
+    // the decision model and the explanations it produces, the last in the package itself; the
+    // regulation it follows offers nothing
+    // the decision model's link waits for the API's publication methods
+    await screen.findByRole('button', { name: 'Publish a new DMN 1.3 ruleset' });
+    const links = screen.getAllByRole('button', { name: /^Publish a new .* ruleset$/ });
     expect(links.map((l) => l.getAttribute('aria-label'))).toEqual([
       'Publish a new DMN 1.3 ruleset',
+      'Publish a new PRA explanation ruleset',
+      'Publish a new PRA explanation ruleset',
     ]);
     fireEvent.click(links[0]);
     const dialog = screen.getByRole('dialog', { name: 'Publish a new ruleset' });

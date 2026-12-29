@@ -450,7 +450,11 @@ export async function rawFiles(rulesets, fetchImpl = fetch) {
     .filter((r) => r?.variant)
     .map((r) => ({ id: r.id, basedOn: r.implicitFrom }));
   const asked = rulesets.filter((r) => r?.source === 'cprmv' && !r.variant);
-  const unknown = rulesets.filter((r) => r && r.source !== 'cprmv' && !r.variant).map((r) => r.id);
+  // One the package holds has its file with it (authored.js): nothing to ask.
+  const held = rulesets.filter((r) => r?.source === 'package');
+  const unknown = rulesets
+    .filter((r) => r && !['cprmv', 'package'].includes(r.source) && !r.variant)
+    .map((r) => r.id);
   const results = await Promise.allSettled(asked.map((r) => fetchRaw(r, fetchImpl)));
   const raw = {};
   const missing = [];
@@ -458,5 +462,6 @@ export async function rawFiles(rulesets, fetchImpl = fetch) {
     if (result.status === 'fulfilled') raw[asked[i].id] = result.value;
     else missing.push(asked[i].id);
   });
+  for (const r of held) raw[r.id] = r.raw;
   return { raw, missing, unknown, variants };
 }
