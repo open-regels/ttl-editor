@@ -232,7 +232,7 @@ describe('publishing a new ruleset', () => {
     expect(within(container).getAllByText('test deploy: removed after 48 hours')).toHaveLength(1);
     // Coverage marks it
     expect(
-      within(container).getAllByRole('button', { name: /^Decision model .*a test deploy/ })
+      within(container).getAllByRole('button', { name: /^DMN1\.3_d1Rr1.*a test deploy/ })
     ).toHaveLength(2);
   });
 

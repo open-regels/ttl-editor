@@ -182,14 +182,19 @@ They are rewritten as part of phase 9, not patched before then.
      becomes a `dct:requires` of this one, **derived, not typed in**. A required service
      with no ruleset between the two, such as an earlier service whose decision is a
      precondition, is added by hand (4.1).
-   - **Reuse always means a local variant.** A ruleset produced by another service is never
-     followed directly. Attaching it creates a ruleset of this service that
-     `cprmv:isBasedOn` the original, **even when it is not altered**. The competent
-     authority that reuses is responsible for the reuse and for the service that uses it,
-     so the variant is produced by this service's contract management process and
-     followed by its other processes. Under CPRMV's definition of `isBasedOn`, a variant
-     with the same method implicitly contains all the original's rules, so an unaltered
-     variant copies no rules.
+   - **Reuse is followed as it is, or through a local variant: the author chooses.** A
+     local variant is a ruleset of this service that `cprmv:isBasedOn` the original,
+     **even when it is not altered**. The competent authority that reuses it is then
+     responsible for it, so the variant is produced by this service's contract management
+     process and followed by its other processes. Under CPRMV's definition of `isBasedOn`, a
+     variant with the same method implicitly contains all the original's rules, so an
+     unaltered variant copies no rules. Followed as it is, the ruleset stays its owner's:
+     this service follows it, or an output conforms to it, and never produces it.
+   - Which organisation may impose rules on another is not information the editor has, so
+     it does not decide. It proposes: a ruleset at the natural echelon (a law, a regulation:
+     BWB, CVDR, FMX4) is followed as it is by default, any other becomes a local variant by
+     default. The editor makes no exception for a Dutch register by name. (Changed on
+     29 December 2026, with the user: until then reuse always meant a local variant.)
 6. **Organisation, theme and channel type come from governed lists.** These are TOOI/ROO
    for organisations, the TOOI TOP list for themes, and the Europass channel types.
 7. **No sign-in to draft.**
@@ -327,9 +332,9 @@ This tab replaces Legal, Rules, Parameters, Policy, DMN and Vendor.
   example, a Dutch and an English explanation. The service's `dct:language` is derived
   from them.
 - **Reuse of a ruleset produced by another service** (principle 5):
-  - Attaching it, to any process, always creates a **local variant**: a ruleset of this
-    service that `cprmv:isBasedOn` the original, even if its content is identical. There
-    is no option to follow the original directly.
+  - Attaching it, to any process, creates a **local variant** when the author chooses so:
+    a ruleset of this service that `cprmv:isBasedOn` the original, even if its content is
+    identical. Otherwise the original is followed as it is (principle 5, with its default).
   - The variant is produced by this service's contract management process: the reusing
     competent authority is responsible for it. The other processes follow the variant.
   - The variant is published by its own instrument, or by the editor as part of the
@@ -1504,7 +1509,8 @@ an author can do stays as it is, unless a batch says otherwise. Decided with the
     it. A `q` on the CPRMV API's rulesets is asked of CPRMV (section 7, item 7);
   - outputs are edited and removed under their process.
 - **Batch 3, Coverage as the way in (done):**
-  - badges show their kind and CPRMV id; an id named by an Operaton deployment keeps the
+  - badges show the CPRMV id only, and the ruleset's kind on hover (whether the process
+    produces or follows it is the colour); an id named by an Operaton deployment keeps the
     first and last four characters of each UUID (`DMN1.3_4edd…54c0R4edd…54c0_…`), with the
     full id on hover;
   - an icon per USM process; on a narrow screen a process column that is not selected shows
@@ -1524,7 +1530,10 @@ an author can do stays as it is, unless a batch says otherwise. Decided with the
     under their process;
   - "Group by" shows the selection as rulesets, conflicts, parameters, concepts or bindings.
     A conflict about parameters without a source is now counted per ruleset;
-  - the Insight tab is gone.
+  - the Insight tab is gone;
+  - attaching another service's ruleset asks whether to make a local variant (principle 5,
+    as changed): a law or regulation is followed as it is by default, so Check no longer
+    calls a ruleset of another service followed directly an error.
 - **Batch 4, the example from the service repository:** the example and the fixture rulesets
   are published as example packages in the test repository; the editor opens empty, and "Load
   the example" opens it from the repository.

@@ -142,21 +142,17 @@ describe('runChecks', () => {
     ]);
   });
 
-  test('a ruleset of another service attached directly is an error (principle 5)', () => {
+  test('a ruleset of another service followed as it is, is no error (principle 5)', () => {
     const draft = exampleDraft();
     draft.rulesets.push({ id: ISDE, process: 'execution', role: 'follows' });
-    expect(messages(draft, 'error')).toEqual([
-      `${ISDE} comes from another service and is attached directly. Remove it and attach it again: reuse creates a local variant.`,
-    ]);
+    expect(messages(draft, 'error')).toEqual([]);
 
-    // the same happens to the province's regulation when the organisation changes
+    // nor the province's regulation, when another organisation describes the service
     const moved = exampleDraft();
     moved.organisation = organisationByIri(
       'https://identifier.overheid.nl/tooi/id/gemeente/gm0995'
     );
-    expect(messages(moved, 'error')).toEqual([
-      expect.stringMatching(/^CVDR750157_1 comes from another service/),
-    ]);
+    expect(messages(moved, 'error')).toEqual([]);
   });
 
   test('asks for the required service fields', () => {

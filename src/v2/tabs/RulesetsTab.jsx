@@ -17,6 +17,7 @@ import {
   resolveRuleset,
   rulesetsOf,
   serviceIri,
+  variantByDefault,
 } from '../model';
 import { cachedRepositoryServices, latestDescriptionId, newerPackageRuleset } from '../repository';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
@@ -206,7 +207,6 @@ function warningsOf(draft, id, status, conflicts) {
     deployment?.status === 'found' &&
       referenceOf(deployment.deployment, serviceIri(draft)) !== 'refers' &&
       'its deployment does not refer to this service',
-    isForeign(draft, r) && 'another service’s: it needs a local variant',
     r.testDeploy && 'a test deploy',
     conflicts.some((c) => c.ids.includes(id)) && 'a conflict',
   ].filter(Boolean);
@@ -334,7 +334,7 @@ function Coverage({ draft, selection, onSelect, warnings }) {
                                     key={`${a.id}-${a.role}`}
                                     type="button"
                                     aria-pressed={pressed}
-                                    title={`${a.role}: ${a.id}`}
+                                    title={shortLabel(a.r)}
                                     className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer ${
                                       a.role === 'produces'
                                         ? 'bg-purple-100 text-purple-800 hover:bg-purple-200'
@@ -348,8 +348,7 @@ function Coverage({ draft, selection, onSelect, warnings }) {
                                       })
                                     }
                                   >
-                                    {shortLabel(a.r)} ·{' '}
-                                    <span className="font-mono ml-1">{shortId(a.id)}</span>
+                                    <span className="font-mono">{shortId(a.id)}</span>
                                     <Marker warnings={warnings(a.id)} />
                                   </button>
                                 );
@@ -367,8 +366,8 @@ function Coverage({ draft, selection, onSelect, warnings }) {
         </table>
       </div>
       <p className="text-xs text-gray-500 mt-2">
-        <Badge color="purple">produces</Badge> the process owns the ruleset ·{' '}
-        <Badge color="indigo">follows</Badge> the process operates under it ·{' '}
+        <Badge color="purple">produced</Badge> by the process ·{' '}
+        <Badge color="indigo">followed</Badge> by the process · hover a ruleset for its kind ·{' '}
         <Marker warnings={['needs attention']} /> needs attention: hover it to see why
       </p>
     </Section>
@@ -464,7 +463,11 @@ function RulesetBlock({ draft, update, id, status, conflicts, warnings, engine, 
                 local variant
               </Badge>
             )}
-            {foreign && <Badge color="red">another service: needs a local variant</Badge>}
+            {foreign && (
+              <Badge color="indigo" title="Followed as it is published, not as a local variant">
+                another service’s: followed as it is
+              </Badge>
+            )}
           </div>
           {r.variant && (
             <p className="text-xs text-gray-600 mt-1">
@@ -730,6 +733,9 @@ function AddRuleset({ draft, update }) {
   const [role, setRole] = useState('follows');
   const [selected, setSelected] = useState(null);
   const [output, setOutput] = useState({ id: '', title: '' });
+  // The author's choice whether another service's ruleset becomes a local variant, for the
+  // ruleset it was made for; until then variantByDefault decides.
+  const [variantChoice, setVariantChoice] = useState(null);
   // A look-up in the CPRMV API: { query, status: 'looking' | 'found' | 'failed', ruleset, error }.
   const [lookup, setLookup] = useState(null);
   const services = useRepositoryServices();
@@ -776,11 +782,15 @@ function AddRuleset({ draft, update }) {
       );
   };
   const reuse = Boolean(org && chosen && isForeign(draft, chosen));
+  const asVariant =
+    reuse && (variantChoice?.for === selected ? variantChoice.value : variantByDefault(chosen));
   const cm = process === 'contractManagement';
   // On execution and support, "produces" adds an output that conforms to the ruleset.
   const addsOutput = !cm && role === 'produces';
-  const effectiveRole = cm && reuse ? 'produces' : role;
-  const target = selected && attachedIdFor(draft, selected);
+  // A local variant is produced by contract management; another service's ruleset that is not
+  // one is only ever followed.
+  const effectiveRole = cm && asVariant ? 'produces' : reuse ? 'follows' : role;
+  const target = selected && (asVariant ? attachedIdFor(draft, selected) : selected);
   const already = selected
     ? draft.rulesets.some(
         (a) => a.id === target && a.process === process && (addsOutput || a.role === effectiveRole)
@@ -796,7 +806,7 @@ function AddRuleset({ draft, update }) {
   const attach = () => {
     update((d) => {
       if (chosen === found) rememberRuleset(d, found);
-      attachRuleset(d, selected, process, effectiveRole);
+      attachRuleset(d, selected, process, effectiveRole, { asVariant });
     });
     setSelected(null);
   };
@@ -806,7 +816,7 @@ function AddRuleset({ draft, update }) {
       if (selected) {
         if (chosen === found) rememberRuleset(d, found);
         // The process follows what its output conforms to (a local variant, if it is reused).
-        conformsTo = attachRuleset(d, selected, process, 'follows');
+        conformsTo = attachRuleset(d, selected, process, 'follows', { asVariant });
       }
       d.processes[process].outputs.push({ id: outputId, title: output.title.trim(), conformsTo });
     });
@@ -928,7 +938,7 @@ function AddRuleset({ draft, update }) {
               </label>
             ))}
           </fieldset>
-          {!(cm && reuse) && (
+          {!(cm && asVariant) && (
             <fieldset className="mb-3">
               <legend className="block text-sm font-medium text-gray-700 mb-1">
                 {processByKey(process).label}…
@@ -940,7 +950,8 @@ function AddRuleset({ draft, update }) {
                     name="v2-add-role"
                     className="mt-1"
                     value={value}
-                    checked={role === value}
+                    checked={(cm ? effectiveRole : role) === value}
+                    disabled={cm && reuse && value === 'produces'}
                     onChange={() => setRole(value)}
                   />
                   {label}
@@ -990,12 +1001,35 @@ function AddRuleset({ draft, update }) {
             </div>
           )}
           {reuse && (
-            <p role="note" className="text-xs text-purple-900 bg-purple-50 rounded p-2 mb-3">
-              From another service. Attaching creates a <strong>local variant</strong> based on it,
-              even if you do not change it: contract management produces the variant, so {org.name}{' '}
-              is responsible for the reuse.
-              {!cm && ` ${processByKey(process).label} follows it.`}
-            </p>
+            <div role="note" className="text-xs text-purple-900 bg-purple-50 rounded p-2 mb-3">
+              <p>From another service, by {ownerName(chosen) ?? 'another organisation'}.</p>
+              <label className="flex items-start gap-2 mt-1 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={asVariant}
+                  onChange={(e) => setVariantChoice({ for: selected, value: e.target.checked })}
+                />
+                Attach as a local variant
+              </label>
+              <p className="mt-1">
+                {asVariant ? (
+                  <>
+                    Contract management produces a <strong>local variant</strong> based on it, even
+                    if you do not change it, so {org.name} is responsible for the reuse.
+                    {!cm && ` ${processByKey(process).label} follows the variant.`}
+                  </>
+                ) : (
+                  <>
+                    It is followed as it is published, and stays its owner’s: this service cannot
+                    produce it.
+                    {variantByDefault(chosen)
+                      ? ''
+                      : ' A ruleset at the natural echelon, such as a law, is usually followed this way.'}
+                  </>
+                )}
+              </p>
+            </div>
           )}
           {addsOutput ? (
             <button
@@ -1015,7 +1049,7 @@ function AddRuleset({ draft, update }) {
               title={org ? undefined : 'Choose the organisation first'}
               onClick={attach}
             >
-              <Plus size={16} /> {reuse ? 'Attach as a local variant' : 'Attach'}
+              <Plus size={16} /> {asVariant ? 'Attach as a local variant' : 'Attach'}
             </button>
           )}
           {already && !addsOutput && (

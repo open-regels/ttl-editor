@@ -709,7 +709,7 @@ describe('RulesetsTab', () => {
     });
     expect(screen.getAllByText('not attached').length).toBeGreaterThan(0);
     expect(screen.getByText('draft')).toBeInTheDocument();
-    expect(screen.getByText('another service: needs a local variant')).toBeInTheDocument();
+    expect(screen.getByText('another service’s: followed as it is')).toBeInTheDocument();
   });
 
   test('a local variant says what it reuses, and its original is referenced', () => {
@@ -734,9 +734,11 @@ describe('RulesetsTab', () => {
     renderRulesets(RulesetsTab);
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
     fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
-    expect(screen.getByRole('note')).toHaveTextContent('Execution follows it.');
+    // a decision model: a local variant by default
+    expect(screen.getByLabelText('Attach as a local variant')).toBeChecked();
+    expect(screen.getByRole('note')).toHaveTextContent('Execution follows the variant.');
     fireEvent.click(screen.getByLabelText('Contract management'));
-    expect(screen.getByRole('note')).not.toHaveTextContent('follows it.');
+    expect(screen.getByRole('note')).not.toHaveTextContent('follows the variant.');
     expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Execution'));
     fireEvent.click(screen.getByRole('button', { name: 'Attach as a local variant' }));
@@ -751,6 +753,41 @@ describe('RulesetsTab', () => {
       })
     );
     expect(screen.getByText('Already attached to this process.')).toBeInTheDocument();
+  });
+
+  test('another service’s ruleset can be followed as it is, never produced', () => {
+    renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
+    fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
+    fireEvent.click(screen.getByLabelText('Attach as a local variant'));
+    expect(
+      screen.getByText(/^It is followed as it is published, and stays its owner’s/)
+    ).toHaveTextContent(
+      'It is followed as it is published, and stays its owner’s: this service cannot produce it.'
+    );
+    // contract management can only follow it
+    fireEvent.click(screen.getByLabelText('Contract management'));
+    expect(screen.getByLabelText(/produces it \(this service owns it\)/)).toBeDisabled();
+    expect(screen.getByLabelText(/follows it \(for example/)).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Attach' }));
+    expect(draftNow().variants).toEqual([]);
+    expect(draftNow().rulesets).toEqual([
+      { id: ISDE, process: 'contractManagement', role: 'follows' },
+    ]);
+  });
+
+  test('a law of another organisation is followed as it is by default', () => {
+    renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'BWB_ISDE' } });
+    fireEvent.click(screen.getByRole('button', { name: /Regeling investeringssubsidie/ }));
+    expect(screen.getByLabelText('Attach as a local variant')).not.toBeChecked();
+    expect(
+      screen.getByText(/A ruleset at the natural echelon, such as a law, is usually followed/)
+    ).toBeInTheDocument();
+    // chosen otherwise, it is a variant after all
+    fireEvent.click(screen.getByLabelText('Attach as a local variant'));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach as a local variant' }));
+    expect(draftNow().variants).toHaveLength(1);
   });
 
   test('removing what contract management produces of a variant removes it everywhere', () => {
@@ -1306,7 +1343,7 @@ describe('RulesetsTab: Coverage selects what is shown', () => {
 
   test('a ruleset badge shows that ruleset, opened, and again to clear', () => {
     renderTab(RulesetsTab);
-    const badge = screen.getAllByRole('button', { name: /^Legal source \(nl\) · CVDR750157_1/ })[0];
+    const badge = screen.getAllByRole('button', { name: /^CVDR750157_1/ })[0];
     fireEvent.click(badge);
     const block = screen.getByRole('group', { name: /CVDR750157_1/ });
     expect(block).toHaveAttribute('open');
@@ -1315,7 +1352,7 @@ describe('RulesetsTab: Coverage selects what is shown', () => {
         name: 'Showing Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
       })
     ).toBeInTheDocument();
-    fireEvent.click(pressed(/^Legal source \(nl\) · CVDR750157_1/));
+    fireEvent.click(pressed(/^CVDR750157_1/));
     expect(screen.getByText(/^Nothing selected\./)).toBeInTheDocument();
   });
 
@@ -1336,11 +1373,19 @@ describe('RulesetsTab: Coverage selects what is shown', () => {
     // the decision model's parameters have no source: a conflict
     expect(
       screen.getAllByRole('button', {
-        name: /^Decision model \(nl\) · DMN1.3_PLACEHOLDER.*a conflict$/,
+        name: /^DMN1.3_PLACEHOLDER.*a conflict$/,
       })
     ).toHaveLength(2);
     expect(screen.getByRole('button', { name: /^Logic!: see its rulesets/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Natural$/ })).toBeInTheDocument();
+  });
+
+  test('a badge names the ruleset by its id, and its kind on hover', () => {
+    renderTab(RulesetsTab);
+    expect(screen.getAllByRole('button', { name: /^CVDR750157_1$/ })[0]).toHaveAttribute(
+      'title',
+      'Legal source (nl)'
+    );
   });
 
   test('ids named by an Operaton deployment are shortened, keeping each UUID’s ends', () => {

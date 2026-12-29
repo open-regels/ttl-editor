@@ -461,8 +461,8 @@ describe('V2App, around the tabs', () => {
     await screen.findByText('Gemeente Lelystad');
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog');
-    // the identifier, and the province's regulation, which Lelystad cannot follow directly
-    expect(within(dialog).getByText('2 errors to fix first: run Check.')).toBeInTheDocument();
+    // the identifier only: Lelystad may follow the province's regulation as it is
+    expect(within(dialog).getByText('1 error to fix first: run Check.')).toBeInTheDocument();
   });
 
   test('Check also validates the package with SHACL', async () => {

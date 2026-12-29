@@ -255,7 +255,8 @@ export function moveToVersion(draft, oldId, newer) {
 }
 
 /**
- * Owned by another organisation, or produced by another service: reuse needs a local variant.
+ * Owned by another organisation, or produced by another service: it is followed as it is, or
+ * through a local variant.
  * What this service produces is its own, whatever its IRI says (it changes with the short
  * name); until the service has an IRI, only the owner can tell.
  */
@@ -278,17 +279,25 @@ function addAttachment(draft, id, process, role) {
 }
 
 /**
- * Attach a registry ruleset to a process (mutates the draft). A ruleset of another service is
- * never followed directly: attaching it creates a local variant, even if it stays unaltered,
- * which contract management produces and the chosen process follows (principle 5). Needs an
- * organisation.
+ * Whether attaching a ruleset of another service makes a local variant unless the author says
+ * otherwise: not for one at the natural echelon, such as a law or a regulation, which is
+ * followed as it is published (principle 5).
  */
-export function attachRuleset(draft, id, process, role) {
+export const variantByDefault = (r) => r.echelon !== 'Natural';
+
+/**
+ * Attach a registry ruleset to a process (mutates the draft) and return the id attached. A
+ * ruleset of another service is attached as a local variant when `asVariant` is true: contract
+ * management produces it, even if it stays unaltered, and the chosen process follows it. Else
+ * it is followed as it is, never produced (principle 5). Needs an organisation.
+ */
+export function attachRuleset(draft, id, process, role, { asVariant = true } = {}) {
   const r = registryRuleset(draft, id);
   // Taken from another service's package (workflow B): this description is written against it.
   if (r.fromPackage && r.outputOf) pinDescription(draft, r.outputOf, r.fromPackage);
-  if (!isForeign(draft, r)) {
-    addAttachment(draft, id, process, role);
+  const foreign = isForeign(draft, r);
+  if (!foreign || !asVariant) {
+    addAttachment(draft, id, process, foreign ? 'follows' : role);
     return id;
   }
   let variant = draft.variants.find((v) => v.basedOn === id);

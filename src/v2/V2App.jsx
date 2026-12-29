@@ -318,9 +318,9 @@ function AboutDialog({ onClose }) {
           the repository lists the services the CPRMV API reads there, and opens the latest version
           of one, to edit it and publish the next; that needs no token. A required service the
           repository holds is pinned to a version of its description, and a newer one is offered.
-          Add a ruleset also offers the rulesets in other services' packages, as local variants. A
-          DMN deployed in Operaton says whether its deployment refers to the service. Invalidate…
-          invalidates a published version of the description, by a pull request.
+          Add a ruleset also offers the rulesets in other services' packages. A DMN deployed in
+          Operaton says whether its deployment refers to the service. Invalidate… invalidates a
+          published version of the description, by a pull request.
         </p>
         <p>
           Phase 8 makes the Rulesets tab calmer. The tabs run Service, Channels, Rulesets.
@@ -329,7 +329,9 @@ function AboutDialog({ onClose }) {
           panel. Add a ruleset comes first: on execution and support, producing adds an output that
           conforms to a ruleset, and the list holds what the package already uses. Coverage selects
           what is shown beneath it, one block per ruleset, which now holds what the Insight tab
-          showed; the Insight tab is gone.
+          showed; the Insight tab is gone. Another service's ruleset is followed as it is or
+          attached as a local variant, as the author chooses; a law or regulation is followed as it
+          is by default.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have

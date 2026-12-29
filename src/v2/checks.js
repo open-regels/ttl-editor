@@ -151,23 +151,6 @@ function coverage(draft) {
   return out;
 }
 
-/**
- * Principle 5: reuse always means a local variant. A ruleset of another service attached
- * directly (it can happen when the organisation changes afterwards) is an error.
- */
-function reuseThroughVariants(draft) {
-  if (!organisationOf(draft)) return [];
-  return attachedRulesetIds(draft)
-    .filter((id) => isForeign(draft, resolveRuleset(draft, id)))
-    .map((id) =>
-      finding(
-        'error',
-        'rulesets',
-        `${id} comes from another service and is attached directly. Remove it and attach it again: reuse creates a local variant.`
-      )
-    );
-}
-
 /** The logo is not in ROO; channels such as the PRA show it. */
 function logo(draft) {
   if (!organisationOf(draft) || draft.logo) return [];
@@ -189,7 +172,6 @@ export function runChecks(draft) {
     ...assistantReadiness(draft, 'pa'),
     ...addresses(draft),
     ...coverage(draft),
-    ...reuseThroughVariants(draft),
     ...logo(draft),
   ];
 }
