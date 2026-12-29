@@ -96,6 +96,7 @@ describe('V2App', () => {
   test('attaching a second version of a ruleset is caught by Check, which leads to the tab', () => {
     render(<V2App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'correctie' } });
     fireEvent.click(screen.getByRole('button', { name: /\(correctie\)/ }));
     fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
     expect(turtle()).toContain('EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_2');
@@ -639,7 +640,7 @@ describe('V2App, around the tabs', () => {
         target: { files: [withLive()] },
       });
       fireEvent.click(await screen.findByRole('tab', { name: 'Rulesets' }));
-      expect(await screen.findByText('Een andere regeling')).toBeInTheDocument();
+      expect((await screen.findAllByText('Een andere regeling')).length).toBeGreaterThan(0);
       expect(lookUpRuleset).toHaveBeenCalledWith('CVDR999_1', expect.anything());
     });
 

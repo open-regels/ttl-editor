@@ -532,6 +532,38 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
     expect(draft.requiresDescriptions).toEqual({ [ZON]: 'PS_pv24_zon_2026-01-01_2' });
   });
 
+  test('typed, a ruleset of another service is offered, and looked up in its package', async () => {
+    cachedRepositoryServices.mockResolvedValueOnce([
+      listed(ZON, 'Subsidie zonnepanelen', [ZON_DMN]),
+    ]);
+    latestDescriptionId.mockResolvedValueOnce('PS_pv24_zon_2026-01-01_2');
+    lookUpPackageRuleset.mockResolvedValueOnce(zonDmn());
+    renderTab(RulesetsTab);
+    await screen.findByLabelText('A service in the service model repository');
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'zon' } });
+    const list = screen.getByRole('list', { name: 'Rulesets to choose from' });
+    expect(within(list).getByText('In the service model repository')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: new RegExp(ZON_DMN) }));
+    expect(await screen.findByText(/The CPRMV API describes DMN1.3_ZON/)).toBeInTheDocument();
+    // as an output of execution: it conforms to the local variant, which execution follows
+    fireEvent.click(screen.getByLabelText(/produces it: an output/));
+    fireEvent.change(screen.getByLabelText('Output identifier'), { target: { value: 'advies' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add the output/ }));
+    const draft = draftNow();
+    const variant = 'DMN1.3_ZON_pv24_2026-03-01_1';
+    expect(draft.processes.execution.outputs.at(-1)).toEqual({
+      id: 'advies',
+      title: '',
+      conformsTo: variant,
+    });
+    expect(draft.rulesets).toEqual(
+      expect.arrayContaining([
+        { id: variant, process: 'contractManagement', role: 'produces' },
+        { id: variant, process: 'execution', role: 'follows' },
+      ])
+    );
+  });
+
   test('says when it cannot be looked up', async () => {
     cachedRepositoryServices.mockResolvedValueOnce([
       listed(ZON, 'Subsidie zonnepanelen', [ZON_DMN]),
@@ -735,7 +767,7 @@ describe('RulesetsTab', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
-  test('contract management can produce or follow; execution always follows', () => {
+  test('contract management can produce or follow; a new process starts at follows', () => {
     renderTab(RulesetsTab, (d) => (d.rulesets = []));
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
     fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
@@ -749,7 +781,7 @@ describe('RulesetsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     fireEvent.click(screen.getByLabelText(/produces it/));
     fireEvent.click(screen.getByLabelText('Execution'));
-    expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('follows it')).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
     expect(draftNow().rulesets[1]).toEqual({
       id: 'CVDR750157_1',
@@ -878,36 +910,90 @@ describe('RulesetsTab', () => {
     expect(screen.getByRole('button', { name: /Attach/ })).toBeDisabled();
   });
 
-  test('outputs are added, edited and removed', () => {
-    renderTab(RulesetsTab);
-    fireEvent.click(screen.getByRole('button', { name: /Output/ }));
-    expect(draftNow().processes.execution.outputs[1]).toEqual({
-      id: 'output-2',
-      title: '',
-      conformsTo: 'DMN1.3_PLACEHOLDER_2026-03-01_1',
+  test('an output of execution conforms to a ruleset, which execution then follows', () => {
+    renderTab(RulesetsTab, (d) => (d.rulesets = []));
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
+    fireEvent.click(screen.getByLabelText(/produces it: an output/));
+    expect(screen.getByText(/which execution then follows/)).toHaveTextContent(
+      'Conforms to CVDR750157_1, which execution then follows.'
+    );
+    const add = screen.getByRole('button', { name: /Add the output/ });
+    // an identifier first
+    expect(add).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Output identifier'), {
+      target: { value: 'beschikking' },
     });
-    fireEvent.change(screen.getAllByLabelText('Identifier')[1], { target: { value: 'afwijzing' } });
-    fireEvent.change(screen.getAllByLabelText(/Title/)[1], { target: { value: 'Afwijzing' } });
-    fireEvent.change(screen.getAllByLabelText('Conforms to')[1], { target: { value: '' } });
+    // the example's execution has that output already
+    expect(add).toBeDisabled();
+    expect(screen.getByText('Execution has an output beschikking already.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Output identifier'), {
+      target: { value: 'afwijzing' },
+    });
+    fireEvent.change(screen.getByLabelText(/Output short description/), {
+      target: { value: 'Afwijzing' },
+    });
+    fireEvent.click(add);
     expect(draftNow().processes.execution.outputs[1]).toEqual({
       id: 'afwijzing',
       title: 'Afwijzing',
-      conformsTo: null,
+      conformsTo: 'CVDR750157_1',
     });
-    fireEvent.click(
-      within(screen.getByRole('list', { name: 'Outputs' })).getAllByText('Remove')[0]
-    );
-    expect(draftNow().processes.execution.outputs.map((o) => o.id)).toEqual(['afwijzing']);
+    expect(draftNow().rulesets).toEqual([
+      { id: 'CVDR750157_1', process: 'execution', role: 'follows' },
+    ]);
+    // the form is cleared
+    expect(screen.getByLabelText('Output identifier')).toHaveValue('');
   });
 
-  test('a new output conforms to nothing while execution follows nothing', () => {
-    renderTab(RulesetsTab, (d) => {
-      d.rulesets = [];
-      d.processes.execution.outputs = [];
+  test('an output of support conforms to no ruleset when none is chosen', () => {
+    renderTab(RulesetsTab, (d) => (d.rulesets = []));
+    fireEvent.click(screen.getByLabelText('Support'));
+    fireEvent.click(screen.getByLabelText(/produces it: an output/));
+    expect(
+      screen.getByText('Conforms to no ruleset: choose one on the left, or add it without.')
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Output identifier'), { target: { value: 'antwoord' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add the output/ }));
+    expect(draftNow().processes.support.outputs).toEqual([
+      { id: 'antwoord', title: '', conformsTo: null },
+    ]);
+    expect(draftNow().rulesets).toEqual([]);
+    // listed under its process, with what support follows to conform to
+    expect(screen.getByRole('list', { name: 'Outputs of Support' })).toBeInTheDocument();
+  });
+
+  test('outputs are edited and removed under their process', () => {
+    renderTab(RulesetsTab);
+    const list = screen.getByRole('list', { name: 'Outputs of Execution' });
+    fireEvent.change(within(list).getByLabelText('Identifier'), { target: { value: 'besluit' } });
+    fireEvent.change(within(list).getByLabelText(/Short description/), {
+      target: { value: 'Besluit' },
     });
-    expect(screen.getAllByText('No rulesets attached.')).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: /Output/ }));
-    expect(draftNow().processes.execution.outputs[0].conformsTo).toBeNull();
+    fireEvent.change(within(list).getByLabelText('Conforms to'), { target: { value: '' } });
+    expect(draftNow().processes.execution.outputs).toEqual([
+      { id: 'besluit', title: 'Besluit', conformsTo: null },
+    ]);
+    fireEvent.click(
+      within(list).getByRole('button', { name: 'Remove the output besluit of Execution' })
+    );
+    expect(draftNow().processes.execution.outputs).toEqual([]);
+    expect(screen.queryByRole('list', { name: 'Outputs of Execution' })).not.toBeInTheDocument();
+  });
+
+  test('with nothing typed, the list holds what the package uses and what that is based on', () => {
+    renderTab(RulesetsTab);
+    const list = screen.getByRole('list', { name: 'Rulesets to choose from' });
+    expect(within(list).getByText('In this package')).toBeInTheDocument();
+    expect(within(list).queryByText('Example fixtures')).not.toBeInTheDocument();
+    expect(within(list).getByText('CVDR750157_1')).toBeInTheDocument();
+    // typed, the fixtures that match come after
+    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'correctie' } });
+    expect(
+      within(screen.getByRole('list', { name: 'Rulesets to choose from' })).getByText(
+        'Example fixtures'
+      )
+    ).toBeInTheDocument();
   });
 });
 

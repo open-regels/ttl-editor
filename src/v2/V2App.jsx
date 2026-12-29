@@ -328,7 +328,8 @@ function AboutDialog({ onClose }) {
           Phase 8 makes the Rulesets tab calmer. The tabs run Service, Channels, Rulesets.
           Publishing a new ruleset is a tool next to the editor, opened from the header or from a
           ruleset the service produces, with its method chosen; the package is published from its
-          panel.
+          panel. Add a ruleset comes first: on execution and support, producing adds an output that
+          conforms to a ruleset, and the list holds what the package already uses.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have

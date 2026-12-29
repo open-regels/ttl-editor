@@ -947,7 +947,11 @@ The editor depends on these. Each becomes an issue in its repository, written in
    roadmap, and **the versions of a lineage**: every published version with its
    `validFrom`, so that a PA can follow them (4.2). Until then, the editor asks for the
    lineage itself (`/rules/CVDR750157`), which the API answers with the version in effect
-   today, and offers that one when it is newer (phase 4).
+   today, and offers that one when it is newer (phase 4). The text part is the first need
+   (phase 8): a `q` on rulesets, by part of an id or title. It is cheap where a register
+   lists itself (the `git` method, Operaton); for BWB, CVDR and DSO the API would pass the
+   search on to their own search services. Until then the editor types ahead over what it
+   can list itself.
 8. **A `git` method that reads the service model repository** (D4, 6.4), in the same way
    for an organisation, service or ruleset register. It serves:
    - a catalog version, whole;
@@ -1485,7 +1489,7 @@ an author can do stays as it is, unless a batch says otherwise. Decided with the
     organisation's to publish;
   - "Publish…" and "Invalidate…" for the package move to the package panel, above "Download
     service-model.zip", with Publish the most prominent button.
-- **Batch 2, adding a ruleset:**
+- **Batch 2, adding a ruleset (done):**
   - "Add a ruleset" at the top of the tab, with "follows it / produces it" for every process;
   - on execution and support, "produces it" adds an output of the process: a ruleset of its
     own, given by an identifier, a short description and the ruleset it conforms to, which
@@ -1493,9 +1497,12 @@ an author can do stays as it is, unless a batch says otherwise. Decided with the
     "Outputs of execution" section goes;
   - the fixed example rulesets under the id field go: it lists the package's rulesets and what
     they are based on;
-  - a type-ahead on part of an id, over what the editor can list (the package, the repository
-    services' rulesets, Operaton's decision keys); a `q` on the CPRMV API's rulesets is asked
-    of CPRMV (section 7).
+  - a type-ahead on part of an id or title, over what the editor can list: the package, the
+    repository services' rulesets, and, until batch 4, the example's fixtures. Operaton's
+    decision keys are left out: a key gives a CPRMV id only with its deployment's date, so
+    listing them costs a request per deployment, and the CPRMV API is the better place for
+    it. A `q` on the CPRMV API's rulesets is asked of CPRMV (section 7, item 7);
+  - outputs are edited and removed under their process.
 - **Batch 3, Coverage as the way in:**
   - badges show their kind and CPRMV id, a deployment-based id shortened in the middle;
   - an icon per USM process, and on a narrow screen only the selected process in full;

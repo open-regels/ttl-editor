@@ -342,15 +342,9 @@ function RulesetRow({ attachment, draft, update, onRemove, onPublish }) {
   );
 }
 
-/**
- * A ruleset from another service's package in the service model repository (PLAN.md, 6.4,
- * workflow B): a service, then one of the rulesets its current package holds. Rulesets the
- * draft already refers to are not offered. Shows nothing while the repository holds no other
- * service, or cannot be read.
- */
-function FromRepository({ draft, onPick }) {
+/** The services the service model repository holds, or [] while unread or unreadable. */
+function useRepositoryServices() {
   const [services, setServices] = useState([]);
-  const [chosen, setChosen] = useState('');
   useEffect(() => {
     let live = true;
     cachedRepositoryServices().then(
@@ -361,12 +355,45 @@ function FromRepository({ draft, onPick }) {
       live = false;
     };
   }, []);
+  return services;
+}
+
+/** Other services in the repository, each with the rulesets the draft does not refer to yet. */
+function otherServices(draft, services) {
   const own = serviceIri(draft);
   const referred = new Set([...attachedRulesetIds(draft), ...draft.variants.map((v) => v.basedOn)]);
-  const others = services
+  return services
     .filter((s) => s.iri !== own)
     .map((s) => ({ ...s, offered: s.rulesets.filter((id) => !referred.has(id)) }))
     .filter((s) => s.offered.length);
+}
+
+/**
+ * What the package refers to, to attach to another process: the attached rulesets (a local
+ * variant by the ruleset it is based on, which attaching reuses) and what they are based on,
+ * where the draft knows them.
+ */
+export function packageRulesets(draft) {
+  const variants = new Map(draft.variants.map((v) => [v.id, v.basedOn]));
+  const attached = attachedRulesetIds(draft).map((id) => variants.get(id) ?? id);
+  const basedOn = attached.flatMap((id) => registryRuleset(draft, id)?.isBasedOn ?? []);
+  return [...new Set([...attached, ...basedOn])]
+    .map((id) => registryRuleset(draft, id))
+    .filter(Boolean);
+}
+
+const matches = (text, ...values) =>
+  values.some((v) => v?.toLowerCase().includes(text.toLowerCase()));
+
+/**
+ * A ruleset from another service's package in the service model repository (PLAN.md, 6.4,
+ * workflow B): a service, then one of the rulesets its current package holds. Rulesets the
+ * draft already refers to are not offered. Shows nothing while the repository holds no other
+ * service, or cannot be read.
+ */
+function FromRepository({ draft, services, onPick }) {
+  const [chosen, setChosen] = useState('');
+  const others = otherServices(draft, services);
   if (!others.length) return null;
   const service = others.find((s) => s.iri === chosen);
   return (
@@ -416,15 +443,53 @@ function FromRepository({ draft, onPick }) {
   );
 }
 
+const ROLES = {
+  contractManagement: [
+    ['produces', 'produces it (this service owns it)'],
+    ['follows', 'follows it (for example the regulation)'],
+  ],
+  other: [
+    ['follows', 'follows it'],
+    ['produces', 'produces it: an output that conforms to it, such as a decision letter'],
+  ],
+};
+
+/**
+ * Candidates for the ruleset field: with nothing typed, what the package refers to; with text,
+ * what matches it there, in the service model repository, and among the example's fixtures.
+ */
+function candidates(draft, query, services) {
+  const text = query.trim();
+  const own = packageRulesets(draft).filter((r) => !text || matches(text, r.id, r.title));
+  if (!text) return own.map((r) => ({ r, from: 'package' }));
+  const seen = new Set(own.map((r) => r.id));
+  const repository = otherServices(draft, services).flatMap((service) =>
+    service.offered
+      .filter((id) => !seen.has(id) && matches(text, id, service.title))
+      .map((id) => ({ id, service, from: 'repository' }))
+  );
+  for (const c of repository) seen.add(c.id);
+  const fixtures = searchRulesets(text)
+    .filter((r) => !seen.has(r.id))
+    .map((r) => ({ r, from: 'fixture' }));
+  return [...own.map((r) => ({ r, from: 'package' })), ...repository, ...fixtures];
+}
+
+const FROM = {
+  package: 'In this package',
+  repository: 'In the service model repository',
+  fixture: 'Example fixtures',
+};
+
 function AddRuleset({ draft, update }) {
   const [query, setQuery] = useState('');
   const [process, setProcess] = useState('execution');
   const [role, setRole] = useState('follows');
   const [selected, setSelected] = useState(null);
+  const [output, setOutput] = useState({ id: '', title: '' });
   // A look-up in the CPRMV API: { query, status: 'looking' | 'found' | 'failed', ruleset, error }.
   const [lookup, setLookup] = useState(null);
-  const results = searchRulesets(query);
-  const effectiveRole = process === 'contractManagement' ? role : 'follows';
+  const services = useRepositoryServices();
   const org = organisationOf(draft);
   const found = lookup?.status === 'found' ? lookup.ruleset : null;
   const chosen = selected
@@ -468,14 +533,48 @@ function AddRuleset({ draft, update }) {
       );
   };
   const reuse = Boolean(org && chosen && isForeign(draft, chosen));
+  const cm = process === 'contractManagement';
+  // On execution and support, "produces" adds an output that conforms to the ruleset.
+  const addsOutput = !cm && role === 'produces';
+  const effectiveRole = cm && reuse ? 'produces' : role;
   const target = selected && attachedIdFor(draft, selected);
   const already = selected
-    ? draft.rulesets.some((a) => a.id === target && a.process === process)
+    ? draft.rulesets.some(
+        (a) => a.id === target && a.process === process && (addsOutput || a.role === effectiveRole)
+      )
     : false;
+  const outputId = output.id.trim();
+  const outputTaken = draft.processes[process].outputs.some((o) => o.id === outputId);
+  const listed = [
+    ...(found ? [{ r: found, from: 'cprmv' }] : []),
+    ...candidates(draft, query, services).filter((c) => (c.r?.id ?? c.id) !== found?.id),
+  ];
+
+  const attach = () => {
+    update((d) => {
+      if (chosen === found) rememberRuleset(d, found);
+      attachRuleset(d, selected, process, effectiveRole);
+    });
+    setSelected(null);
+  };
+  const addOutput = () => {
+    update((d) => {
+      let conformsTo = null;
+      if (selected) {
+        if (chosen === found) rememberRuleset(d, found);
+        // The process follows what its output conforms to (a local variant, if it is reused).
+        conformsTo = attachRuleset(d, selected, process, 'follows');
+      }
+      d.processes[process].outputs.push({ id: outputId, title: output.title.trim(), conformsTo });
+    });
+    setSelected(null);
+    setOutput({ id: '', title: '' });
+  };
+
   return (
     <Section
       title="Add a ruleset"
-      hint="Look up a CPRMV id or a reference (a link to the publication, a juriconnect reference or an ELI) in the CPRMV API, or pick one of the example's rulesets. Everything else is fetched, not typed."
+      hint="Look up a CPRMV id or a reference (a link to the publication, a juriconnect reference or an ELI) in the CPRMV API, or pick one this package already uses. Everything else is fetched, not typed."
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2">
@@ -489,7 +588,7 @@ function AddRuleset({ draft, update }) {
             <input
               id="v2-ruleset-search"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              placeholder="CPRMV id, reference, or a title in the example"
+              placeholder="CPRMV id or reference, or part of an id or title"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -519,31 +618,53 @@ function AddRuleset({ draft, update }) {
               {lookup.query} could not be looked up: {lookup.error.message}.
             </p>
           )}
-          <FromRepository draft={draft} onPick={lookUpInPackage} />
-          <ul className="mt-2 max-h-56 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg">
-            {[...(found ? [found] : []), ...results.filter((r) => r.id !== found?.id)].map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  aria-pressed={selected === r.id}
-                  className={`w-full text-left px-3 py-2 ${
-                    selected === r.id ? 'bg-indigo-50' : 'hover:bg-gray-50'
-                  }`}
-                  onClick={() => setSelected(r.id)}
-                >
-                  <span className="text-sm font-medium">{r.title}</span>{' '}
-                  <span className="text-xs text-gray-500">{shortLabel(r)}</span>
-                  {r === found && (
-                    <>
-                      {' '}
-                      <Badge color="green">CPRMV API</Badge>
-                    </>
-                  )}
-                  <div className="font-mono text-xs text-gray-500">{r.id}</div>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <FromRepository draft={draft} services={services} onPick={lookUpInPackage} />
+          {listed.length > 0 && (
+            <ul
+              aria-label="Rulesets to choose from"
+              className="mt-2 max-h-56 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg"
+            >
+              {listed.map((c, i) => {
+                const id = c.r?.id ?? c.id;
+                const heading = c.from !== listed[i - 1]?.from && FROM[c.from];
+                return (
+                  <li key={`${c.from} ${id}`}>
+                    {heading && (
+                      <div className="px-3 pt-2 text-xs uppercase tracking-wide text-gray-500">
+                        {heading}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      aria-pressed={selected === id}
+                      className={`w-full text-left px-3 py-2 ${
+                        selected === id ? 'bg-indigo-50' : 'hover:bg-gray-50'
+                      }`}
+                      onClick={() =>
+                        c.from === 'repository' ? lookUpInPackage(c.service, id) : setSelected(id)
+                      }
+                    >
+                      {c.r ? (
+                        <>
+                          <span className="text-sm font-medium">{c.r.title}</span>{' '}
+                          <span className="text-xs text-gray-500">{shortLabel(c.r)}</span>
+                        </>
+                      ) : (
+                        <span className="text-sm font-medium">{c.service.title}</span>
+                      )}
+                      {c.from === 'cprmv' && (
+                        <>
+                          {' '}
+                          <Badge color="green">CPRMV API</Badge>
+                        </>
+                      )}
+                      <div className="font-mono text-xs text-gray-500">{id}</div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
         <div>
           <fieldset className="mb-3">
@@ -555,25 +676,26 @@ function AddRuleset({ draft, update }) {
                   name="v2-add-process"
                   value={p.key}
                   checked={process === p.key}
-                  onChange={() => setProcess(p.key)}
+                  onChange={() => {
+                    setProcess(p.key);
+                    setRole('follows');
+                  }}
                 />
                 {p.label}
               </label>
             ))}
           </fieldset>
-          {process === 'contractManagement' && !reuse && (
+          {!(cm && reuse) && (
             <fieldset className="mb-3">
               <legend className="block text-sm font-medium text-gray-700 mb-1">
-                Contract management…
+                {processByKey(process).label}…
               </legend>
-              {[
-                ['produces', 'produces it (this service owns it)'],
-                ['follows', 'follows it (for example the regulation)'],
-              ].map(([value, label]) => (
-                <label key={value} className="flex items-center gap-2 text-sm py-0.5">
+              {ROLES[cm ? 'contractManagement' : 'other'].map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2 text-sm py-0.5">
                   <input
                     type="radio"
                     name="v2-add-role"
+                    className="mt-1"
                     value={value}
                     checked={role === value}
                     onChange={() => setRole(value)}
@@ -583,30 +705,77 @@ function AddRuleset({ draft, update }) {
               ))}
             </fieldset>
           )}
+          {addsOutput && (
+            <div className="mb-3 space-y-2">
+              <div>
+                <label htmlFor="v2-new-output-id" className="block text-xs text-gray-600">
+                  Output identifier
+                </label>
+                <input
+                  id="v2-new-output-id"
+                  className="w-full px-2 py-1 border border-gray-300 rounded"
+                  value={output.id}
+                  onChange={(e) => setOutput({ ...output, id: e.target.value })}
+                />
+              </div>
+              <div>
+                <label htmlFor="v2-new-output-title" className="block text-xs text-gray-600">
+                  Output short description <span className="font-mono">@nl</span>
+                </label>
+                <input
+                  id="v2-new-output-title"
+                  className="w-full px-2 py-1 border border-gray-300 rounded"
+                  value={output.title}
+                  onChange={(e) => setOutput({ ...output, title: e.target.value })}
+                />
+              </div>
+              <p className="text-xs text-gray-600">
+                {selected ? (
+                  <>
+                    Conforms to <span className="font-mono">{target}</span>, which{' '}
+                    {processByKey(process).label.toLowerCase()} then follows.
+                  </>
+                ) : (
+                  'Conforms to no ruleset: choose one on the left, or add it without.'
+                )}
+              </p>
+              {outputTaken && (
+                <p className="text-xs text-gray-500">
+                  {processByKey(process).label} has an output {outputId} already.
+                </p>
+              )}
+            </div>
+          )}
           {reuse && (
             <p role="note" className="text-xs text-purple-900 bg-purple-50 rounded p-2 mb-3">
               From another service. Attaching creates a <strong>local variant</strong> based on it,
               even if you do not change it: contract management produces the variant, so {org.name}{' '}
               is responsible for the reuse.
-              {process !== 'contractManagement' && ` ${processByKey(process).label} follows it.`}
+              {!cm && ` ${processByKey(process).label} follows it.`}
             </p>
           )}
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={!selected || already || !org}
-            title={org ? undefined : 'Choose the organisation first'}
-            onClick={() => {
-              update((d) => {
-                if (chosen === found) rememberRuleset(d, found);
-                attachRuleset(d, selected, process, effectiveRole);
-              });
-              setSelected(null);
-            }}
-          >
-            <Plus size={16} /> {reuse ? 'Attach as a local variant' : 'Attach'}
-          </button>
-          {already && (
+          {addsOutput ? (
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!outputId || outputTaken || (selected && !org)}
+              title={selected && !org ? 'Choose the organisation first' : undefined}
+              onClick={addOutput}
+            >
+              <Plus size={16} /> Add the output
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!selected || already || !org}
+              title={org ? undefined : 'Choose the organisation first'}
+              onClick={attach}
+            >
+              <Plus size={16} /> {reuse ? 'Attach as a local variant' : 'Attach'}
+            </button>
+          )}
+          {already && !addsOutput && (
             <p className="text-xs text-gray-500 mt-1">Already attached to this process.</p>
           )}
         </div>
@@ -615,93 +784,76 @@ function AddRuleset({ draft, update }) {
   );
 }
 
-function Outputs({ draft, update }) {
-  const followed = rulesetsOf(draft, 'execution').map((a) => a.id);
-  const outputs = draft.processes.execution.outputs;
+/** A process's outputs: each conforms to a ruleset the process follows, or to none. */
+function Outputs({ draft, update, process }) {
+  const followed = rulesetsOf(draft, process, 'follows').map((a) => a.id);
+  const outputs = draft.processes[process].outputs;
+  const label = processByKey(process).label;
+  if (!outputs.length) return null;
   return (
-    <Section
-      title="Outputs of execution"
-      hint="What execution produces, such as the decision letter, and the ruleset it conforms to."
-      actions={
-        <button
-          type="button"
-          className={secondaryButton}
-          onClick={() =>
-            update((d) =>
-              d.processes.execution.outputs.push({
-                id: `output-${d.processes.execution.outputs.length + 1}`,
-                title: '',
-                conformsTo: followed[0] ?? null,
-              })
-            )
-          }
-        >
-          <Plus size={16} /> Output
-        </button>
-      }
-    >
-      <ul aria-label="Outputs" className="divide-y divide-gray-100">
-        {outputs.map((o, i) => (
-          <li key={i} className="py-2 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div>
-              <label htmlFor={`v2-output-id-${i}`} className="block text-xs text-gray-600">
-                Identifier
-              </label>
-              <input
-                id={`v2-output-id-${i}`}
-                className="w-full px-2 py-1 border border-gray-300 rounded"
-                value={o.id}
-                onChange={(e) =>
-                  update((d) => (d.processes.execution.outputs[i].id = e.target.value))
-                }
-              />
-            </div>
-            <div>
-              <label htmlFor={`v2-output-title-${i}`} className="block text-xs text-gray-600">
-                Title <span className="font-mono">@nl</span>
-              </label>
-              <input
-                id={`v2-output-title-${i}`}
-                className="w-full px-2 py-1 border border-gray-300 rounded"
-                value={o.title}
-                onChange={(e) =>
-                  update((d) => (d.processes.execution.outputs[i].title = e.target.value))
-                }
-              />
-            </div>
-            <div>
-              <label htmlFor={`v2-output-conforms-${i}`} className="block text-xs text-gray-600">
-                Conforms to
-              </label>
-              <select
-                id={`v2-output-conforms-${i}`}
-                className="w-full px-2 py-1 border border-gray-300 rounded"
-                value={o.conformsTo ?? ''}
-                onChange={(e) =>
-                  update(
-                    (d) => (d.processes.execution.outputs[i].conformsTo = e.target.value || null)
-                  )
-                }
+    <div className="mt-3">
+      <h4 className="text-sm font-medium text-gray-700">Outputs</h4>
+      <ul aria-label={`Outputs of ${label}`} className="divide-y divide-gray-100">
+        {outputs.map((o, i) => {
+          const field = (name) => `v2-output-${process}-${name}-${i}`;
+          const set = (key, value) => update((d) => (d.processes[process].outputs[i][key] = value));
+          return (
+            <li key={i} className="py-2 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div>
+                <label htmlFor={field('id')} className="block text-xs text-gray-600">
+                  Identifier
+                </label>
+                <input
+                  id={field('id')}
+                  className="w-full px-2 py-1 border border-gray-300 rounded"
+                  value={o.id}
+                  onChange={(e) => set('id', e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor={field('title')} className="block text-xs text-gray-600">
+                  Short description <span className="font-mono">@nl</span>
+                </label>
+                <input
+                  id={field('title')}
+                  className="w-full px-2 py-1 border border-gray-300 rounded"
+                  value={o.title}
+                  onChange={(e) => set('title', e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor={field('conforms')} className="block text-xs text-gray-600">
+                  Conforms to
+                </label>
+                <select
+                  id={field('conforms')}
+                  className="w-full px-2 py-1 border border-gray-300 rounded"
+                  value={o.conformsTo ?? ''}
+                  onChange={(e) => set('conformsTo', e.target.value || null)}
+                >
+                  <option value="">(none)</option>
+                  {[...new Set([...followed, ...(o.conformsTo ? [o.conformsTo] : [])])].map(
+                    (id) => (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <button
+                type="button"
+                className={`${dangerLink} justify-self-start`}
+                aria-label={`Remove the output ${o.id || i + 1} of ${label}`}
+                onClick={() => update((d) => d.processes[process].outputs.splice(i, 1))}
               >
-                <option value="">(none)</option>
-                {followed.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              className={`${dangerLink} justify-self-start`}
-              onClick={() => update((d) => d.processes.execution.outputs.splice(i, 1))}
-            >
-              Remove
-            </button>
-          </li>
-        ))}
+                Remove
+              </button>
+            </li>
+          );
+        })}
       </ul>
-    </Section>
+    </div>
   );
 }
 
@@ -720,6 +872,7 @@ export default function RulesetsTab({ draft, update, onPublishRuleset }) {
       : undefined;
   return (
     <div>
+      <AddRuleset draft={draft} update={update} />
       <Matrix draft={draft} />
       {PROCESSES.map((p) => {
         const attached = rulesetsOf(draft, p.key);
@@ -741,11 +894,10 @@ export default function RulesetsTab({ draft, update, onPublishRuleset }) {
                 ))}
               </ul>
             )}
+            <Outputs draft={draft} update={update} process={p.key} />
           </Section>
         );
       })}
-      <AddRuleset draft={draft} update={update} />
-      <Outputs draft={draft} update={update} />
     </div>
   );
 }
