@@ -1503,14 +1503,28 @@ an author can do stays as it is, unless a batch says otherwise. Decided with the
     listing them costs a request per deployment, and the CPRMV API is the better place for
     it. A `q` on the CPRMV API's rulesets is asked of CPRMV (section 7, item 7);
   - outputs are edited and removed under their process.
-- **Batch 3, Coverage as the way in:**
-  - badges show their kind and CPRMV id, a deployment-based id shortened in the middle;
-  - an icon per USM process, and on a narrow screen only the selected process in full;
-  - echelons, processes, cells and badges select what is shown beneath; nothing by default,
-    or all with "Show overview of all rulesets"; a marker where a warning applies;
-  - one collapsible block per ruleset with what the tab and the Insight tab show today (rules,
-    conflicts, parameters, concepts, bindings), once, grouped by ruleset or by one of those;
-  - the Insight tab goes.
+- **Batch 3, Coverage as the way in (done):**
+  - badges show their kind and CPRMV id; an id named by an Operaton deployment keeps the
+    first and last four characters of each UUID (`DMN1.3_4edd…54c0R4edd…54c0_…`), with the
+    full id on hover;
+  - an icon per USM process; on a narrow screen a process column that is not selected shows
+    its icon and a count only;
+  - echelon headers, process headers and badges select what is shown beneath, and a second
+    click clears them. An echelon and a process combine; a cell is not a button of its own,
+    since the badges in it are. Nothing is shown by default, or all with "Show overview of all
+    rulesets";
+  - an amber marker on a badge says why it needs attention (a newer version, a deployment
+    that does not refer to the service, another service's ruleset, a test deploy, a
+    conflict), and on the headers of its row and column. The CPRMV API and Operaton are asked
+    once per ruleset while the tab is open, not once per row;
+  - one collapsible block per ruleset, opened when it is selected, holds what the tab and the
+    Insight tab showed: its badges, versions, deployment and dependencies, where it is
+    attached (with Remove and Publish), the outputs that conform to it, its rules, parameters,
+    concepts, conflicts and whether it is a binding. Outputs that conform to no ruleset show
+    under their process;
+  - "Group by" shows the selection as rulesets, conflicts, parameters, concepts or bindings.
+    A conflict about parameters without a source is now counted per ruleset;
+  - the Insight tab is gone.
 - **Batch 4, the example from the service repository:** the example and the fixture rulesets
   are published as example packages in the test repository; the editor opens empty, and "Load
   the example" opens it from the repository.

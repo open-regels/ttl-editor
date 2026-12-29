@@ -1,4 +1,4 @@
-// The v2 CPSV editor prototype (PLAN.md, phases 1 to 8): four tabs, Check and Publish, with an
+// The v2 CPSV editor prototype (PLAN.md, phases 1 to 8): three tabs, Check and Publish, with an
 // RDF core: the package is written as RDF, read back by Open, and validated with SHACL under
 // Check. The Service tab is live (organisations and the TOP list), and so are the rulesets the
 // CPRMV API has; the rest is fixture data.
@@ -38,7 +38,6 @@ import { readPackage, unzipPackage } from './read';
 import { lookUpPinnedRuleset } from './repository';
 import ShaclResults from './ShaclResults';
 import ChannelsTab from './tabs/ChannelsTab';
-import InsightTab from './tabs/InsightTab';
 import PublishRuleset from './tabs/PublishRuleset';
 import RulesetsTab from './tabs/RulesetsTab';
 import ServiceTab from './tabs/ServiceTab';
@@ -48,7 +47,6 @@ const TABS = [
   { key: 'service', label: 'Service', Component: ServiceTab },
   { key: 'channels', label: 'Channels', Component: ChannelsTab },
   { key: 'rulesets', label: 'Rulesets', Component: RulesetsTab },
-  { key: 'insight', label: 'Insight', Component: InsightTab },
 ];
 
 const LEVEL = {
@@ -329,7 +327,9 @@ function AboutDialog({ onClose }) {
           Publishing a new ruleset is a tool next to the editor, opened from the header or from a
           ruleset the service produces, with its method chosen; the package is published from its
           panel. Add a ruleset comes first: on execution and support, producing adds an output that
-          conforms to a ruleset, and the list holds what the package already uses.
+          conforms to a ruleset, and the list holds what the package already uses. Coverage selects
+          what is shown beneath it, one block per ruleset, which now holds what the Insight tab
+          showed; the Insight tab is gone.
         </p>
         <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have

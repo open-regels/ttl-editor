@@ -1,4 +1,4 @@
-import { Plus, Search } from 'lucide-react';
+import { Cog, LifeBuoy, Plus, ScrollText, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
@@ -22,29 +22,28 @@ import { cachedRepositoryServices, latestDescriptionId, newerPackageRuleset } fr
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
 import { publicationMethodFor, usePublicationMethods } from './PublishRuleset';
+import {
+  ComposedInLde,
+  Concepts,
+  Conflict,
+  conflictsOf,
+  ParameterTable,
+  processesOf,
+  ruleCount,
+  Rules,
+  useOperatonEngine,
+} from './RulesetInsight';
 
 const kindOf = (r) => methodOf(r).kind;
 const shortLabel = (r) => (r.language ? `${kindOf(r)} (${r.language})` : kindOf(r));
 
 /**
- * Whether a newer version of a registry ruleset is in effect, by the CPRMV API (PLAN.md, 4.2).
- * Moving to it changes the service description; `moveLabel` says what the move does.
+ * Whether a newer version of a registry ruleset is in effect, by the CPRMV API (PLAN.md, 4.2),
+ * as useRulesetStatus asked it. Moving to it changes the service description; `moveLabel` says
+ * what the move does.
  */
-function Versions({ draft, update, of, moveLabel }) {
-  const [state, setState] = useState({ id: null, status: 'checking' });
-  const org = organisationOf(draft);
-  useEffect(() => {
-    let live = true;
-    // One from another service's package has its versions in that service's packages.
-    (of.fromPackage ? newerPackageRuleset : newerVersion)(of, { organisation: org }).then(
-      (newer) => live && setState({ id: of.id, status: newer ? 'newer' : 'current', newer }),
-      (error) => live && setState({ id: of.id, status: 'failed', error })
-    );
-    return () => {
-      live = false;
-    };
-  }, [of, org]);
-  const shown = state.id === of.id ? state : { status: 'checking' };
+function Versions({ state, update, of, moveLabel }) {
+  const shown = state ?? { status: 'checking' };
   if (shown.status === 'checking')
     return <p className="text-xs text-gray-500 mt-1">Asking the CPRMV API for newer versions…</p>;
   if (shown.status === 'failed')
@@ -73,31 +72,11 @@ function Versions({ draft, update, of, moveLabel }) {
 /**
  * The Operaton deployment of a DMN this service produces (workflow C, PLAN.md 6.4): whether it
  * refers to the service, through the deployment's source. Found, it is kept with the ruleset, so
- * the package records it (dct:source). Operaton is only read: a source is set when a deployment
+ * the package records it (dct:source), as useRulesetStatus asked it. Operaton is only read: a source is set when a deployment
  * is created, and the LDE backend, which deploys, passes none on yet.
  */
-function Deployment({ draft, update, of }) {
-  const [state, setState] = useState({ id: null, status: 'checking' });
-  useEffect(() => {
-    let live = true;
-    operatonEngine()
-      .then((engine) => deploymentOf(of.id, engine))
-      .then(
-        (deployment) => {
-          if (!live) return;
-          setState({ id: of.id, status: deployment ? 'found' : 'absent', deployment });
-          if (deployment && of.deployment?.url !== deployment.url)
-            update((d) => rememberRuleset(d, { ...registryRuleset(d, of.id), deployment }));
-        },
-        (error) => live && setState({ id: of.id, status: 'failed', error })
-      );
-    return () => {
-      live = false;
-    };
-    // the ruleset's id, not the record, which this very effect changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [of.id]);
-  const shown = state.id === of.id ? state : { status: 'checking' };
+function Deployment({ draft, state }) {
+  const shown = state ?? { status: 'checking' };
   if (shown.status === 'checking')
     return <p className="text-xs text-gray-500 mt-1">Asking Operaton for its deployment…</p>;
   if (shown.status === 'failed')
@@ -141,12 +120,150 @@ function Deployment({ draft, update, of }) {
   );
 }
 
-function Matrix({ draft }) {
+/**
+ * What the CPRMV API and Operaton say of the attached rulesets, asked once per ruleset while the
+ * tab is open, so Coverage can mark them and each ruleset's details show them:
+ * - `versions[id]`, whether a newer version is in effect, for every CPRMV ruleset and the
+ *   original of every local variant;
+ * - `deployments[id]`, the Operaton deployment of each DMN the service produces. Found, it is
+ *   kept with the ruleset, so the package records it (dct:source).
+ * Each is { status: 'checking' | 'newer' | 'current' | 'found' | 'absent' | 'failed', … }.
+ */
+function useRulesetStatus(draft, update) {
+  const org = organisationOf(draft);
+  const ids = attachedRulesetIds(draft);
+  const versionTargets = [
+    ...new Map(
+      ids
+        .map((id) => resolveRuleset(draft, id))
+        .map((r) => (r.variant ? registryRuleset(draft, r.implicitFrom) : r))
+        .filter((r) => r?.source === 'cprmv')
+        .map((r) => [r.id, r])
+    ).values(),
+  ];
+  const deploymentTargets = ids.filter((id) => {
+    const r = resolveRuleset(draft, id);
+    return (
+      r.source === 'cprmv' &&
+      !r.variant &&
+      deploymentRef(id) &&
+      rulesetsOf(draft, 'contractManagement', 'produces').some((a) => a.id === id)
+    );
+  });
+  const [versions, setVersions] = useState({});
+  const [deployments, setDeployments] = useState({});
+  const versionKey = `${org?.code} ${versionTargets.map((r) => r.id).join(' ')}`;
+  const deploymentKey = deploymentTargets.join(' ');
+  useEffect(() => {
+    let live = true;
+    for (const r of versionTargets)
+      // One from another service's package has its versions in that service's packages.
+      (r.fromPackage ? newerPackageRuleset : newerVersion)(r, { organisation: org }).then(
+        (newer) =>
+          live &&
+          setVersions((v) => ({ ...v, [r.id]: { status: newer ? 'newer' : 'current', newer } })),
+        (error) => live && setVersions((v) => ({ ...v, [r.id]: { status: 'failed', error } }))
+      );
+    return () => {
+      live = false;
+    };
+    // the ids, not the records, which change with every edit
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [versionKey]);
+  useEffect(() => {
+    let live = true;
+    for (const id of deploymentTargets)
+      operatonEngine()
+        .then((engine) => deploymentOf(id, engine))
+        .then(
+          (deployment) => {
+            if (!live) return;
+            setDeployments((v) => ({
+              ...v,
+              [id]: { status: deployment ? 'found' : 'absent', deployment },
+            }));
+            if (deployment && registryRuleset(draft, id)?.deployment?.url !== deployment.url)
+              update((d) => rememberRuleset(d, { ...registryRuleset(d, id), deployment }));
+          },
+          (error) => live && setDeployments((v) => ({ ...v, [id]: { status: 'failed', error } }))
+        );
+    return () => {
+      live = false;
+    };
+    // the ids, not the records, which this very effect changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deploymentKey]);
+  return { versions, deployments };
+}
+
+/** What Coverage marks on a ruleset: what needs the author's attention, in a sentence each. */
+function warningsOf(draft, id, status, conflicts) {
+  const r = resolveRuleset(draft, id);
+  const original = r.variant ? registryRuleset(draft, r.implicitFrom) : null;
+  const deployment = status.deployments[id];
+  return [
+    status.versions[(original ?? r).id]?.status === 'newer' && 'a newer version is in effect',
+    deployment?.status === 'found' &&
+      referenceOf(deployment.deployment, serviceIri(draft)) !== 'refers' &&
+      'its deployment does not refer to this service',
+    isForeign(draft, r) && 'another service’s: it needs a local variant',
+    r.testDeploy && 'a test deploy',
+    conflicts.some((c) => c.ids.includes(id)) && 'a conflict',
+  ].filter(Boolean);
+}
+
+/** An icon per USM process, also what a collapsed column shows. */
+const PROCESS_ICONS = { contractManagement: ScrollText, execution: Cog, support: LifeBuoy };
+
+/**
+ * A CPRMV id, shortened where it holds UUIDs (a DMN named by its Operaton deployment): each
+ * keeps its first and last four characters.
+ */
+export const shortId = (id) =>
+  id.replace(
+    /([0-9a-f]{4})[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{8}([0-9a-f]{4})/g,
+    '$1…$2'
+  );
+
+const pressable = (pressed) =>
+  `rounded px-1 -mx-1 text-left hover:bg-indigo-50 hover:text-indigo-800 cursor-pointer ${
+    pressed ? 'bg-indigo-100 text-indigo-900 ring-1 ring-indigo-300' : ''
+  }`;
+
+function Marker({ warnings }) {
+  if (!warnings.length) return null;
+  return (
+    <span
+      className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400 text-amber-950 text-[10px] font-bold ml-1"
+      title={warnings.join('; ')}
+    >
+      !<span className="sr-only">: {warnings.join('; ')}</span>
+    </span>
+  );
+}
+
+/**
+ * Echelon × USM process: where the attached rulesets sit, and where nothing does. Echelons,
+ * processes and rulesets select what the tab shows beneath it (`selection`); `warnings(id)` is
+ * what a ruleset is marked for. On a narrow screen a process column that is not selected shows
+ * its icon and a count only.
+ */
+function Coverage({ draft, selection, onSelect, warnings }) {
+  const toggle = (key, value) =>
+    onSelect({ ...selection, ruleset: null, [key]: selection[key] === value ? null : value });
+  const cellOf = (e, p) =>
+    rulesetsOf(draft, p)
+      .map((a) => ({ ...a, r: resolveRuleset(draft, a.id) }))
+      .filter((a) => a.r.echelon === e);
+  const marked = (attachments) => attachments.some((a) => warnings(a.id).length);
   return (
     <Section
       title="Coverage"
       hint="Echelon × USM process: where the attached rulesets sit, and where nothing does."
     >
+      <p className="text-sm text-gray-700 mb-2">
+        Click an echelon, a process or a ruleset to see its details.
+      </p>
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm border border-gray-200">
           <thead className="bg-gray-50">
@@ -154,59 +271,105 @@ function Matrix({ draft }) {
               <th scope="col" className="px-3 py-2 text-left font-medium text-gray-700">
                 Echelon
               </th>
-              {PROCESSES.map((p) => (
-                <th
-                  key={p.key}
-                  scope="col"
-                  className="px-3 py-2 text-left font-medium text-gray-700"
-                >
-                  {p.label}
-                </th>
-              ))}
+              {PROCESSES.map((p) => {
+                const Icon = PROCESS_ICONS[p.key];
+                const open = selection.process === p.key;
+                return (
+                  <th key={p.key} scope="col" className="px-3 py-2 text-left font-medium">
+                    <button
+                      type="button"
+                      aria-pressed={open}
+                      title={p.hint}
+                      className={`inline-flex items-center gap-1 ${pressable(open)}`}
+                      onClick={() => toggle('process', p.key)}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span className={open ? '' : 'sr-only md:not-sr-only'}>{p.label}</span>
+                      {marked(rulesetsOf(draft, p.key)) && (
+                        <Marker warnings={['see its rulesets']} />
+                      )}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {ECHELONS.map((e) => (
-              <tr key={e.key} className="border-t border-gray-200">
-                <th
-                  scope="row"
-                  className="px-3 py-2 text-left font-normal text-gray-700"
-                  title={e.hint}
-                >
-                  {e.label}
-                </th>
-                {PROCESSES.map((p) => {
-                  const here = rulesetsOf(draft, p.key)
-                    .map((a) => ({ ...a, r: resolveRuleset(draft, a.id) }))
-                    .filter((a) => a.r.echelon === e.key);
-                  return (
-                    <td key={p.key} className="px-3 py-2 align-top">
-                      {here.length === 0 ? (
-                        <span className="text-gray-300">–</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {here.map((a) => (
-                            <Badge
-                              key={`${a.id}-${a.role}`}
-                              color={a.role === 'produces' ? 'purple' : 'indigo'}
-                              title={`${a.role}: ${a.id}`}
+            {ECHELONS.map((e) => {
+              const open = selection.echelon === e.key;
+              const row = PROCESSES.flatMap((p) => cellOf(e.key, p.key));
+              return (
+                <tr key={e.key} className="border-t border-gray-200">
+                  <th scope="row" className="px-3 py-2 text-left font-normal">
+                    <button
+                      type="button"
+                      aria-pressed={open}
+                      title={e.hint}
+                      className={pressable(open)}
+                      onClick={() => toggle('echelon', e.key)}
+                    >
+                      {e.label}
+                      {marked(row) && <Marker warnings={['see its rulesets']} />}
+                    </button>
+                  </th>
+                  {PROCESSES.map((p) => {
+                    const here = cellOf(e.key, p.key);
+                    const collapsed = selection.process !== p.key;
+                    return (
+                      <td key={p.key} className="px-3 py-2 align-top">
+                        {here.length === 0 ? (
+                          <span className="text-gray-300">–</span>
+                        ) : (
+                          <>
+                            {collapsed && (
+                              <span className="md:hidden text-xs text-gray-600">{here.length}</span>
+                            )}
+                            <div
+                              className={`${collapsed ? 'hidden md:flex' : 'flex'} flex-wrap gap-1`}
                             >
-                              {shortLabel(a.r)}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+                              {here.map((a) => {
+                                const pressed = selection.ruleset === a.id;
+                                return (
+                                  <button
+                                    key={`${a.id}-${a.role}`}
+                                    type="button"
+                                    aria-pressed={pressed}
+                                    title={`${a.role}: ${a.id}`}
+                                    className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap cursor-pointer ${
+                                      a.role === 'produces'
+                                        ? 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+                                        : 'bg-indigo-100 text-indigo-800 hover:bg-indigo-200'
+                                    } ${pressed ? 'ring-2 ring-offset-1 ring-indigo-500' : ''}`}
+                                    onClick={() =>
+                                      onSelect({
+                                        echelon: null,
+                                        process: null,
+                                        ruleset: pressed ? null : a.id,
+                                      })
+                                    }
+                                  >
+                                    {shortLabel(a.r)} ·{' '}
+                                    <span className="font-mono ml-1">{shortId(a.id)}</span>
+                                    <Marker warnings={warnings(a.id)} />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       <p className="text-xs text-gray-500 mt-2">
         <Badge color="purple">produces</Badge> the process owns the ruleset ·{' '}
-        <Badge color="indigo">follows</Badge> the process operates under it
+        <Badge color="indigo">follows</Badge> the process operates under it ·{' '}
+        <Marker warnings={['needs attention']} /> needs attention: hover it to see why
       </p>
     </Section>
   );
@@ -244,25 +407,46 @@ function DependencyTree({ draft, ids, attached, seen = new Set(), depth = 0 }) {
   );
 }
 
-function RulesetRow({ attachment, draft, update, onRemove, onPublish }) {
-  const r = resolveRuleset(draft, attachment.id);
+/**
+ * Everything about one attached ruleset, collapsible: what it is, its versions and deployment,
+ * what it is based on, where it is attached, the outputs that conform to it, and what the
+ * Insight tab showed (its rules, parameters, concepts, conflicts and binding).
+ */
+function RulesetBlock({ draft, update, id, status, conflicts, warnings, engine, onPublish, open }) {
+  const r = resolveRuleset(draft, id);
   const method = methodOf(r);
   const original = r.variant ? registryRuleset(draft, r.implicitFrom) : null;
   const foreign = isForeign(draft, r);
   const attached = new Set(attachedRulesetIds(draft));
-  const removesVariant =
-    r.variant && attachment.process === 'contractManagement' && attachment.role === 'produces';
+  const attachments = draft.rulesets.filter((a) => a.id === id);
+  const produced = attachments.some((a) => a.role === 'produces');
+  const all = attachedRulesetIds(draft).map((x) => resolveRuleset(draft, x));
+  const own = conflicts.filter((c) => c.ids.includes(id));
   return (
-    <li className="py-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="font-medium text-gray-900">{r.title}</div>
-          <div className="font-mono text-xs text-gray-500 break-all">{r.id}</div>
+    <details
+      open={open}
+      className="mb-3 border border-gray-200 rounded"
+      aria-label={`${r.title} (${id})`}
+    >
+      <summary className="cursor-pointer px-3 py-2 text-sm">
+        <span className="font-semibold text-gray-800">{r.title}</span> <Badge>{kindOf(r)}</Badge>{' '}
+        {r.source === 'cprmv' ? (
+          <Badge color="green" title="Described by the CPRMV API">
+            CPRMV API
+          </Badge>
+        ) : (
+          <Badge color="amber">fixture</Badge>
+        )}{' '}
+        <span className="font-mono text-xs text-gray-500" title={id}>
+          {shortId(id)}
+        </span>{' '}
+        <span className="text-gray-500">{ruleCount(r)}</span>
+        <Marker warnings={warnings} />
+      </summary>
+      <div className="px-3 pb-3 space-y-3">
+        <div>
+          <div className="font-mono text-xs text-gray-500 break-all">{id}</div>
           <div className="flex flex-wrap gap-1 mt-1">
-            <Badge color={attachment.role === 'produces' ? 'purple' : 'indigo'}>
-              {attachment.role}
-            </Badge>
-            <Badge>{kindOf(r)}</Badge>
             <Badge title="Instrument (CPRMV method)">
               {method.label} · {method.instrument}
             </Badge>
@@ -270,11 +454,6 @@ function RulesetRow({ attachment, draft, update, onRemove, onPublish }) {
             {r.language && <Badge>{LANGUAGES[r.language].label}</Badge>}
             <Badge>valid from {r.validFrom}</Badge>
             <Badge color={r.status === 'published' ? 'green' : 'amber'}>{r.status}</Badge>
-            {r.source === 'cprmv' && (
-              <Badge color="green" title="Described by the CPRMV API">
-                CPRMV API
-              </Badge>
-            )}
             {r.testDeploy && (
               <Badge color="amber" title={`Deployed to ${r.testDeploy.tenantId}`}>
                 test deploy: removed after {r.testDeploy.ttlHours} hours
@@ -295,19 +474,18 @@ function RulesetRow({ attachment, draft, update, onRemove, onPublish }) {
           )}
           {r.source === 'cprmv' && !r.variant && (
             <Versions
-              draft={draft}
+              state={status.versions[id]}
               update={update}
               of={r}
               moveLabel="Every process that uses this version moves with it."
             />
           )}
-          {r.source === 'cprmv' &&
-            !r.variant &&
-            attachment.role === 'produces' &&
-            deploymentRef(r.id) && <Deployment draft={draft} update={update} of={r} />}
-          {original?.source === 'cprmv' && attachment.role === 'produces' && (
+          {r.source === 'cprmv' && !r.variant && produced && deploymentRef(id) && (
+            <Deployment draft={draft} state={status.deployments[id]} />
+          )}
+          {original?.source === 'cprmv' && produced && (
             <Versions
-              draft={draft}
+              state={status.versions[original.id]}
               update={update}
               of={original}
               moveLabel="The local variant would be based on it instead."
@@ -315,30 +493,95 @@ function RulesetRow({ attachment, draft, update, onRemove, onPublish }) {
           )}
           <DependencyTree draft={draft} ids={r.isBasedOn} attached={attached} />
         </div>
-        <div className="flex flex-col items-end gap-1 shrink-0">
+
+        <div>
+          <h4 className="text-sm font-medium text-gray-700">Attached to</h4>
+          <ul aria-label={`Attachments of ${id}`} className="text-sm">
+            {attachments.map((a) => {
+              const removesVariant =
+                r.variant && a.process === 'contractManagement' && a.role === 'produces';
+              return (
+                <li key={`${a.process}-${a.role}`} className="flex items-center gap-3 py-0.5">
+                  <span>
+                    {processByKey(a.process).label}{' '}
+                    <Badge color={a.role === 'produces' ? 'purple' : 'indigo'}>{a.role}</Badge>
+                  </span>
+                  <button
+                    type="button"
+                    className={dangerLink}
+                    onClick={() => update((d) => detachRuleset(d, a))}
+                    title={
+                      removesVariant ? 'Removes the local variant from every process' : undefined
+                    }
+                    aria-label={`Remove ${id} from ${processByKey(a.process).label}`}
+                  >
+                    Remove
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
           {onPublish && (
             <button
               type="button"
-              className="text-sm text-indigo-700 hover:underline"
+              className="text-sm text-indigo-700 hover:underline mt-1"
               onClick={() => onPublish(r.method)}
               title="Opens the tool to publish a new ruleset, with this ruleset's method chosen"
               aria-label={`Publish a new ${method.label} ruleset`}
             >
-              Publish…
+              Publish a new ruleset with this method…
             </button>
           )}
-          <button
-            type="button"
-            className={dangerLink}
-            onClick={onRemove}
-            title={removesVariant ? 'Removes the local variant from every process' : undefined}
-            aria-label={`Remove ${r.id} from ${processByKey(attachment.process).label}`}
-          >
-            Remove
-          </button>
         </div>
+
+        {PROCESSES.map((p) => (
+          <Outputs
+            key={p.key}
+            draft={draft}
+            update={update}
+            process={p.key}
+            which={(o) => o.conformsTo === id}
+            heading={`Outputs of ${p.label} that conform to it`}
+          />
+        ))}
+
+        <details>
+          <summary className="cursor-pointer text-sm font-medium text-gray-700">Rules</summary>
+          <div className="mt-1">
+            <Rules draft={draft} ruleset={r} rulesets={all} engine={engine} />
+          </div>
+        </details>
+        <details>
+          <summary className="cursor-pointer text-sm font-medium text-gray-700">Parameters</summary>
+          <div className="mt-1">
+            <ParameterTable ruleset={r} />
+          </div>
+        </details>
+        {r.concepts.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium text-gray-700">Concepts</h4>
+            <Concepts rulesets={[r]} />
+          </div>
+        )}
+        {own.length > 0 && (
+          <div>
+            <h4 className="text-sm font-medium text-gray-700">Conflicts</h4>
+            <ul className="list-disc ml-5 text-sm space-y-1">
+              {own.map((c) => (
+                <li key={c.key}>
+                  <Conflict conflict={c} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {r.echelon === 'Ontologic' && (
+          <p className="text-sm text-gray-700">
+            A binding: it says parameters with different names mean the same concept.
+          </p>
+        )}
       </div>
-    </li>
+    </details>
   );
 }
 
@@ -784,17 +1027,22 @@ function AddRuleset({ draft, update }) {
   );
 }
 
-/** A process's outputs: each conforms to a ruleset the process follows, or to none. */
-function Outputs({ draft, update, process }) {
+/**
+ * A process's outputs that `which` picks, editable: each conforms to a ruleset the process
+ * follows, or to none.
+ */
+function Outputs({ draft, update, process, which = () => true, heading }) {
   const followed = rulesetsOf(draft, process, 'follows').map((a) => a.id);
-  const outputs = draft.processes[process].outputs;
   const label = processByKey(process).label;
+  const outputs = draft.processes[process].outputs
+    .map((o, i) => ({ o, i }))
+    .filter(({ o }) => which(o));
   if (!outputs.length) return null;
   return (
-    <div className="mt-3">
-      <h4 className="text-sm font-medium text-gray-700">Outputs</h4>
-      <ul aria-label={`Outputs of ${label}`} className="divide-y divide-gray-100">
-        {outputs.map((o, i) => {
+    <div>
+      <h4 className="text-sm font-medium text-gray-700">{heading}</h4>
+      <ul aria-label={heading} className="divide-y divide-gray-100">
+        {outputs.map(({ o, i }) => {
           const field = (name) => `v2-output-${process}-${name}-${i}`;
           const set = (key, value) => update((d) => (d.processes[process].outputs[i][key] = value));
           return (
@@ -857,47 +1105,178 @@ function Outputs({ draft, update, process }) {
   );
 }
 
+const GROUPS = [
+  ['rulesets', 'Rulesets'],
+  ['conflicts', 'Conflicts'],
+  ['parameters', 'Parameters'],
+  ['concepts', 'Concepts'],
+  ['bindings', 'Bindings'],
+];
+
+/** The attached rulesets a Coverage selection picks; none while nothing is selected. */
+function selectedIds(draft, selection, all) {
+  const { echelon, process, ruleset } = selection;
+  if (!all && !echelon && !process && !ruleset) return [];
+  return attachedRulesetIds(draft).filter(
+    (id) =>
+      (!ruleset || id === ruleset) &&
+      (!echelon || resolveRuleset(draft, id).echelon === echelon) &&
+      (!process || rulesetsOf(draft, process).some((a) => a.id === id))
+  );
+}
+
+/** The selection in words, for the heading of what it shows. */
+function selectionLabel(draft, { echelon, process, ruleset }, all) {
+  if (ruleset) return resolveRuleset(draft, ruleset).title;
+  const parts = [
+    echelon && `the ${ECHELONS.find((e) => e.key === echelon).label.toLowerCase()} echelon`,
+    process && processByKey(process).label.toLowerCase(),
+  ].filter(Boolean);
+  return parts.length ? parts.join(' in ') : all ? 'all rulesets' : '';
+}
+
 /**
+ * The Rulesets tab (PLAN.md, phase 8): adding comes first; Coverage then selects what is shown
+ * beneath it, grouped by ruleset or by what the Insight tab used to list.
  * `onPublishRuleset(method)` opens the tool to publish a new ruleset. A ruleset the service
  * produces offers it where the editor has a module for its method; one it only follows is
  * another organisation's to publish.
  */
 export default function RulesetsTab({ draft, update, onPublishRuleset }) {
   const methods = usePublicationMethods();
-  const publishFor = (a) =>
+  const engine = useOperatonEngine();
+  const status = useRulesetStatus(draft, update);
+  const [selection, setSelection] = useState({ echelon: null, process: null, ruleset: null });
+  const [all, setAll] = useState(false);
+  const [group, setGroup] = useState('rulesets');
+  const attached = attachedRulesetIds(draft);
+  const conflicts = conflictsOf(draft, attached);
+  const warnings = (id) => warningsOf(draft, id, status, conflicts);
+  const ids = selectedIds(draft, selection, all);
+  const shown = ids.map((id) => resolveRuleset(draft, id));
+  const publishFor = (id) =>
     onPublishRuleset &&
-    a.role === 'produces' &&
-    publicationMethodFor(methods.list, resolveRuleset(draft, a.id).method)
+    draft.rulesets.some((a) => a.id === id && a.role === 'produces') &&
+    publicationMethodFor(methods.list, resolveRuleset(draft, id).method)
       ? onPublishRuleset
       : undefined;
+  const label = selectionLabel(draft, selection, all);
+  const processesShown = PROCESSES.filter(
+    (p) => (all || selection.process === p.key) && !selection.ruleset && !selection.echelon
+  );
   return (
     <div>
       <AddRuleset draft={draft} update={update} />
-      <Matrix draft={draft} />
-      {PROCESSES.map((p) => {
-        const attached = rulesetsOf(draft, p.key);
-        return (
-          <Section key={p.key} title={p.label} hint={p.hint}>
-            {attached.length === 0 ? (
-              <p className="text-sm text-gray-500">No rulesets attached.</p>
-            ) : (
-              <ul className="divide-y divide-gray-100">
-                {attached.map((a) => (
-                  <RulesetRow
-                    key={`${a.id}-${a.role}`}
-                    attachment={a}
-                    draft={draft}
-                    update={update}
-                    onRemove={() => update((d) => detachRuleset(d, a))}
-                    onPublish={publishFor(a)}
-                  />
+      <Coverage draft={draft} selection={selection} onSelect={setSelection} warnings={warnings} />
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
+          Show overview of all rulesets
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          Group by
+          <select
+            className="px-2 py-1 border border-gray-300 rounded"
+            value={group}
+            onChange={(e) => setGroup(e.target.value)}
+          >
+            {GROUPS.map(([key, text]) => (
+              <option key={key} value={key}>
+                {text}
+                {key === 'rulesets' ? ' (default)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!label ? (
+        <p className="text-sm text-gray-500">
+          Nothing selected. Click an echelon, a process or a ruleset in Coverage, or show the
+          overview of all rulesets.
+        </p>
+      ) : (
+        <section aria-label="Selected rulesets">
+          <h3 className="text-base font-semibold text-gray-900 mb-2">Showing {label}</h3>
+          {ids.length === 0 && group === 'rulesets' && (
+            <p className="text-sm text-gray-500 mb-3">No rulesets attached here.</p>
+          )}
+          {group === 'rulesets' && (
+            <>
+              {ids.map((id) => (
+                <RulesetBlock
+                  key={id}
+                  draft={draft}
+                  update={update}
+                  id={id}
+                  status={status}
+                  conflicts={conflicts}
+                  warnings={warnings(id)}
+                  engine={engine}
+                  onPublish={publishFor(id)}
+                  open={Boolean(selection.ruleset)}
+                />
+              ))}
+              {processesShown.map((p) => (
+                <Outputs
+                  key={p.key}
+                  draft={draft}
+                  update={update}
+                  process={p.key}
+                  which={(o) => !o.conformsTo}
+                  heading={`Outputs of ${p.label} that conform to no ruleset`}
+                />
+              ))}
+            </>
+          )}
+          {group === 'conflicts' &&
+            (conflictsOf(draft, ids).length ? (
+              <ul aria-label="Conflicts" className="list-disc ml-5 text-sm space-y-1">
+                {conflictsOf(draft, ids).map((c) => (
+                  <li key={c.key}>
+                    <Conflict conflict={c} />
+                  </li>
                 ))}
               </ul>
-            )}
-            <Outputs draft={draft} update={update} process={p.key} />
-          </Section>
-        );
-      })}
+            ) : (
+              <p className="text-sm text-green-800">None found.</p>
+            ))}
+          {group === 'parameters' &&
+            (shown.some((r) => r.parameters.length) ? (
+              shown
+                .filter((r) => r.parameters.length)
+                .map((r) => (
+                  <div key={r.id} className="mb-4">
+                    <h4 className="text-sm font-semibold text-gray-800 mb-1" title={r.id}>
+                      {r.title}{' '}
+                      <span className="font-normal text-gray-500">
+                        {processesOf(draft, r.id).join(', ')}
+                      </span>
+                    </h4>
+                    <ParameterTable ruleset={r} />
+                  </div>
+                ))
+            ) : (
+              <p className="text-sm text-gray-500">None: no ruleset here names parameters.</p>
+            ))}
+          {group === 'concepts' && <Concepts rulesets={shown} />}
+          {group === 'bindings' && (
+            <>
+              {shown.some((r) => r.echelon === 'Ontologic') ? (
+                <ul aria-label="Bindings" className="list-disc ml-5 text-sm">
+                  {shown
+                    .filter((r) => r.echelon === 'Ontologic')
+                    .map((r) => (
+                      <li key={r.id}>{r.title}</li>
+                    ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-gray-500">None attached here.</p>
+              )}
+              <ComposedInLde />
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 }

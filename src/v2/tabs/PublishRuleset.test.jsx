@@ -228,7 +228,12 @@ describe('publishing a new ruleset', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish as a test deploy' }));
     await screen.findByText(/Published as/);
     expect(publishDmn).toHaveBeenCalledWith(expect.anything(), { author: false });
-    expect(within(container).getAllByText('test deploy: removed after 48 hours')).toHaveLength(2);
+    fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
+    expect(within(container).getAllByText('test deploy: removed after 48 hours')).toHaveLength(1);
+    // Coverage marks it
+    expect(
+      within(container).getAllByRole('button', { name: /^Decision model .*a test deploy/ })
+    ).toHaveLength(2);
   });
 
   test('signed in without the role, where no test deploy is offered, nothing is published', async () => {

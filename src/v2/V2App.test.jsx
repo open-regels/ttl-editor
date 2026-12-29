@@ -106,15 +106,20 @@ describe('V2App', () => {
       screen.getByText(/has two versions of EXPL_thuisbatterij-nl_PLACEHOLDER/)
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Insight' }));
+    // the Rulesets tab lists it among the conflicts of what is shown
+    fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
+    fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'conflicts' } });
     expect(
-      within(screen.getByRole('tabpanel')).getAllByText(/two versions of EXPL_thuisbatterij-nl/)
+      within(screen.getByRole('list', { name: 'Conflicts' })).getAllByText(
+        /two versions of EXPL_thuisbatterij-nl/
+      )
     ).not.toHaveLength(0);
   });
 
   test('the PRA readiness on the Channels tab follows the attached explanations', () => {
     render(<V2App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
+    fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Remove EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1 from Execution',
@@ -185,7 +190,6 @@ describe('V2App', () => {
       'Service',
       'Channels',
       'Rulesets',
-      'Insight',
     ]);
   });
 
@@ -204,6 +208,7 @@ describe('V2App', () => {
   test('a ruleset the service produces offers to publish a new one with its method', async () => {
     render(<V2App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
+    fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
     // the decision model it produces; the regulation it follows, and the explanations, whose
     // method no module serves, offer nothing
     const links = await screen.findAllByRole('button', { name: /^Publish a new .* ruleset$/ });
@@ -401,12 +406,10 @@ describe('V2App', () => {
 
   test('every tab renders', () => {
     render(<V2App />);
-    for (const name of ['Rulesets', 'Channels', 'Insight', 'Service']) {
+    for (const name of ['Rulesets', 'Channels', 'Service']) {
       fireEvent.click(screen.getByRole('tab', { name }));
       expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
     }
-    fireEvent.click(screen.getByRole('tab', { name: 'Insight' }));
-    expect(screen.getByRole('heading', { name: 'Parameters' })).toBeInTheDocument();
   });
 });
 

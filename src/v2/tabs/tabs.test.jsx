@@ -16,8 +16,7 @@ import {
 } from '../repository';
 import { BUILT_IN_TOP, loadTopList } from '../themes';
 import ChannelsTab from './ChannelsTab';
-import InsightTab from './InsightTab';
-import RulesetsTab from './RulesetsTab';
+import RulesetsTab, { shortId } from './RulesetsTab';
 import ServiceTab from './ServiceTab';
 
 /** Renders one tab on a draft, the way V2App does, and exposes the draft. */
@@ -37,6 +36,12 @@ function Harness({ Tab, initial }) {
   );
 }
 
+/** The Rulesets tab with the overview of all rulesets shown, as the tests of its rulesets need. */
+const renderRulesets = (Tab, mutate) => {
+  const view = renderTab(Tab, mutate);
+  fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
+  return view;
+};
 const draftNow = () => JSON.parse(screen.getByLabelText('draft').textContent);
 const renderTab = (Tab, mutate = () => {}) => {
   const initial = exampleDraft();
@@ -499,7 +504,7 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
     ]);
     latestDescriptionId.mockResolvedValueOnce('PS_pv24_zon_2026-01-01_2');
     lookUpPackageRuleset.mockResolvedValueOnce(zonDmn());
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     const service = await screen.findByLabelText('A service in the service model repository');
     expect(
       within(service)
@@ -538,7 +543,7 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
     ]);
     latestDescriptionId.mockResolvedValueOnce('PS_pv24_zon_2026-01-01_2');
     lookUpPackageRuleset.mockResolvedValueOnce(zonDmn());
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     await screen.findByLabelText('A service in the service model repository');
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'zon' } });
     const list = screen.getByRole('list', { name: 'Rulesets to choose from' });
@@ -568,7 +573,7 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
     cachedRepositoryServices.mockResolvedValueOnce([
       listed(ZON, 'Subsidie zonnepanelen', [ZON_DMN]),
     ]);
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     fireEvent.change(await screen.findByLabelText('A service in the service model repository'), {
       target: { value: ZON },
     });
@@ -582,7 +587,7 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
 
   test('is not offered while the repository holds no other service, or cannot be read', async () => {
     cachedRepositoryServices.mockRejectedValueOnce(new Error('offline'));
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     await waitFor(() => expect(cachedRepositoryServices).toHaveBeenCalled());
     expect(
       screen.queryByLabelText('A service in the service model repository')
@@ -593,7 +598,7 @@ describe('RulesetsTab, a ruleset of another service in the service model reposit
     newerPackageRuleset.mockResolvedValueOnce(
       zonDmn('DMN1.3_ZON_2026-06-01_1', 'PS_pv24_zon_2026-06-01_1')
     );
-    renderTab(RulesetsTab, (d) => {
+    renderRulesets(RulesetsTab, (d) => {
       rememberRuleset(d, zonDmn());
       attachRuleset(d, ZON_DMN, 'execution', 'follows');
     });
@@ -647,7 +652,7 @@ describe('RulesetsTab, a DMN this service produces that is deployed in Operaton 
 
   test('one without a service context says so, and what a redeploy would set', async () => {
     deploymentOf.mockResolvedValueOnce(deployed(null));
-    renderTab(RulesetsTab, produced);
+    renderRulesets(RulesetsTab, produced);
     expect(screen.getByText('Asking Operaton for its deployment…')).toBeInTheDocument();
     const note = await deploymentNote();
     expect(note).toHaveTextContent(
@@ -660,7 +665,7 @@ describe('RulesetsTab, a DMN this service produces that is deployed in Operaton 
 
   test('one whose source names something else, such as the modeler it came from', async () => {
     deploymentOf.mockResolvedValueOnce(deployed('Camunda Modeler'));
-    renderTab(RulesetsTab, produced);
+    renderRulesets(RulesetsTab, produced);
     expect(await deploymentNote()).toHaveTextContent(
       'with the source Camunda Modeler, not this service.'
     );
@@ -668,20 +673,20 @@ describe('RulesetsTab, a DMN this service produces that is deployed in Operaton 
 
   test('one that refers to this service says so', async () => {
     deploymentOf.mockResolvedValueOnce(deployed(OWN));
-    renderTab(RulesetsTab, produced);
+    renderRulesets(RulesetsTab, produced);
     expect(await screen.findByText(/which refers to this service/)).toHaveTextContent(
       'Deployed in Operaton as dynamischeSubsidie-dashboard (d1), which refers to this service. The package records the deployment as its source.'
     );
   });
 
   test('says when Operaton holds no deployment of it, or cannot be asked', async () => {
-    renderTab(RulesetsTab, produced);
+    renderRulesets(RulesetsTab, produced);
     expect(await screen.findByText('Operaton holds no deployment of it.')).toBeInTheDocument();
   });
 
   test('says when Operaton cannot be asked', async () => {
     deploymentOf.mockRejectedValueOnce(new Error('Operaton answered 503'));
-    renderTab(RulesetsTab, produced);
+    renderRulesets(RulesetsTab, produced);
     expect(
       await screen.findByText(
         'Operaton could not be asked for its deployment: Operaton answered 503.'
@@ -690,14 +695,14 @@ describe('RulesetsTab, a DMN this service produces that is deployed in Operaton 
   });
 
   test('a DMN the service follows, or a fixture, is not asked about', () => {
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     expect(screen.queryByText('Asking Operaton for its deployment…')).not.toBeInTheDocument();
   });
 });
 
 describe('RulesetsTab', () => {
   test('marks a dependency that is not attached, a draft, and a ruleset attached directly', () => {
-    renderTab(RulesetsTab, (d) => {
+    renderRulesets(RulesetsTab, (d) => {
       d.rulesets = d.rulesets.filter((r) => !r.id.startsWith('CVDR'));
       attach(d, 'QA_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1', 'contractManagement', 'produces');
       attach(d, ISDE);
@@ -708,25 +713,25 @@ describe('RulesetsTab', () => {
   });
 
   test('a local variant says what it reuses, and its original is referenced', () => {
-    renderTab(RulesetsTab, reuseIsde);
-    expect(screen.getAllByText('local variant')).toHaveLength(2);
+    renderRulesets(RulesetsTab, reuseIsde);
+    expect(screen.getAllByText('local variant')).toHaveLength(1);
     expect(
       screen.getAllByText(/by A national organisation \(fictional\)\. Same method/)
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(screen.getAllByText('another service: referenced').length).toBeGreaterThan(0);
   });
 
   test('another organisation reusing the province’s model names the province', () => {
-    renderTab(RulesetsTab, (d) => {
+    renderRulesets(RulesetsTab, (d) => {
       d.organisation = organisationByIri('https://identifier.overheid.nl/tooi/id/gemeente/gm0344');
       d.rulesets = [];
       attachRuleset(d, 'DMN1.3_PLACEHOLDER_2026-03-01_1', 'execution', 'follows');
     });
-    expect(screen.getAllByText(/by Provincie Flevoland\./)).toHaveLength(2);
+    expect(screen.getAllByText(/by Provincie Flevoland\./)).toHaveLength(1);
   });
 
   test('attaching a ruleset of another service creates a local variant', () => {
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
     fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
     expect(screen.getByRole('note')).toHaveTextContent('Execution follows it.');
@@ -749,7 +754,7 @@ describe('RulesetsTab', () => {
   });
 
   test('removing what contract management produces of a variant removes it everywhere', () => {
-    renderTab(RulesetsTab, reuseIsde);
+    renderRulesets(RulesetsTab, reuseIsde);
     expect(
       screen.getByRole('button', { name: `Remove ${VARIANT} from Contract management` })
     ).toHaveAttribute('title', 'Removes the local variant from every process');
@@ -761,14 +766,14 @@ describe('RulesetsTab', () => {
   });
 
   test('nothing can be attached before the organisation is chosen', () => {
-    renderTab(RulesetsTab, (d) => (d.organisation = null));
+    renderRulesets(RulesetsTab, (d) => (d.organisation = null));
     fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     expect(screen.getByRole('button', { name: 'Attach' })).toBeDisabled();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   test('contract management can produce or follow; a new process starts at follows', () => {
-    renderTab(RulesetsTab, (d) => (d.rulesets = []));
+    renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
     fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     fireEvent.click(screen.getByLabelText('Contract management'));
@@ -794,7 +799,7 @@ describe('RulesetsTab', () => {
     const lelystad = organisationByIri('https://identifier.overheid.nl/tooi/id/gemeente/gm0995');
 
     test('a regulation offers the newer version in effect; moving changes every use of it', async () => {
-      renderTab(RulesetsTab);
+      renderRulesets(RulesetsTab);
       const note = await screen.findByRole('note');
       expect(note).toHaveTextContent(
         'A newer version is in effect: CVDR750157_2, valid from 2026-10-01. Every process that uses this version moves with it.'
@@ -814,7 +819,7 @@ describe('RulesetsTab', () => {
 
     test('says so when the API cannot tell whether a newer version is in effect', async () => {
       newerVersion.mockRejectedValueOnce(new Error('the CPRMV API answered 503'));
-      renderTab(RulesetsTab);
+      renderRulesets(RulesetsTab);
       expect(
         await screen.findByText(
           'The CPRMV API could not say whether a newer version is in effect: the CPRMV API answered 503.'
@@ -823,7 +828,7 @@ describe('RulesetsTab', () => {
     });
 
     test('a local variant offers to be based on the newer version of its original', async () => {
-      renderTab(RulesetsTab, (d) => {
+      renderRulesets(RulesetsTab, (d) => {
         d.organisation = structuredClone(lelystad);
         d.rulesets = [];
         attachRuleset(d, 'CVDR750157_1', 'execution', 'follows');
@@ -842,7 +847,7 @@ describe('RulesetsTab', () => {
         title: 'Een andere regeling',
       };
       lookUpRuleset.mockResolvedValueOnce(live);
-      renderTab(RulesetsTab, (d) => (d.rulesets = []));
+      renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
       fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'CVDR999_1' } });
       fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
       expect(screen.getByText('Asking the CPRMV API for CVDR999_1…')).toHaveAttribute(
@@ -875,7 +880,7 @@ describe('RulesetsTab', () => {
         source: 'cprmv',
       };
       lookUpRuleset.mockResolvedValueOnce(own);
-      renderTab(RulesetsTab, (d) => (d.rulesets = []));
+      renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
       fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: own.id } });
       fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
       await screen.findByText(`The CPRMV API describes ${own.id}, valid from 2026-03-01.`);
@@ -887,7 +892,7 @@ describe('RulesetsTab', () => {
     });
 
     test('a look-up the API cannot answer says why, and the Enter key looks up too', async () => {
-      renderTab(RulesetsTab);
+      renderRulesets(RulesetsTab);
       const input = screen.getByLabelText('Ruleset');
       fireEvent.keyDown(input, { key: 'Enter' });
       expect(lookUpRuleset).not.toHaveBeenCalled();
@@ -904,14 +909,14 @@ describe('RulesetsTab', () => {
   });
 
   test('a ruleset is not attached twice to one process', () => {
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     fireEvent.click(screen.getByRole('button', { name: /Beslismodel subsidie thuisbatterij/ }));
     expect(screen.getByText('Already attached to this process.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Attach/ })).toBeDisabled();
   });
 
   test('an output of execution conforms to a ruleset, which execution then follows', () => {
-    renderTab(RulesetsTab, (d) => (d.rulesets = []));
+    renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
     fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
     fireEvent.click(screen.getByLabelText(/produces it: an output/));
@@ -947,7 +952,7 @@ describe('RulesetsTab', () => {
   });
 
   test('an output of support conforms to no ruleset when none is chosen', () => {
-    renderTab(RulesetsTab, (d) => (d.rulesets = []));
+    renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
     fireEvent.click(screen.getByLabelText('Support'));
     fireEvent.click(screen.getByLabelText(/produces it: an output/));
     expect(
@@ -960,12 +965,14 @@ describe('RulesetsTab', () => {
     ]);
     expect(draftNow().rulesets).toEqual([]);
     // listed under its process, with what support follows to conform to
-    expect(screen.getByRole('list', { name: 'Outputs of Support' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('list', { name: 'Outputs of Support that conform to no ruleset' })
+    ).toBeInTheDocument();
   });
 
   test('outputs are edited and removed under their process', () => {
-    renderTab(RulesetsTab);
-    const list = screen.getByRole('list', { name: 'Outputs of Execution' });
+    renderRulesets(RulesetsTab);
+    const list = screen.getByRole('list', { name: 'Outputs of Execution that conform to it' });
     fireEvent.change(within(list).getByLabelText('Identifier'), { target: { value: 'besluit' } });
     fireEvent.change(within(list).getByLabelText(/Short description/), {
       target: { value: 'Besluit' },
@@ -974,15 +981,19 @@ describe('RulesetsTab', () => {
     expect(draftNow().processes.execution.outputs).toEqual([
       { id: 'besluit', title: 'Besluit', conformsTo: null },
     ]);
+    // conforming to nothing, it is listed under its process
+    const none = screen.getByRole('list', {
+      name: 'Outputs of Execution that conform to no ruleset',
+    });
     fireEvent.click(
-      within(list).getByRole('button', { name: 'Remove the output besluit of Execution' })
+      within(none).getByRole('button', { name: 'Remove the output besluit of Execution' })
     );
     expect(draftNow().processes.execution.outputs).toEqual([]);
-    expect(screen.queryByRole('list', { name: 'Outputs of Execution' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: /^Outputs of Execution/ })).not.toBeInTheDocument();
   });
 
   test('with nothing typed, the list holds what the package uses and what that is based on', () => {
-    renderTab(RulesetsTab);
+    renderRulesets(RulesetsTab);
     const list = screen.getByRole('list', { name: 'Rulesets to choose from' });
     expect(within(list).getByText('In this package')).toBeInTheDocument();
     expect(within(list).queryByText('Example fixtures')).not.toBeInTheDocument();
@@ -1079,26 +1090,39 @@ describe('ChannelsTab', () => {
   });
 });
 
-describe('InsightTab', () => {
+describe('RulesetsTab: what the Insight tab showed', () => {
+  const showAll = () => fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
+  const groupBy = (value) =>
+    fireEvent.change(screen.getByLabelText('Group by'), { target: { value } });
+  const block = (title) => screen.getByRole('group', { name: new RegExp(`^${title} \\(`) });
+
   test('the example’s only conflict: two fixed values with no concept to say what they mean', () => {
-    renderTab(InsightTab);
+    renderTab(RulesetsTab);
+    showAll();
+    groupBy('conflicts');
     expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
-      /^2 parameters have no source: no concept says what they mean\.$/
+      /^2 parameters of Beslismodel subsidie thuisbatterij have no source: no concept says what they mean\.$/
     );
   });
 
   test('without parameters there are no conflicts', () => {
-    renderTab(InsightTab, (d) => (d.rulesets = d.rulesets.filter((a) => a.id === 'CVDR750157_1')));
+    renderTab(RulesetsTab, (d) => (d.rulesets = d.rulesets.filter((a) => a.id === 'CVDR750157_1')));
+    showAll();
+    groupBy('conflicts');
     expect(screen.getByText('None found.')).toBeInTheDocument();
-    expect(screen.getByText('None: no attached ruleset names parameters.')).toBeInTheDocument();
+    groupBy('parameters');
+    expect(screen.getByText('None: no ruleset here names parameters.')).toBeInTheDocument();
+    groupBy('concepts');
     expect(
-      screen.getByText('None published yet: no attached semantic ruleset gives concepts.')
+      screen.getByText('None published yet: no semantic ruleset here gives concepts.')
     ).toBeInTheDocument();
-    expect(screen.getByText('None attached.')).toBeInTheDocument();
+    groupBy('bindings');
+    expect(screen.getByText('None attached here.')).toBeInTheDocument();
   });
 
   test('rules show the rule they are based on, and the rules that use them', () => {
-    renderTab(InsightTab);
+    renderTab(RulesetsTab);
+    showAll();
     expect(
       screen.getAllByText(
         (_, el) =>
@@ -1116,10 +1140,11 @@ describe('InsightTab', () => {
   });
 
   test('a rule that does not say what it is based on is marked; a variant has its rules implicitly', () => {
-    renderTab(InsightTab, (d) => {
+    renderTab(RulesetsTab, (d) => {
       attach(d, ISDE);
       reuseIsde(d);
     });
+    showAll();
     expect(screen.getByText('no source given')).toBeInTheDocument();
     expect(
       screen.getByText(/All the rules of Beslismodel investeringssubsidie/)
@@ -1139,21 +1164,24 @@ describe('InsightTab', () => {
     };
 
     test('its parameters: names where the tree gives them, ids where it does not', () => {
-      renderTab(InsightTab, withLive);
+      renderTab(RulesetsTab, withLive);
+      showAll();
       const row = (name) => screen.getByRole('row', { name: new RegExp(`^${name} `) });
       expect(row('aanvragerFailliet')).toHaveTextContent(
         /^aanvragerFailliet\s*inputnot givenno sourceRechtOpSubsidieThuisbatterij/
       );
       expect(row('Output_RechtOpSubsidie')).toHaveTextContent(/id: name not given\s*output/);
       expect(row('Output_Constanten_SubsidieMinimum')).toHaveTextContent('fixed value');
+      groupBy('conflicts');
       expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
-        '13 parameters have no source'
+        `11 parameters of ${live.title} have no source`
       );
     });
 
     test('its rules: decisions without a source are marked, the parts nested', async () => {
-      renderTab(InsightTab, withLive);
-      const rules = screen.getByRole('group', { name: live.title });
+      renderTab(RulesetsTab, withLive);
+      showAll();
+      const rules = block(live.title);
       expect(within(rules).getByText('CPRMV API')).toBeInTheDocument();
       expect(within(rules).getAllByText('no source given')).toHaveLength(2);
       expect(
@@ -1166,16 +1194,26 @@ describe('InsightTab', () => {
     });
 
     test('without the API’s methods a decision model has no change link', async () => {
-      loadMethods.mockRejectedValueOnce(new Error('offline'));
-      renderTab(InsightTab, withLive);
-      const rules = screen.getByRole('group', { name: live.title });
+      loadMethods.mockRejectedValue(new Error('offline'));
+      renderTab(RulesetsTab, withLive);
+      showAll();
+      const rules = block(live.title);
       await waitFor(() => expect(loadMethods).toHaveBeenCalled());
       expect(within(rules).queryByRole('link', { name: /Change it in Operaton/ })).toBeNull();
+      loadMethods.mockReset();
+      loadMethods.mockImplementation(
+        async () => (await import('../fixtures/cprmv-answers.json')).default.publicationMethods
+      );
     });
   });
 
-  test('a ruleset attached to two processes has one parameter table, naming both', () => {
-    renderTab(InsightTab);
+  test('a ruleset attached to two processes has one block, and one parameter table naming both', () => {
+    renderTab(RulesetsTab);
+    showAll();
+    expect(
+      screen.getAllByRole('group', { name: /^Beslismodel subsidie thuisbatterij \(/ })
+    ).toHaveLength(1);
+    groupBy('parameters');
     expect(screen.getAllByRole('table', { name: /^Parameters of / })).toHaveLength(1);
     expect(
       screen.getByRole('heading', { name: /^Beslismodel subsidie thuisbatterij/ })
@@ -1183,20 +1221,19 @@ describe('InsightTab', () => {
   });
 
   test('a legal source links to its publication; a fixture to nothing', () => {
-    renderTab(InsightTab);
-    const regulation = screen.getByRole('group', {
-      name: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
-    });
+    renderTab(RulesetsTab);
+    showAll();
+    const regulation = block('Nadere regels Subsidie Thuisbatterij Provincie Flevoland');
     expect(
       within(regulation).getByRole('link', { name: /Change it in its publication/ })
     ).toHaveAttribute('href', 'https://lokaleregelgeving.overheid.nl/CVDR750157/1');
-    const model = screen.getByRole('group', { name: 'Beslismodel subsidie thuisbatterij' });
+    const model = block('Beslismodel subsidie thuisbatterij');
     expect(within(model).getByText('fixture')).toBeInTheDocument();
     expect(within(model).queryByRole('link')).not.toBeInTheDocument();
   });
 
   test('a binding ruleset is listed', () => {
-    renderTab(InsightTab, (d) => {
+    renderTab(RulesetsTab, (d) => {
       d.registry.BIND_1 = {
         ...rulesetById('CVDR750157_2'),
         id: 'BIND_1',
@@ -1206,7 +1243,10 @@ describe('InsightTab', () => {
       };
       attach(d, 'BIND_1');
     });
-    expect(screen.getByText('Koppeling begrippen')).toBeInTheDocument();
+    showAll();
+    expect(within(block('Koppeling begrippen')).getByText(/A binding:/)).toBeInTheDocument();
+    groupBy('bindings');
+    expect(screen.getByRole('list', { name: 'Bindings' })).toHaveTextContent('Koppeling begrippen');
     expect(screen.getByRole('link', { name: 'Linked Data Explorer' })).toHaveAttribute(
       'href',
       'https://linkeddata.open-regels.nl/'
@@ -1214,9 +1254,101 @@ describe('InsightTab', () => {
   });
 
   test('a concept named by two parameters without a binding is a conflict', () => {
-    renderTab(InsightTab, reuseIsde);
+    renderTab(RulesetsTab, reuseIsde);
+    showAll();
+    groupBy('conflicts');
     expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
       'Concept aanschafprijs appears as aanschafprijs and aanschafkosten'
     );
+    groupBy('concepts');
+    expect(screen.getByText('aanschafprijs')).toBeInTheDocument();
+  });
+});
+
+describe('RulesetsTab: Coverage selects what is shown', () => {
+  const selected = () =>
+    screen.queryAllByRole('group', { name: / \(/ }).map((g) => g.getAttribute('aria-label'));
+  const pressed = (name) => screen.getByRole('button', { name, pressed: true });
+
+  test('nothing is shown until something is selected', () => {
+    renderTab(RulesetsTab);
+    expect(screen.getByText(/^Nothing selected\./)).toBeInTheDocument();
+    expect(
+      screen.getByText('Click an echelon, a process or a ruleset to see its details.')
+    ).toBeInTheDocument();
+    expect(selected()).toEqual([]);
+    expect(screen.getByLabelText('Show overview of all rulesets')).not.toBeChecked();
+  });
+
+  test('an echelon, a process, both, and again to clear', () => {
+    renderTab(RulesetsTab);
+    fireEvent.click(screen.getByRole('button', { name: /^Logic/ }));
+    expect(screen.getByRole('heading', { name: 'Showing the logic echelon' })).toBeInTheDocument();
+    expect(selected()).toEqual([
+      'Beslismodel subsidie thuisbatterij (DMN1.3_PLACEHOLDER_2026-03-01_1)',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: /^Natural/ }));
+    expect(selected()).toEqual([
+      'Nadere regels Subsidie Thuisbatterij Provincie Flevoland (CVDR750157_1)',
+    ]);
+    // with a process: what sits in both
+    fireEvent.click(screen.getByRole('button', { name: /^Execution/ }));
+    expect(
+      screen.getByRole('heading', { name: 'Showing the natural echelon in execution' })
+    ).toBeInTheDocument();
+    expect(selected()).toEqual([]);
+    expect(screen.getByText('No rulesets attached here.')).toBeInTheDocument();
+    fireEvent.click(pressed(/^Natural/));
+    expect(selected()).toHaveLength(3);
+    fireEvent.click(pressed(/^Execution/));
+    expect(screen.getByText(/^Nothing selected\./)).toBeInTheDocument();
+  });
+
+  test('a ruleset badge shows that ruleset, opened, and again to clear', () => {
+    renderTab(RulesetsTab);
+    const badge = screen.getAllByRole('button', { name: /^Legal source \(nl\) · CVDR750157_1/ })[0];
+    fireEvent.click(badge);
+    const block = screen.getByRole('group', { name: /CVDR750157_1/ });
+    expect(block).toHaveAttribute('open');
+    expect(
+      screen.getByRole('heading', {
+        name: 'Showing Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
+      })
+    ).toBeInTheDocument();
+    fireEvent.click(pressed(/^Legal source \(nl\) · CVDR750157_1/));
+    expect(screen.getByText(/^Nothing selected\./)).toBeInTheDocument();
+  });
+
+  test('a process shows the outputs of it that conform to no ruleset', () => {
+    renderTab(RulesetsTab, (d) =>
+      d.processes.support.outputs.push({ id: 'antwoord', title: '', conformsTo: null })
+    );
+    fireEvent.click(
+      within(screen.getByRole('columnheader', { name: /Support/ })).getByRole('button')
+    );
+    expect(
+      screen.getByRole('list', { name: 'Outputs of Support that conform to no ruleset' })
+    ).toBeInTheDocument();
+  });
+
+  test('what needs attention is marked on the badge and its headers', () => {
+    renderTab(RulesetsTab);
+    // the decision model's parameters have no source: a conflict
+    expect(
+      screen.getAllByRole('button', {
+        name: /^Decision model \(nl\) · DMN1.3_PLACEHOLDER.*a conflict$/,
+      })
+    ).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^Logic!: see its rulesets/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Natural$/ })).toBeInTheDocument();
+  });
+
+  test('ids named by an Operaton deployment are shortened, keeping each UUID’s ends', () => {
+    expect(
+      shortId(
+        'DMN1.3_4edd50ee-f951-11f1-938d-9ede454954c0R4edd50f3-f951-11f1-938d-9ede454954c0_2026-12-28_1'
+      )
+    ).toBe('DMN1.3_4edd…54c0R4edd…54c0_2026-12-28_1');
+    expect(shortId('CVDR750157_1')).toBe('CVDR750157_1');
   });
 });
