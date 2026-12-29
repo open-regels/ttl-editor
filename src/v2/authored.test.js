@@ -1,5 +1,6 @@
 import { authorRuleset, isPackaged, parseFile, replaceFile, rulesFromFile } from './authored';
-import { exampleDraft, resolveRuleset } from './model';
+import { exampleDraft } from './fixtures/example';
+import { resolveRuleset } from './model';
 import { packageFiles, zipPackage } from './package';
 import { PackageError, readPackage, unzipPackage } from './read';
 
@@ -117,12 +118,13 @@ describe('a ruleset the package holds', () => {
   test('a package without its file, or with a file that is not JSON, cannot be opened', () => {
     const { draft, id } = authored();
     const files = packageFiles(draft, 'none', { [id]: draft.registry[id].raw });
-    expect(() => readPackage(files.filter((f) => f.kind !== 'raw'))).toThrow(
+    const file = `rulesets/${id}.json`;
+    expect(() => readPackage(files.filter((f) => f.path !== file))).toThrow(
       new PackageError(`The package has the RDF of ${id}, but not its file.`)
     );
     expect(() =>
-      readPackage(files.map((f) => (f.kind === 'raw' ? { ...f, content: '{' } : f)))
-    ).toThrow(`rulesets/${id}.json is not valid JSON`);
+      readPackage(files.map((f) => (f.path === file ? { ...f, content: '{' } : f)))
+    ).toThrow(`${file} is not valid JSON`);
   });
 
   test('its file can be replaced, and its rules follow', () => {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { initAuth, signIn } from '../../utils/auth';
 import { loadMethods, lookUpRuleset, publicationMethods } from '../cprmv';
-import { METHODS, PACKAGED } from '../fixtures/registry';
+import { METHODS, PACKAGED } from '../methods';
 import { attachRuleset, organisationOf, rememberRuleset, serviceIri } from '../model';
 import { publishable } from '../publishers';
 import {

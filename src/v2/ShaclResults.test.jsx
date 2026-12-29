@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { exampleDraft } from './model';
+import { exampleDraft } from './fixtures/example';
 import ShaclResults from './ShaclResults';
 
 const shacl = vi.hoisted(() => ({ fail: false }));

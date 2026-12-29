@@ -10,11 +10,11 @@ import {
   CheckCircle,
   Database,
   Download,
+  FilePlus,
   FileText,
   FolderOpen,
   Image,
   Info,
-  RotateCcw,
   Send,
   Upload,
   X,
@@ -26,7 +26,7 @@ import { InvalidateForm } from './Invalidate';
 import {
   addedRequires,
   descriptionVersionId,
-  exampleDraft,
+  emptyDraft,
   organisationOf,
   rememberRuleset,
   unknownRulesetIds,
@@ -289,7 +289,7 @@ function AboutDialog({ onClose }) {
         <p>
           Phase 4 made the Rulesets tab live: a ruleset is added by its CPRMV id or a reference, and
           its title, method, echelon, validity and rules come from the CPRMV API, which also says
-          when a newer version is in effect. The example&apos;s regulation is the real one.
+          when a newer version is in effect.
         </p>
         <p>
           Phase 4b added the publisher modules: a ruleset that does not exist yet is published with
@@ -334,15 +334,12 @@ function AboutDialog({ onClose }) {
           is by default.
         </p>
         <p>
-          <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
-          yet (the decision model and the PRA&apos;s explanations), and their rules, parameters and
-          concepts. Their ids carry _PLACEHOLDER. Nothing is saved in the browser. The Europass
-          channel types are real, as a copy.
-        </p>
-        <p>
-          With the example unchanged, the Turtle on the right is the same graph as
-          examples/v2/service-description.ttl, which validates against CPRMV 0.4.4 and CPSV-AP
-          3.2.0. Terms under cprmvp: are proposals to CPRMV, not part of it.
+          The editor opens empty and offers the services of the service model repository as
+          examples, each built from published rulesets only: Thuisbatterij, Zorgtoeslag 2026,
+          Loonheffingen PA, ISDE and Dakisolatie. The fictional rulesets of earlier phases are only
+          in the tests. A ruleset fetched outside a service model context is owned by the competent
+          authority its publication names. Nothing is saved in the browser. The Europass channel
+          types are real, as a copy. Terms under cprmvp: are proposals to CPRMV, not part of it.
         </p>
         <p>
           The current editor is unchanged, at the same address without ?v2. The changelog moves here
@@ -353,8 +350,31 @@ function AboutDialog({ onClose }) {
   );
 }
 
-export default function V2App() {
-  const [draft, setDraft] = useState(exampleDraft);
+/** Whether the editor shows the draft it opened with, untouched: it then offers the examples. */
+const untouched = (draft) =>
+  !draft.organisation && !draft.title.nl && !draft.title.en && !draft.rulesets.length;
+
+/** Start from an example: the services of the service model repository, above an empty draft. */
+function StartPanel({ onOpen }) {
+  return (
+    <section
+      aria-labelledby="v2-start"
+      className="mb-6 p-4 rounded-lg border border-blue-200 bg-blue-50"
+    >
+      <h2 id="v2-start" className="text-lg font-semibold text-gray-900 mb-1">
+        Start from an example
+      </h2>
+      <OpenRepositoryForm
+        onOpen={onOpen}
+        intro="The services in the service model repository, as the CPRMV API lists them for today. Open one to edit its latest description version, or describe a new service below."
+      />
+    </section>
+  );
+}
+
+/** The v2 editor. `initialDraft` makes the draft it opens with: an empty one, but for the tests. */
+export default function V2App({ initialDraft = emptyDraft }) {
+  const [draft, setDraft] = useState(initialDraft);
   const [tab, setTab] = useState('service');
   const [showCheck, setShowCheck] = useState(false);
   const [dialog, setDialog] = useState(null);
@@ -370,7 +390,7 @@ export default function V2App() {
   const [token, setToken] = useState('');
 
   // Where the draft's description version came from: opened (from a file or the repository)
-  // or published. Null for the example. The header names that version.
+  // or published. Null for a new draft. The header names that version.
   const [origin, setOrigin] = useState(null);
 
   /**
@@ -428,9 +448,10 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype (PLAN.md, phases 1 to 8). Organisations and themes are live, from TOOI and ROO,
-          and rulesets from the CPRMV API where it has them; the rest is fixture data. Publish opens
-          a pull request on a service model repository, and a DMN can be published.
+          Prototype (PLAN.md, phases 1 to 8). Organisations, themes and rulesets are live, from
+          TOOI, ROO and the CPRMV API. Start from an example service in the service model
+          repository, or describe a new one. Publish opens a pull request on that repository, and a
+          DMN can be published.
         </div>
         <header className="bg-white rounded-lg shadow-lg p-5 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -453,12 +474,12 @@ export default function V2App() {
               type="button"
               className={secondaryButton}
               onClick={() => {
-                setDraft(exampleDraft());
+                setDraft(emptyDraft());
                 setOrigin(null);
                 setShowCheck(false);
               }}
             >
-              <RotateCcw size={16} /> Reset the example
+              <FilePlus size={16} /> New service
             </button>
             <label className={`${secondaryButton} cursor-pointer`}>
               <FolderOpen size={16} /> Open a package…
@@ -548,6 +569,9 @@ export default function V2App() {
                   onGoTo={(key) => setTab(key)}
                   onClose={() => setShowCheck(false)}
                 />
+              )}
+              {!origin && untouched(draft) && (
+                <StartPanel onOpen={(bytes) => openBytes(bytes, 'opened from the repository')} />
               )}
               <Component draft={draft} update={update} onPublishRuleset={openPublishRuleset} />
             </div>

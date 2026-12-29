@@ -9,7 +9,7 @@
 import { unzipSync } from 'fflate';
 
 import { FILE, rulesFromFile } from './authored';
-import { METHODS, PACKAGED, rulesetById } from './fixtures/registry';
+import { METHODS, PACKAGED } from './methods';
 import {
   derivedRequires,
   LOGO_TYPES,
@@ -130,12 +130,11 @@ function readProcesses(quads, service) {
 /**
  * The local variants among the rulesets this service produces: each is based on one ruleset
  * and lists no rules of its own (principle 5). Any other ruleset it produces is the registry's
- * to describe: a fixture, or one Open asks the CPRMV API for (V2App, unknownRulesetIds).
+ * to describe: one Open asks the CPRMV API for (V2App, unknownRulesetIds).
  */
 function readVariants(files, produced) {
   const variants = [];
   for (const id of produced) {
-    if (rulesetById(id)) continue;
     const file = graph(files, `rulesets/${id}.ttl`);
     const node = n(`${RULES}${id}`);
     if (packagedMethod(file.quads, node)) continue;
@@ -164,8 +163,6 @@ function packagedMethod(quads, node) {
 function readPackaged(files, produced, owner) {
   const registry = {};
   for (const id of produced) {
-    // a fixture describes itself (fixtures/registry.js)
-    if (rulesetById(id)) continue;
     const file = graph(files, `rulesets/${id}.ttl`, { required: false });
     if (!file) continue;
     const node = n(`${RULES}${id}`);

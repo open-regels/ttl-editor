@@ -5,27 +5,35 @@
 import { FolderOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { ORGANISATIONS } from './fixtures/registry';
-import { latestPackage, repositoryServices } from './repository';
+import { latestPackage, organisationNames, repositoryServices } from './repository';
 import { asSentence, secondaryButton } from './ui';
 
-/** An organisation by its name where the editor knows it, else by its TOOI code. */
-const organisationLabel = (iri) =>
-  ORGANISATIONS.find((o) => o.iri === iri)?.name ?? iri?.split('/').pop() ?? 'no organisation';
+/** An organisation by the name the register gives it, else by its TOOI code. */
+const organisationLabel = (names, iri) => names[iri] ?? iri?.split('/').pop() ?? 'no organisation';
+
+const INTRO =
+  'The services of the service model repository, as the CPRMV API lists them for today. Open ' +
+  'one to edit its latest description version; Publish then adds the next version.';
 
 /**
  * The services of the repository, each with an Open button. onOpen(bytes, name) receives the
- * package; it may throw, and then says why the package could not be opened.
+ * package; it may throw, and then says why the package could not be opened. Cancel is shown
+ * where there is something to close (onClose).
  */
-export function OpenRepositoryForm({ onOpen, onClose }) {
+export function OpenRepositoryForm({ onOpen, onClose, intro = INTRO }) {
   const [services, setServices] = useState(null);
+  const [names, setNames] = useState({});
   const [error, setError] = useState(null);
   const [opening, setOpening] = useState(null);
 
   useEffect(() => {
     let live = true;
     repositoryServices()
-      .then((found) => live && setServices(found))
+      .then((found) => {
+        if (!live) return;
+        setServices(found);
+        organisationNames(found.map((s) => s.organisation)).then((n) => live && setNames(n));
+      })
       .catch((e) => live && setError(asSentence(`The services could not be listed: ${e.message}`)));
     return () => {
       live = false;
@@ -46,10 +54,7 @@ export function OpenRepositoryForm({ onOpen, onClose }) {
 
   return (
     <div>
-      <p className="text-sm text-gray-600 mb-3">
-        The services of the service model repository, as the CPRMV API lists them for today. Open
-        one to edit its latest description version; Publish then adds the next version.
-      </p>
+      <p className="text-sm text-gray-600 mb-3">{intro}</p>
       {error && (
         <p role="alert" className="text-sm text-red-700 mb-3">
           {error}
@@ -66,8 +71,8 @@ export function OpenRepositoryForm({ onOpen, onClose }) {
               <div>
                 <div className="font-medium text-gray-900">{s.title}</div>
                 <div className="text-xs text-gray-600">
-                  {organisationLabel(s.organisation)} · in <code>{s.catalog}</code> · versions{' '}
-                  <code>{s.lineage}_…</code>
+                  {organisationLabel(names, s.organisation)} · in <code>{s.catalog}</code> ·
+                  versions <code>{s.lineage}_…</code>
                 </div>
               </div>
               <button
@@ -83,11 +88,13 @@ export function OpenRepositoryForm({ onOpen, onClose }) {
           ))}
         </ul>
       )}
-      <div className="flex justify-end">
-        <button type="button" className={secondaryButton} onClick={onClose}>
-          Cancel
-        </button>
-      </div>
+      {onClose && (
+        <div className="flex justify-end">
+          <button type="button" className={secondaryButton} onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      )}
     </div>
   );
 }

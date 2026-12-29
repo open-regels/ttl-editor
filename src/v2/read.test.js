@@ -1,11 +1,34 @@
+import { exampleDraft } from './fixtures/example';
 import { rulesetById } from './fixtures/registry';
-import { attachRuleset, exampleDraft, unknownRulesetIds } from './model';
+import { addedRequires, attachRuleset, rememberRuleset, unknownRulesetIds } from './model';
 import { packageFiles, zipPackage } from './package';
 import { PackageError, readPackage, unzipPackage } from './read';
 import { serviceDescription } from './types';
 
 // The round trip of PLAN.md, phase 2: a draft written as a package and read back is the
 // same draft. serialize.test.js pins what is written; this pins that nothing is lost.
+
+/**
+ * What Open makes of a package (V2App, openBytes): the draft read, and the rulesets it refers to
+ * described as the CPRMV API would, here by the fixtures; what they derive is then not required
+ * by hand.
+ */
+function opened(files) {
+  const draft = readPackage(files);
+  for (const id of unknownRulesetIds(draft))
+    if (rulesetById(id)) rememberRuleset(draft, structuredClone(rulesetById(id)));
+  draft.requires = addedRequires(draft);
+  return draft;
+}
+
+/**
+ * A draft as a description, without the rulesets it knows (registry): those are what the CPRMV
+ * API said, kept while the page is open, not part of the package.
+ */
+const described = (draft) => {
+  const { registry: _, ...rest } = serviceDescription(draft);
+  return rest;
+};
 
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -100,7 +123,7 @@ describe('readPackage, required services', () => {
   test('a dct:requires the rulesets derive is not read as one added by hand', () => {
     const draft = fullDraft();
     draft.requires.push('https://identifier.overheid.nl/tooi/id/upl/PLACEHOLDER/isde/');
-    expect(readPackage(packageFiles(draft)).requires).toEqual([
+    expect(opened(packageFiles(draft)).requires).toEqual([
       'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
     ]);
   });
@@ -122,6 +145,7 @@ describe('readPackage, a local variant of a ruleset not described yet', () => {
     const draft = exampleDraft();
     const zon = 'https://example.org/zon/';
     draft.registry = {
+      ...draft.registry,
       'DMN1.3_ZON_2026-01-01_1': {
         ...structuredClone(rulesetById('DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1')),
         id: 'DMN1.3_ZON_2026-01-01_1',
@@ -131,7 +155,7 @@ describe('readPackage, a local variant of a ruleset not described yet', () => {
       },
     };
     attachRuleset(draft, 'DMN1.3_ZON_2026-01-01_1', 'execution', 'follows');
-    const read = readPackage(packageFiles(draft));
+    const read = opened(packageFiles(draft));
     expect(read.variants).toEqual(draft.variants);
     expect(unknownRulesetIds(read)).toEqual(['DMN1.3_ZON_2026-01-01_1']);
     expect(read.requires).toEqual([zon]);
@@ -140,18 +164,18 @@ describe('readPackage, a local variant of a ruleset not described yet', () => {
 
 describe('readPackage', () => {
   test('reads the example package back into the example draft', () => {
-    expect(readPackage(packageFiles(exampleDraft()))).toEqual(exampleDraft());
+    expect(described(opened(packageFiles(exampleDraft())))).toEqual(described(exampleDraft()));
   });
 
   test('loses nothing of a fuller draft', () => {
     const draft = fullDraft();
-    expect(readPackage(packageFiles(draft))).toEqual(serviceDescription(draft));
+    expect(described(opened(packageFiles(draft)))).toEqual(described(draft));
   });
 
   test('reads the same draft from the zip a download gives', () => {
     const draft = fullDraft();
     const files = unzipPackage(zipPackage(packageFiles(draft, 'all')));
-    expect(readPackage(files)).toEqual(serviceDescription(draft));
+    expect(described(opened(files))).toEqual(described(draft));
   });
 
   test('tells the "Other" channels apart by their cprmvp:channelType, not their identifier', () => {
@@ -213,7 +237,7 @@ describe('readPackage', () => {
 
   test('a produced ruleset that is no local variant is left for the CPRMV API to describe', () => {
     const variant = 'DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1';
-    const draft = readPackage(
+    const draft = opened(
       packageFiles(fullDraft()).map((f) =>
         f.path === `rulesets/${variant}.ttl`
           ? {
@@ -240,7 +264,7 @@ describe('readPackage', () => {
     };
     draft.rulesets = [];
     draft.variants = [];
-    expect(readPackage(packageFiles(draft))).toEqual(serviceDescription(draft));
+    expect(described(opened(packageFiles(draft)))).toEqual(described(draft));
   });
 
   test('a package without organisation.ttl has no logo, and knows the organisation by its IRIs', () => {
@@ -286,6 +310,6 @@ describe('unzipPackage', () => {
       kind: 'raw',
       content: '<definitions/>',
     });
-    expect(readPackage(files)).toEqual(draft);
+    expect(described(opened(files))).toEqual(described(draft));
   });
 });

@@ -4,7 +4,13 @@
 
 import { strToU8, zipSync } from 'fflate';
 
-import { includedExternalIds, logoFileName, ownRulesetIds, referencedRulesetIds } from './model';
+import {
+  includedExternalIds,
+  logoFileName,
+  ownRulesetIds,
+  referencedRulesetIds,
+  registryRuleset,
+} from './model';
 import {
   catalogFile,
   manifestFile,
@@ -52,13 +58,17 @@ export function packageFiles(draft, include = 'none', raw = {}) {
       ruleset: id,
       content: rulesetFile(draft, id),
     });
-    if (raw[id])
+    // A ruleset the package holds has its file in the draft (authored.js); another one's
+    // original is asked of the CPRMV API (cprmv.js, rawFiles).
+    const held = registryRuleset(draft, id);
+    const original = raw[id] ?? (held?.source === 'package' ? held.raw : null);
+    if (original)
       files.push({
-        path: `rulesets/${id}.${raw[id].extension}`,
+        path: `rulesets/${id}.${original.extension}`,
         kind: 'raw',
-        type: raw[id].type,
+        type: original.type,
         ruleset: id,
-        content: raw[id].content,
+        content: original.content,
       });
   }
   const external = includedExternalIds(draft, include);

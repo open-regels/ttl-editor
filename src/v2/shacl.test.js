@@ -1,7 +1,8 @@
 import { DataFactory } from 'n3';
 
+import { exampleDraft } from './fixtures/example';
 import { rulesetById } from './fixtures/registry';
-import { attachRuleset, exampleDraft } from './model';
+import { attachRuleset } from './model';
 import { packageFiles } from './package';
 import { shortName, validatePackage } from './shacl';
 
@@ -32,6 +33,7 @@ describe('validatePackage', () => {
   test('a ruleset that records its Operaton deployment as its source passes every run', async () => {
     const draft = exampleDraft();
     draft.registry = {
+      ...draft.registry,
       'DMN1.3_PLACEHOLDER_2026-03-01_1': {
         ...structuredClone(rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1')),
         deployment: { url: 'https://operaton.open-regels.nl/engine-rest/deployment/d1' },

@@ -1,5 +1,5 @@
+import { exampleDraft } from '../fixtures/example';
 import { fakeGithub } from '../fixtures/fakeGithub';
-import { exampleDraft } from '../model';
 import { packageFiles } from '../package';
 import { wholeCatalogFile } from '../serialize';
 import {

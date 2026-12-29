@@ -1,7 +1,6 @@
 import { Download, Loader2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { currentServices } from '../fixtures/registry';
 import {
   addedRequires,
   derivedLanguages,
@@ -470,9 +469,9 @@ function Keywords({ draft, update }) {
 }
 
 /**
- * The services the editor knows of the organisation: those of its catalog, and those the service
- * model repository holds for it, marked `inRepository`. The repository's are added once they are
- * read; if it cannot be read, only the catalog's are known (the pins say why).
+ * The services the editor knows of the organisation: those the service model repository holds
+ * for it, marked `inRepository`, once they are read; if it cannot be read, none (the pins say
+ * why).
  */
 function useKnownServices(organisation) {
   const [repository, setRepository] = useState([]);
@@ -486,14 +485,9 @@ function useKnownServices(organisation) {
       live = false;
     };
   }, []);
-  const catalog = currentServices(organisation);
-  const listed = new Set(catalog.map((sv) => sv.iri));
-  return [
-    ...catalog,
-    ...repository
-      .filter((sv) => sv.organisation === organisation && !listed.has(sv.iri))
-      .map((sv) => ({ iri: sv.iri, title: sv.title, inRepository: true })),
-  ];
+  return repository
+    .filter((sv) => sv.organisation === organisation)
+    .map((sv) => ({ iri: sv.iri, title: sv.title, inRepository: true }));
 }
 
 /** A service's title where the editor knows it (useKnownServices), else its IRI. */

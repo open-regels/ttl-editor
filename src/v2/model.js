@@ -2,104 +2,36 @@
 // (PLAN.md, 6.2), and what is derived from it. Phase 2 types it and puts an RDF
 // store behind it; the shape stays.
 
-import { ORGANISATIONS, rulesetById } from './fixtures/registry';
 import { LANGUAGES, PROCESSES } from './vocab';
 
 const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
 
-/** The draft the prototype opens with: the example of PLAN.md, section 6.2. */
-export function exampleDraft() {
+/** Today, as YYYY-MM-DD. */
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * The draft the editor opens with: no organisation, no service, nothing attached. An example
+ * starts from a service in the service model repository (Open from the repository).
+ */
+export function emptyDraft() {
   return {
-    organisation: structuredClone(ORGANISATIONS[0]),
-    slug: 'thuisbatterij',
-    identifier: 'flevoland-thuisbatterij',
-    title: { nl: 'Subsidie thuisbatterij', en: 'Home battery subsidy' },
-    description: {
-      nl: 'Subsidie voor de aanschaf van een thuisbatterij bij zonnepanelen.',
-      en: 'Subsidy towards a home battery for households with solar panels.',
-    },
-    themes: ['c_124eaf3a', 'c_d363776f'],
-    keywords: [
-      { value: 'thuisbatterij', lang: 'nl' },
-      { value: 'zonnepanelen', lang: 'nl' },
-      { value: 'energieopslag', lang: 'nl' },
-      { value: 'home battery', lang: 'en' },
-    ],
+    organisation: null,
+    slug: '',
+    identifier: '',
+    title: { nl: '', en: '' },
+    description: { nl: '', en: '' },
+    themes: [],
+    keywords: [],
     // Each attached ruleset: the process it belongs to, and whether that process
     // produces it (owns it) or follows it.
-    rulesets: [
-      { id: 'DMN1.3_PLACEHOLDER_2026-03-01_1', process: 'contractManagement', role: 'produces' },
-      {
-        id: 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1',
-        process: 'contractManagement',
-        role: 'produces',
-      },
-      {
-        id: 'EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1',
-        process: 'contractManagement',
-        role: 'produces',
-      },
-      { id: 'CVDR750157_1', process: 'contractManagement', role: 'follows' },
-      { id: 'DMN1.3_PLACEHOLDER_2026-03-01_1', process: 'execution', role: 'follows' },
-      {
-        id: 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1',
-        process: 'execution',
-        role: 'follows',
-      },
-      {
-        id: 'EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1',
-        process: 'execution',
-        role: 'follows',
-      },
-    ],
-    processes: {
-      contractManagement: {
-        description:
-          'Vaststellen en onderhouden van de regels van de subsidie: de regeling, het beslismodel en de uitleg.',
-        outputs: [],
-        channels: [],
-      },
-      execution: {
-        description: 'Behandelen van aanvragen en afgeven van de subsidiebeschikking.',
-        outputs: [
-          {
-            id: 'beschikking',
-            title: 'Subsidiebeschikking thuisbatterij',
-            conformsTo: 'DMN1.3_PLACEHOLDER_2026-03-01_1',
-          },
-        ],
-        channels: [
-          {
-            id: 'web',
-            type: 'web',
-            description: 'Aanvragen via het subsidieloket van de provincie.',
-            ownedByOrganisation: true,
-          },
-          {
-            id: 'pra',
-            type: 'pra',
-            description:
-              'Persoonlijke Regelingen Assistent: check en uitleg op het eigen apparaat.',
-          },
-        ],
-      },
-      support: {
-        description: "Vragen, incidenten, wijzigingen en risico's rond de subsidie.",
-        outputs: [],
-        channels: [
-          {
-            id: 'telefoon',
-            type: 'phone',
-            description: 'Provinciaal informatiepunt, telefonisch.',
-            phone: '0320-265265',
-            openingHours: 'ma–vr 09:00–17:00',
-          },
-        ],
-      },
-    },
+    rulesets: [],
+    processes: Object.fromEntries(
+      PROCESSES.map(({ key }) => [key, { description: '', outputs: [], channels: [] }])
+    ),
     // Local variants of rulesets produced by other services (principle 5): { id, lineage, basedOn }.
     variants: [],
-    // Rulesets fetched from the CPRMV API, by id (types.js, ServiceDescription).
+    // Rulesets fetched from the CPRMV API, or written in the editor, by id (types.js,
+    // ServiceDescription).
     registry: {},
     // The organisation's logo, which ROO does not provide (PLAN.md, 4.1):
     // { source, retrievedAt, type, data (base64) }, or null.
@@ -111,7 +43,7 @@ export function exampleDraft() {
     requiresDescriptions: {},
     // The catalog version a publish would create, and the version of this service's description
     // in it (written by the publish step, which counts the versions in the repository).
-    catalog: { validFrom: '2026-03-01', publishedOn: '2026-02-16', index: 1, descriptionIndex: 1 },
+    catalog: { validFrom: today(), publishedOn: today(), index: 1, descriptionIndex: 1 },
   };
 }
 
@@ -206,8 +138,15 @@ function variantRuleset(draft, variant) {
   };
 }
 
-/** A registry ruleset by id: as the CPRMV API gave it to this draft, or a fixture. */
-export const registryRuleset = (draft, id) => draft.registry?.[id] ?? rulesetById(id);
+/**
+ * Who publishes a ruleset: the name the CPRMV API gave its owner, or the draft's organisation's
+ * when the draft's organisation owns it.
+ */
+export const ownerName = (r, draft) =>
+  r.ownerName ?? (r.owner && r.owner === organisationIri(draft) ? draft.organisation.name : null);
+
+/** A registry ruleset by id: as the CPRMV API gave it to this draft, or as the editor wrote it. */
+export const registryRuleset = (draft, id) => draft.registry?.[id] ?? null;
 
 /** A ruleset by id: one of the draft's local variants, or one from the registry. */
 export function resolveRuleset(draft, id) {
@@ -223,10 +162,8 @@ export function unknownRulesetIds(draft) {
   return [...new Set(ids)].filter((id) => !registryRuleset(draft, id));
 }
 
-/** Keep what the CPRMV API said of a ruleset in the draft (mutates it); fixtures are known already. */
+/** Keep what the CPRMV API said of a ruleset in the draft (mutates it). */
 export function rememberRuleset(draft, r) {
-  const fixture = rulesetById(r.id);
-  if (fixture && fixture.source !== 'cprmv') return;
   draft.registry = { ...draft.registry, [r.id]: r };
 }
 
@@ -338,7 +275,7 @@ export const attachedRulesetIds = (draft) => [...new Set(draft.rulesets.map((r) 
 export function derivedLanguages(draft) {
   const found = new Set(
     attachedRulesetIds(draft)
-      .map((id) => resolveRuleset(draft, id).language)
+      .map((id) => resolveRuleset(draft, id)?.language)
       .filter(Boolean)
   );
   return Object.keys(LANGUAGES).filter((l) => found.has(l));
@@ -349,7 +286,7 @@ export function derivedLegalResources(draft) {
   return [
     ...new Set(
       attachedRulesetIds(draft)
-        .map((id) => resolveRuleset(draft, id).legalResource)
+        .map((id) => resolveRuleset(draft, id)?.legalResource)
         .filter(Boolean)
     ),
   ];
@@ -418,7 +355,7 @@ export function referencedRulesetIds(draft) {
   const own = new Set(ownRulesetIds(draft));
   const ids = [
     ...attachedRulesetIds(draft),
-    ...[...own].flatMap((id) => resolveRuleset(draft, id).isBasedOn),
+    ...[...own].flatMap((id) => resolveRuleset(draft, id)?.isBasedOn ?? []),
   ];
   return [...new Set(ids)].filter((id) => !own.has(id));
 }
@@ -445,7 +382,7 @@ export function includedExternalIds(draft, include) {
   const referenced = referencedRulesetIds(draft);
   if (include === 'direct') return referenced;
   const own = new Set(ownRulesetIds(draft));
-  return closure(referenced, (id) => resolveRuleset(draft, id).isBasedOn).filter(
+  return closure(referenced, (id) => resolveRuleset(draft, id)?.isBasedOn ?? []).filter(
     (id) => !own.has(id)
   );
 }

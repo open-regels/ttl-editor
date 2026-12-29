@@ -2,7 +2,7 @@ import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 
 import { authorRuleset, parseFile, replaceFile, rulesFromFile } from '../authored';
-import { METHODS, PACKAGED } from '../fixtures/registry';
+import { METHODS, PACKAGED } from '../methods';
 import { attachedRulesetIds, organisationOf, resolveRuleset } from '../model';
 import { primaryButton, secondaryButton } from '../ui';
 import { LANGUAGES } from '../vocab';

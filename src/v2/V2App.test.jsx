@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { lookUpPackageRuleset, lookUpRuleset, rawFiles } from './cprmv';
+import { exampleDraft } from './fixtures/example';
 import { fakeGithub } from './fixtures/fakeGithub';
-import { rulesetById } from './fixtures/registry';
-import { attachRuleset, exampleDraft } from './model';
+import { fixtureCprmv, rulesetById } from './fixtures/registry';
+import { attachRuleset } from './model';
 import { packageFiles, zipPackage } from './package';
 import { serviceDescriptionFile, wholeCatalogFile } from './serialize';
 import V2App from './V2App';
@@ -33,14 +34,14 @@ async function addLogo() {
 
 describe('V2App', () => {
   test('opens on the example, showing the service description of its package', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     expect(screen.getByRole('heading', { name: 'CPSV editor' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Service' })).toHaveAttribute('aria-selected', 'true');
     expect(turtle()).toBe(serviceDescriptionFile(exampleDraft()));
   });
 
   test('an edit on the Service tab shows in the Turtle at once', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.change(screen.getByLabelText(/Title \(English\)/), {
       target: { value: 'Home battery grant' },
     });
@@ -49,7 +50,7 @@ describe('V2App', () => {
   });
 
   test('a theme and a keyword are added and removed as chips', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: 'Natuur en milieu' }));
     expect(turtle()).toContain('top:c_afa30a11');
 
@@ -62,7 +63,7 @@ describe('V2App', () => {
   });
 
   test('every file of the package can be opened, and other services’ rulesets included', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     openFile('catalog.ttl');
     expect(contents('catalog.ttl')).toContain('cprmv:ServiceCatalog');
     openFile('organisation.ttl');
@@ -79,7 +80,7 @@ describe('V2App', () => {
   });
 
   test('a downloaded logo appears in the package and in organisation.ttl', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     await addLogo();
     openFile('logo.png');
     expect(screen.getByRole('img', { name: 'Contents of logo.png' })).toBeInTheDocument();
@@ -93,11 +94,16 @@ describe('V2App', () => {
     vi.unstubAllGlobals();
   });
 
-  test('attaching a second version of a ruleset is caught by Check, which leads to the tab', () => {
-    render(<V2App />);
+  test('attaching a second version of a ruleset is caught by Check, which leads to the tab', async () => {
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'correctie' } });
-    fireEvent.click(screen.getByRole('button', { name: /\(correctie\)/ }));
+    fireEvent.change(screen.getByLabelText('Ruleset'), {
+      target: { value: 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+    await screen.findByText(
+      /^The CPRMV API describes EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_2/
+    );
     fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
     expect(turtle()).toContain('EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_2');
 
@@ -117,7 +123,7 @@ describe('V2App', () => {
   });
 
   test('the PRA readiness on the Channels tab follows the attached explanations', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
     fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
     fireEvent.click(
@@ -130,7 +136,7 @@ describe('V2App', () => {
   });
 
   test('a new channel gets a Europass type in the Turtle', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add a channel to Support' }));
     fireEvent.change(
@@ -146,7 +152,7 @@ describe('V2App', () => {
   test('Publish reads the repository, then opens a pull request with the package', async () => {
     const fake = fakeGithub();
     vi.stubGlobal('fetch', fake.fetchImpl);
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog', { name: 'Publish a new catalog version' });
     expect(within(dialog).getByLabelText('Service model repository')).toHaveValue(
@@ -185,7 +191,7 @@ describe('V2App', () => {
   });
 
   test('the tabs run Service, Channels, Rulesets', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
       'Service',
       'Channels',
@@ -194,7 +200,7 @@ describe('V2App', () => {
   });
 
   test('Publish a new ruleset is a tool in the header; the package is published from its panel', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     const panel = screen.getByRole('complementary');
     expect(within(panel).getByRole('button', { name: /Publish…/ })).toBeEnabled();
     expect(within(panel).getByRole('button', { name: /Invalidate…/ })).toBeEnabled();
@@ -206,7 +212,7 @@ describe('V2App', () => {
   });
 
   test('a ruleset the service produces offers to publish a new one with its method', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
     fireEvent.click(screen.getByLabelText('Show overview of all rulesets'));
     // the decision model and the explanations it produces, the last in the package itself; the
@@ -233,7 +239,7 @@ describe('V2App', () => {
     };
     const fake = fakeGithub({ files });
     vi.stubGlobal('fetch', fake.fetchImpl);
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Invalidate…/ }));
     const dialog = screen.getByRole('dialog', { name: 'Invalidate a published version' });
     fireEvent.change(within(dialog).getByLabelText('GitHub token'), {
@@ -277,7 +283,7 @@ describe('V2App', () => {
 
   test('Invalidate says what went wrong', async () => {
     vi.stubGlobal('fetch', fakeGithub().fetchImpl);
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Invalidate…/ }));
     const dialog = screen.getByRole('dialog', { name: 'Invalidate a published version' });
     fireEvent.change(within(dialog).getByLabelText('GitHub token'), {
@@ -292,7 +298,7 @@ describe('V2App', () => {
 
   test('Publish says what GitHub refused, and a new choice asks to read again', async () => {
     vi.stubGlobal('fetch', fakeGithub({ status: 401 }).fetchImpl);
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('GitHub token'), { target: { value: 'x' } });
@@ -317,7 +323,7 @@ describe('V2App', () => {
           }
         : fake.fetchImpl(url, init)
     );
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('GitHub token'), { target: { value: 'x' } });
@@ -344,7 +350,7 @@ describe('V2App', () => {
       },
       missing: [],
     });
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(await screen.findByRole('button', { name: /PLACEHOLDER_2026-03-01_1\.dmn/ }));
     expect(contents('rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.dmn')).toBe('<definitions />');
     openFile('manifest.ttl');
@@ -353,7 +359,7 @@ describe('V2App', () => {
 
   test('Publish says which own rulesets have no original, and why', async () => {
     rawFiles.mockResolvedValue({ raw: {}, missing: ['CVDR1_1'], unknown: ['A_1', 'B_1'] });
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     expect(await screen.findByText(/The CPRMV API has no original of CVDR1_1/)).toBeInTheDocument();
     expect(
@@ -369,7 +375,7 @@ describe('V2App', () => {
       unknown: [],
       variants: [{ id: 'DMN1.3_A_pv24_2026-03-01_1', basedOn: 'DMN1.3_A_2026-01-01_1' }],
     });
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     expect(await screen.findByText(/is a local variant: it reuses the rules of/)).toHaveTextContent(
       'DMN1.3_A_pv24_2026-03-01_1 is a local variant: it reuses the rules of DMN1.3_A_2026-01-01_1, so it has no file of its own, and the package holds its RDF.'
@@ -380,14 +386,14 @@ describe('V2App', () => {
 
   test('one unknown ruleset is named in the singular', async () => {
     rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: ['A_1'] });
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     expect(await screen.findByText(/does not know it/)).toHaveTextContent(/holds only its RDF/);
     rawFiles.mockResolvedValue({ raw: {}, missing: [], unknown: [] });
   });
 
-  test('without an organisation the Turtle asks for one, and Reset brings the example back', async () => {
-    render(<V2App />);
+  test('without an organisation the Turtle asks for one, and New service starts over', async () => {
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
     expect(
       within(screen.getByRole('complementary')).getByText(
@@ -404,12 +410,17 @@ describe('V2App', () => {
       '<https://identifier.overheid.nl/tooi/id/upl/gemeente/lelystad/thuisbatterij/>'
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Reset the example/ }));
-    expect(turtle()).toBe(serviceDescriptionFile(exampleDraft()));
+    fireEvent.click(screen.getByRole('button', { name: /New service/ }));
+    expect(screen.getByLabelText('Search an organisation')).toHaveValue('');
+    expect(
+      within(screen.getByRole('complementary')).getByText(
+        'Choose an organisation on the Service tab.'
+      )
+    ).toBeInTheDocument();
   });
 
   test('every tab renders', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     for (const name of ['Rulesets', 'Channels', 'Service']) {
       fireEvent.click(screen.getByRole('tab', { name }));
       expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
@@ -421,7 +432,7 @@ describe('V2App, around the tabs', () => {
   afterEach(() => vi.restoreAllMocks());
 
   test('About opens and closes', () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /About/ }));
     expect(screen.getByRole('dialog', { name: 'About this prototype' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close the dialog' }));
@@ -429,7 +440,7 @@ describe('V2App, around the tabs', () => {
   });
 
   test('Check says when there are no findings, leads to a tab, and closes', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     await addLogo();
     vi.unstubAllGlobals();
     fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
@@ -449,7 +460,7 @@ describe('V2App, around the tabs', () => {
   });
 
   test('Publish counts the errors to fix, and a first version replaces nothing', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.change(screen.getByLabelText('Identifier'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Publish…/ }));
     expect(screen.getByText('1 error to fix first: run Check.')).toBeInTheDocument();
@@ -470,7 +481,7 @@ describe('V2App, around the tabs', () => {
   });
 
   test('Check also validates the package with SHACL', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Check/ }));
     const shacl = screen.getByRole('region', { name: 'SHACL validation' });
     expect(await within(shacl).findAllByText('conforms', {}, { timeout: 5000 })).toHaveLength(3);
@@ -482,15 +493,15 @@ describe('V2App, around the tabs', () => {
     const draft = exampleDraft();
     draft.title.nl = 'Subsidie thuisbatterij, heropend';
     const file = new File([zipPackage(packageFiles(draft))], 'service-model.zip');
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.change(screen.getByLabelText(/Open a package/), { target: { files: [file] } });
     expect(await screen.findByDisplayValue('Subsidie thuisbatterij, heropend')).toBeInTheDocument();
     expect(turtle()).toBe(serviceDescriptionFile(draft));
     expect(
       screen.getByText('opened from a file: PS_pv24_thuisbatterij_2026-03-01_1')
     ).toBeInTheDocument();
-    // Reset goes back to the example, which was not opened from anywhere
-    fireEvent.click(screen.getByRole('button', { name: /Reset the example/ }));
+    // New service starts over, from nowhere
+    fireEvent.click(screen.getByRole('button', { name: /New service/ }));
     expect(screen.queryByText(/opened from a file/)).not.toBeInTheDocument();
   });
 
@@ -523,13 +534,22 @@ describe('V2App, around the tabs', () => {
         arrayBuffer: async () => bytes.slice().buffer,
       };
     };
-    /** fetch, answering /services with `list` and /raw/… with `raw`. */
+    /**
+     * fetch, answering /services with `list`, /raw/… with `raw`, and /organisations with the
+     * register's name of Flevoland only.
+     */
     const stub = ({ list = json({ items: [THUISBATTERIJ], next: null }), raw = versionThree() }) =>
       vi.stubGlobal(
         'fetch',
         vi.fn(async (url) => {
           if (url.includes('/services?')) return list;
           if (url.includes('/raw/PS_')) return raw;
+          if (url.includes('/organisations?'))
+            return json({
+              items: url.includes(encodeURIComponent(FLEVOLAND))
+                ? [{ id: FLEVOLAND, name: 'Provincie Flevoland' }]
+                : [],
+            });
           return json({ detail: 'not recorded' }, 404);
         })
       );
@@ -540,7 +560,7 @@ describe('V2App, around the tabs', () => {
 
     test('lists the services and opens the latest version of one', async () => {
       stub({});
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       const dialog = openDialog();
       expect(within(dialog).getByText('Reading the repository…')).toBeInTheDocument();
       expect(await within(dialog).findByText('Subsidie thuisbatterij')).toBeInTheDocument();
@@ -556,7 +576,7 @@ describe('V2App, around the tabs', () => {
       ).toBeInTheDocument();
     });
 
-    test('names an organisation the editor does not know by its code', async () => {
+    test('names an organisation the register does not name by its code', async () => {
       stub({
         list: json({
           items: [
@@ -568,14 +588,44 @@ describe('V2App, around the tabs', () => {
           ],
         }),
       });
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       const dialog = openDialog();
       expect(await within(dialog).findByText(/gm0363 · in/)).toBeInTheDocument();
     });
 
+    test('an empty editor offers the services to start from, until one is open', async () => {
+      stub({});
+      render(<V2App />);
+      const start = screen.getByRole('region', { name: 'Start from an example' });
+      expect(await within(start).findByText('Subsidie thuisbatterij')).toBeInTheDocument();
+      // nothing to cancel: it is part of the page, not a dialog
+      expect(within(start).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+      fireEvent.click(within(start).getByRole('button', { name: 'Open Subsidie thuisbatterij' }));
+      expect(
+        await screen.findByDisplayValue('Subsidie thuisbatterij, uit de repository')
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('region', { name: 'Start from an example' })
+      ).not.toBeInTheDocument();
+    });
+
+    test('the start goes once the author begins a service, and New service brings it back', async () => {
+      stub({});
+      render(<V2App />);
+      await screen.findByText('Subsidie thuisbatterij');
+      fireEvent.change(screen.getByLabelText(/^Title \(Dutch\)/), {
+        target: { value: 'Iets nieuws' },
+      });
+      expect(
+        screen.queryByRole('region', { name: 'Start from an example' })
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /New service/ }));
+      expect(screen.getByRole('region', { name: 'Start from an example' })).toBeInTheDocument();
+    });
+
     test('says when the repository holds no services', async () => {
       stub({ list: json({ items: [], next: null }) });
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       const dialog = openDialog();
       expect(
         await within(dialog).findByText('The repository holds no services yet.')
@@ -586,7 +636,7 @@ describe('V2App, around the tabs', () => {
 
     test('says why the services could not be listed', async () => {
       stub({ list: json({ detail: 'ls-remote failed' }, 502) });
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       const dialog = openDialog();
       expect(await within(dialog).findByRole('alert')).toHaveTextContent(
         'The services could not be listed: the CPRMV API could not give the services of the repository (502: ls-remote failed).'
@@ -595,7 +645,7 @@ describe('V2App, around the tabs', () => {
 
     test('says why a package could not be fetched, and lets the user try again', async () => {
       stub({ raw: json({ detail: 'not found' }, 404) });
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       const dialog = openDialog();
       const open = await within(dialog).findByRole('button', {
         name: 'Open Subsidie thuisbatterij',
@@ -614,7 +664,7 @@ describe('V2App, around the tabs', () => {
         arrayBuffer: async () => new TextEncoder().encode('no').buffer,
       };
       stub({ raw: notAZip });
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       const dialog = openDialog();
       fireEvent.click(
         await within(dialog).findByRole('button', { name: 'Open Subsidie thuisbatterij' })
@@ -635,14 +685,27 @@ describe('V2App, around the tabs', () => {
     };
     const withLive = () => {
       const draft = exampleDraft();
-      draft.registry = { [live.id]: live };
+      draft.registry = { ...draft.registry, [live.id]: live };
       draft.rulesets.push({ id: live.id, process: 'execution', role: 'follows' });
       return new File([zipPackage(packageFiles(draft))], 'service-model.zip');
     };
 
+    // The API as the fixtures stand for it, and knowing `live` too: Open asks for every ruleset
+    // the package refers to, so a single queued answer could go to another.
+    beforeEach(() => {
+      lookUpRuleset.mockImplementation(async (id, options) =>
+        id === live.id ? structuredClone(live) : fixtureCprmv.lookUpRuleset(id, options)
+      );
+    });
+    afterEach(() => {
+      lookUpRuleset.mockImplementation(fixtureCprmv.lookUpRuleset);
+      lookUpPackageRuleset.mockImplementation(async (description, id) => {
+        throw new Error(`the CPRMV API does not know ${id} in ${description}`);
+      });
+    });
+
     test('and opens the package with what the API says', async () => {
-      lookUpRuleset.mockResolvedValueOnce(structuredClone(live));
-      render(<V2App />);
+      render(<V2App initialDraft={exampleDraft} />);
       fireEvent.change(screen.getByLabelText(/Open a package/), {
         target: { files: [withLive()] },
       });
@@ -664,10 +727,14 @@ describe('V2App, around the tabs', () => {
         fromPackage: 'PS_pv24_zon_2026-01-01_2',
       };
       const draft = exampleDraft();
-      draft.registry = { [taken.id]: taken };
+      draft.registry = { ...draft.registry, [taken.id]: taken };
       attachRuleset(draft, taken.id, 'execution', 'follows');
-      lookUpPackageRuleset.mockResolvedValueOnce(structuredClone(taken));
-      render(<V2App />);
+      // only its pinned package holds it; Open asks that package for every ruleset first
+      lookUpPackageRuleset.mockImplementation(async (description, id) => {
+        if (id === taken.id) return structuredClone(taken);
+        throw new Error(`the CPRMV API does not know ${id} in ${description}`);
+      });
+      render(<V2App initialDraft={exampleDraft} />);
       fireEvent.change(screen.getByLabelText(/Open a package/), {
         target: { files: [new File([zipPackage(packageFiles(draft))], 'service-model.zip')] },
       });
@@ -688,7 +755,8 @@ describe('V2App, around the tabs', () => {
     });
 
     test('and does not open it when the API cannot describe one', async () => {
-      render(<V2App />);
+      lookUpRuleset.mockImplementation(fixtureCprmv.lookUpRuleset);
+      render(<V2App initialDraft={exampleDraft} />);
       fireEvent.change(screen.getByLabelText(/Open a package/), {
         target: { files: [withLive()] },
       });
@@ -699,7 +767,7 @@ describe('V2App, around the tabs', () => {
   });
 
   test('Open says why a file cannot be opened', async () => {
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     const file = new File(['not a zip'], 'notes.zip');
     fireEvent.change(screen.getByLabelText(/Open a package/), { target: { files: [file] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -713,7 +781,7 @@ describe('V2App, around the tabs', () => {
     URL.createObjectURL = vi.fn(() => 'blob:zip');
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    render(<V2App />);
+    render(<V2App initialDraft={exampleDraft} />);
     fireEvent.click(screen.getByRole('button', { name: /Download service-model\.zip/ }));
     expect(click).toHaveBeenCalledTimes(1);
     expect(click.mock.contexts[0].download).toBe('service-model.zip');

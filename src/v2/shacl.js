@@ -5,7 +5,7 @@
 // The validator (rdf-validate-shacl), N3's store (rdfStore.js) and the shapes are loaded only
 // when Check first runs, so they stay out of the prototype's own chunk.
 
-import { rulesetIri } from './fixtures/registry';
+import { rulesetIri } from './methods';
 import {
   allRequires,
   attachedRulesetIds,
@@ -165,7 +165,10 @@ const quadsOf = (files, predicate) =>
  */
 function referencedQuads(draft) {
   const own = new Set(ownRulesetIds(draft));
-  const ids = closure(referencedRulesetIds(draft), (id) => resolveRuleset(draft, id).isBasedOn);
+  const ids = closure(
+    referencedRulesetIds(draft),
+    (id) => resolveRuleset(draft, id)?.isBasedOn ?? []
+  );
   return ids.filter((id) => !own.has(id)).flatMap((id) => rulesetQuads(draft, id));
 }
 

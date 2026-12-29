@@ -8,7 +8,7 @@
 // comes from.
 
 import { dmnParameters } from './dmn13';
-import { METHODS } from './fixtures/registry';
+import { METHODS } from './methods';
 
 export const CPRMV_API = 'https://acc.cprmv.open-regels.nl';
 /** The dev server's proxy to CPRMV_API (vite.config.mjs), for as long as the API has no CORS. */

@@ -76,6 +76,28 @@ export async function latestPackage(service, fetchImpl = fetch) {
   return { bytes: new Uint8Array(await response.arrayBuffer()), name };
 }
 
+/**
+ * The names of organisations, by TOOI IRI, as the organisation register the CPRMV API reads
+ * gives them (/organisations?register=roo-catalogus&id=…). One the register does not name, or
+ * that could not be asked, is left out.
+ */
+export async function organisationNames(iris, fetchImpl = fetch) {
+  const named = await Promise.all(
+    [...new Set(iris.filter(Boolean))].map(async (iri) => {
+      try {
+        const response = await fetchImpl(
+          `${apiBase()}/organisations?register=roo-catalogus&id=${encodeURIComponent(iri)}`
+        );
+        const name = response.ok ? (await response.json()).items?.[0]?.name : null;
+        return name ? [[iri, name]] : [];
+      } catch {
+        return [];
+      }
+    })
+  );
+  return Object.fromEntries(named.flat());
+}
+
 // ------------------------------------------------------------------ pinned requirements
 
 let listed = null;

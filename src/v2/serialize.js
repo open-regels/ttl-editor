@@ -3,10 +3,11 @@
 // is built as quads (rdf.js, on N3.js) and written as Turtle from those; read.js reads the
 // same files back into a draft.
 //
-// The output for exampleDraft() is kept in examples/v2/service-description.generated.ttl,
+// The output for the tests' exampleDraft() (fixtures/example.js) is kept in
+// examples/v2/service-description.generated.ttl,
 // and examples/v2/validate.sh checks it is the same graph as the hand-written example.
 
-import { methodOf, rulesetIri } from './fixtures/registry';
+import { methodOf, rulesetIri } from './methods';
 import {
   allRequires,
   catalogId,

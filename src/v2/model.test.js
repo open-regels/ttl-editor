@@ -1,3 +1,4 @@
+import { exampleDraft } from './fixtures/example';
 import { organisationByIri, rulesetById } from './fixtures/registry';
 import {
   addedRequires,
@@ -9,7 +10,7 @@ import {
   derivedRequirements,
   derivedRequires,
   detachRuleset,
-  exampleDraft,
+  emptyDraft,
   includedExternalIds,
   isForeign,
   logoFileName,
@@ -239,13 +240,17 @@ describe('rulesets from the CPRMV API', () => {
   const v2 = () => structuredClone(rulesetById('CVDR750157_2'));
   const live = () => ({ ...v2(), id: 'CVDR999_1', lineage: 'CVDR999' });
 
-  test('the draft keeps what the API said; a fictional fixture is never replaced', () => {
+  test('the draft keeps what the API said, in place of what it knew', () => {
     const draft = exampleDraft();
     rememberRuleset(draft, live());
     rememberRuleset(draft, { ...rulesetById('DMN1.3_PLACEHOLDER_2026-03-01_1'), title: 'x' });
-    expect(Object.keys(draft.registry)).toEqual(['CVDR999_1']);
     expect(registryRuleset(draft, 'CVDR999_1').lineage).toBe('CVDR999');
-    expect(registryRuleset(draft, 'DMN1.3_PLACEHOLDER_2026-03-01_1').title).not.toBe('x');
+    expect(registryRuleset(draft, 'DMN1.3_PLACEHOLDER_2026-03-01_1').title).toBe('x');
+  });
+
+  test('a ruleset the draft was not given is unknown: fixtures are only for the tests', () => {
+    expect(registryRuleset(emptyDraft(), 'CVDR750157_1')).toBeNull();
+    expect(resolveRuleset(emptyDraft(), 'CVDR750157_1')).toBeNull();
   });
 
   test('what the draft refers to and knows nothing of, variants left out', () => {

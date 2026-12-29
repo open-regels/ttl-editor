@@ -4,7 +4,7 @@
 // its file, in the PRA's JSON format, next to its RDF; its rules are the file's parts, each a
 // code the decision model produces with its text (cprmv#115).
 
-import { METHODS, PACKAGED } from './fixtures/registry';
+import { METHODS, PACKAGED } from './methods';
 import { organisationOf, serviceIri } from './model';
 
 export const FILE = { extension: 'json', type: 'application/json' };

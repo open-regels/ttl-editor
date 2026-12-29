@@ -1,6 +1,7 @@
 import { runChecks } from './checks';
+import { exampleDraft } from './fixtures/example';
 import { organisationByIri } from './fixtures/registry';
-import { attachRuleset, exampleDraft } from './model';
+import { attachRuleset } from './model';
 
 const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
 const LOGO_NOTE = 'No logo: ROO does not provide one, and channels such as the PRA show it.';

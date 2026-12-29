@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { exampleDraft } from './fixtures/example';
 import { rulesetById } from './fixtures/registry';
-import { attachRuleset, exampleDraft, processIri } from './model';
+import { attachRuleset, processIri } from './model';
 import {
   catalogFile,
   catalogTurtle,

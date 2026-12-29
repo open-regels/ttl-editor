@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
 import { deploymentOf, deploymentRef, operatonEngine, referenceOf } from '../deployments';
-import { methodOf, ownerName, searchRulesets } from '../fixtures/registry';
+import { methodOf } from '../methods';
 import {
   attachedIdFor,
   attachedRulesetIds,
@@ -12,6 +12,7 @@ import {
   isForeign,
   moveToVersion,
   organisationOf,
+  ownerName,
   registryRuleset,
   rememberRuleset,
   resolveRuleset,
@@ -476,8 +477,8 @@ function RulesetBlock({ draft, update, id, status, conflicts, warnings, engine, 
           </div>
           {r.variant && (
             <p className="text-xs text-gray-600 mt-1">
-              Reuses {original.title}, by {ownerName(original) ?? 'an unnamed owner'}. Same method,
-              so it contains all the original&apos;s rules without copying them.
+              Reuses {original.title}, by {ownerName(original, draft) ?? 'an unnamed owner'}. Same
+              method, so it contains all the original&apos;s rules without copying them.
             </p>
           )}
           {r.source === 'cprmv' && !r.variant && (
@@ -708,7 +709,8 @@ const ROLES = {
 
 /**
  * Candidates for the ruleset field: with nothing typed, what the package refers to; with text,
- * what matches it there, in the service model repository, and among the example's fixtures.
+ * what matches it there and in the service model repository. A ruleset elsewhere is added by its
+ * CPRMV id or a reference (Look up).
  */
 function candidates(draft, query, services) {
   const text = query.trim();
@@ -720,17 +722,12 @@ function candidates(draft, query, services) {
       .filter((id) => !seen.has(id) && matches(text, id, service.title))
       .map((id) => ({ id, service, from: 'repository' }))
   );
-  for (const c of repository) seen.add(c.id);
-  const fixtures = searchRulesets(text)
-    .filter((r) => !seen.has(r.id))
-    .map((r) => ({ r, from: 'fixture' }));
-  return [...own.map((r) => ({ r, from: 'package' })), ...repository, ...fixtures];
+  return [...own.map((r) => ({ r, from: 'package' })), ...repository];
 }
 
 const FROM = {
   package: 'In this package',
   repository: 'In the service model repository',
-  fixture: 'Example fixtures',
 };
 
 function AddRuleset({ draft, update }) {
@@ -1008,7 +1005,7 @@ function AddRuleset({ draft, update }) {
           )}
           {reuse && (
             <div role="note" className="text-xs text-purple-900 bg-purple-50 rounded p-2 mb-3">
-              <p>From another service, by {ownerName(chosen) ?? 'another organisation'}.</p>
+              <p>From another service, by {ownerName(chosen, draft) ?? 'another organisation'}.</p>
               <label className="flex items-start gap-2 mt-1 text-sm">
                 <input
                   type="checkbox"
@@ -1160,14 +1157,14 @@ function selectedIds(draft, selection, all) {
   return attachedRulesetIds(draft).filter(
     (id) =>
       (!ruleset || id === ruleset) &&
-      (!echelon || resolveRuleset(draft, id).echelon === echelon) &&
+      (!echelon || resolveRuleset(draft, id)?.echelon === echelon) &&
       (!process || rulesetsOf(draft, process).some((a) => a.id === id))
   );
 }
 
 /** The selection in words, for the heading of what it shows. */
 function selectionLabel(draft, { echelon, process, ruleset }, all) {
-  if (ruleset) return resolveRuleset(draft, ruleset).title;
+  if (ruleset) return resolveRuleset(draft, ruleset)?.title ?? ruleset;
   const parts = [
     echelon && `the ${ECHELONS.find((e) => e.key === echelon).label.toLowerCase()} echelon`,
     process && processByKey(process).label.toLowerCase(),
@@ -1197,7 +1194,7 @@ export default function RulesetsTab({ draft, update, onPublishRuleset }) {
   const publishFor = (id) =>
     onPublishRuleset &&
     draft.rulesets.some((a) => a.id === id && a.role === 'produces') &&
-    publicationMethodFor(methods.list, resolveRuleset(draft, id).method)
+    publicationMethodFor(methods.list, resolveRuleset(draft, id)?.method)
       ? onPublishRuleset
       : undefined;
   const label = selectionLabel(draft, selection, all);

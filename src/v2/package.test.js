@@ -1,7 +1,8 @@
 import { strFromU8, unzipSync } from 'fflate';
 
+import { exampleDraft } from './fixtures/example';
 import { organisationByIri } from './fixtures/registry';
-import { attachRuleset, exampleDraft } from './model';
+import { attachRuleset } from './model';
 import { packageFiles, zipPackage } from './package';
 import { serviceDescriptionFile } from './serialize';
 
@@ -22,7 +23,10 @@ describe('packageFiles', () => {
       'organisation.ttl',
       'rulesets/DMN1.3_PLACEHOLDER_2026-03-01_1.ttl',
       'rulesets/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1.ttl',
+      // a ruleset the package holds brings its file from the draft (authored.js)
+      'rulesets/EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1.json',
       'rulesets/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1.ttl',
+      'rulesets/EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1.json',
       'manifest.ttl',
     ]);
     expect(files[0].content).toBe(serviceDescriptionFile(exampleDraft()));

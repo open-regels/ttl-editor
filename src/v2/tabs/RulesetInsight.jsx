@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { runChecks, unboundConcepts } from '../checks';
 import { loadMethods, publicationMethods } from '../cprmv';
 import { decisionsOf } from '../dmn13';
-import { CONCEPTS } from '../fixtures/registry';
 import { attachedRulesetIds, registryRuleset, resolveRuleset, rulesetsOf } from '../model';
 import { cockpitOf, engineOf } from '../publishers/iouOperaton';
 import { Badge } from '../ui';
@@ -131,8 +130,9 @@ export function Rules({ draft, ruleset, rulesets, engine }) {
       )}
       {ruleset.implicitFrom ? (
         <p className="text-sm text-gray-600">
-          All the rules of {registryRuleset(draft, ruleset.implicitFrom).title}, implicitly: a local
-          variant with the same method copies none.
+          All the rules of{' '}
+          {registryRuleset(draft, ruleset.implicitFrom)?.title ?? ruleset.implicitFrom}, implicitly:
+          a local variant with the same method copies none.
         </p>
       ) : ruleset.rules.length ? (
         <ul aria-label={`Rules of ${ruleset.title}`} className="ml-1 space-y-1">
@@ -236,7 +236,7 @@ export function conflictsOf(draft, ids) {
     kind: 'unbound',
     ...u,
     ids: attachedRulesetIds(draft).filter((id) =>
-      resolveRuleset(draft, id).parameters.some((p) => p.concept === u.concept)
+      (resolveRuleset(draft, id)?.parameters ?? []).some((p) => p.concept === u.concept)
     ),
   }));
   const unsourced = ids
@@ -268,7 +268,7 @@ export function Conflict({ conflict: c }) {
     : `${c.count} parameters of ${c.r.title} have no source: no concept says what they mean.`;
 }
 
-/** The concepts these rulesets' parameters use, with their SKOS labels. */
+/** The concepts these rulesets' parameters use, by their identifiers. */
 export function Concepts({ rulesets }) {
   const concepts = [...new Set(rulesets.flatMap((r) => r.concepts))];
   if (!concepts.length)
@@ -282,7 +282,6 @@ export function Concepts({ rulesets }) {
       {concepts.map((c) => (
         <div key={c} className="py-1">
           <dt className="inline font-mono">{c}</dt>
-          <dd className="inline text-gray-600"> — {CONCEPTS[c]}</dd>
         </div>
       ))}
     </dl>

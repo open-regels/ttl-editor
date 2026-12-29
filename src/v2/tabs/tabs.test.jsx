@@ -6,8 +6,9 @@ import { authorRuleset } from '../authored';
 import { loadMethods, lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
 import { deploymentOf } from '../deployments';
 import answers from '../fixtures/cprmv-answers.json';
+import { exampleDraft } from '../fixtures/example';
 import { organisationByIri, rulesetById } from '../fixtures/registry';
-import { attachRuleset, exampleDraft, rememberRuleset } from '../model';
+import { attachRuleset, rememberRuleset } from '../model';
 import { describeOrganisation, searchOrganisations } from '../organisations';
 import {
   cachedRepositoryServices,
@@ -51,6 +52,15 @@ const renderTab = (Tab, mutate = () => {}) => {
 };
 const attach = (draft, id, process = 'execution', role = 'follows') =>
   draft.rulesets.push({ id, process, role });
+/**
+ * Choose a ruleset as an author does who knows its id: type it, Look up, and wait for what the
+ * CPRMV API says (here the fixtures, setupTests.js).
+ */
+const lookUp = async (id) => {
+  fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: id } });
+  fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+  await screen.findByText(new RegExp(`^The CPRMV API describes ${id.replace(/[.]/g, '\\.')}`));
+};
 const ISDE = 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1';
 const VARIANT = 'DMN1.3_ISDE_PLACEHOLDER_pv24_2026-03-01_1';
 const reuseIsde = (d) => attachRuleset(d, ISDE, 'execution', 'follows');
@@ -69,10 +79,22 @@ describe('ServiceTab, required services', () => {
     expect(screen.getByText(/it produced/)).toHaveTextContent(`it produced ${ISDE}`);
   });
 
-  test('one of the organisation’s services is added by hand, and removed again', () => {
+  test('one of the organisation’s services is added by hand, and removed again', async () => {
+    cachedRepositoryServices.mockResolvedValueOnce([
+      {
+        iri: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
+        title: 'Subsidie thuisbatterij',
+        organisation: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+      },
+      {
+        iri: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
+        title: 'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+        organisation: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+      },
+    ]);
     renderTab(ServiceTab);
     expect(screen.getByText('None: no ruleset comes from another service.')).toBeInTheDocument();
-    const pick = screen.getByLabelText("A service of the organisation's catalog");
+    const pick = await screen.findByLabelText("A service of the organisation's catalog");
     // the service itself is not offered
     expect(
       within(pick)
@@ -80,7 +102,7 @@ describe('ServiceTab, required services', () => {
         .map((o) => o.textContent)
     ).toEqual([
       "Add one of Provincie Flevoland's services…",
-      'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
+      'Subsidie zonnepanelen op bedrijfsdaken (placeholder) (in the service model repository)',
     ]);
     fireEvent.change(pick, {
       target: {
@@ -138,7 +160,7 @@ describe('ServiceTab, required services from the service model repository', () =
   test('the organisation’s services in the repository are offered too, and pinned when picked', async () => {
     cachedRepositoryServices.mockResolvedValueOnce([
       inRepository(TEST2, 'Subsidie thuisbatterij 2 test'),
-      // the service itself, another organisation's, and one the catalog already offers
+      // the service itself, another organisation's, and a third of this one
       inRepository(
         'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
         'Subsidie thuisbatterij'
@@ -158,18 +180,16 @@ describe('ServiceTab, required services from the service model repository', () =
       latest: 'PS_pv24_thuisbatterij2test_2026-03-01_1',
     });
     renderTab(ServiceTab);
-    const pick = screen.getByLabelText("A service of the organisation's catalog");
-    await waitFor(() =>
-      expect(
-        within(pick)
-          .getAllByRole('option')
-          .map((o) => o.textContent)
-      ).toEqual([
-        "Add one of Provincie Flevoland's services…",
-        'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
-        'Subsidie thuisbatterij 2 test (in the service model repository)',
-      ])
-    );
+    const pick = await screen.findByLabelText("A service of the organisation's catalog");
+    expect(
+      within(pick)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    ).toEqual([
+      "Add one of Provincie Flevoland's services…",
+      'Subsidie thuisbatterij 2 test (in the service model repository)',
+      'Zonnepanelen (in the service model repository)',
+    ]);
     fireEvent.change(pick, { target: { value: TEST2 } });
     expect(draftNow().requires).toEqual([TEST2]);
     expect(screen.getByText('Subsidie thuisbatterij 2 test')).toBeInTheDocument();
@@ -178,15 +198,15 @@ describe('ServiceTab, required services from the service model repository', () =
     );
   });
 
-  test('a repository that cannot be read leaves the catalog’s services', async () => {
+  test('a repository that cannot be read offers none of the organisation’s services', async () => {
     cachedRepositoryServices.mockRejectedValueOnce(new Error('offline'));
     renderTab(ServiceTab);
     await waitFor(() => expect(cachedRepositoryServices).toHaveBeenCalled());
     expect(
-      within(screen.getByLabelText("A service of the organisation's catalog"))
-        .getAllByRole('option')
-        .map((o) => o.textContent)
-    ).toHaveLength(2);
+      screen.queryByLabelText("A service of the organisation's catalog")
+    ).not.toBeInTheDocument();
+    // a service is still required by pasting its IRI
+    expect(screen.getByLabelText('The IRI of a required service')).toBeInTheDocument();
   });
 });
 
@@ -731,15 +751,16 @@ describe('RulesetsTab', () => {
     expect(screen.getAllByText(/by Provincie Flevoland\./)).toHaveLength(1);
   });
 
-  test('attaching a ruleset of another service creates a local variant', () => {
+  test('attaching a ruleset of another service creates a local variant', async () => {
     renderRulesets(RulesetsTab);
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
-    fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
+    await lookUp(ISDE);
     // a decision model: a local variant by default
     expect(screen.getByLabelText('Attach as a local variant')).toBeChecked();
-    expect(screen.getByRole('note')).toHaveTextContent('Execution follows the variant.');
+    expect(
+      screen.getAllByRole('note').some((n) => /Execution follows the variant\./.test(n.textContent))
+    ).toBe(true);
     fireEvent.click(screen.getByLabelText('Contract management'));
-    expect(screen.getByRole('note')).not.toHaveTextContent('follows the variant.');
+    expect(screen.queryByText(/follows the variant\./)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/produces it/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Execution'));
     fireEvent.click(screen.getByRole('button', { name: 'Attach as a local variant' }));
@@ -748,18 +769,13 @@ describe('RulesetsTab', () => {
     ]);
 
     // the original now counts as attached, through its variant
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /Beslismodel investeringssubsidie duurzame energie \(andere/,
-      })
-    );
+    await lookUp(ISDE);
     expect(screen.getByText('Already attached to this process.')).toBeInTheDocument();
   });
 
-  test('another service’s ruleset can be followed as it is, never produced', () => {
+  test('another service’s ruleset can be followed as it is, never produced', async () => {
     renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'ISDE' } });
-    fireEvent.click(screen.getByRole('button', { name: /Beslismodel investeringssubsidie/ }));
+    await lookUp(ISDE);
     fireEvent.click(screen.getByLabelText('Attach as a local variant'));
     expect(
       screen.getByText(/^It is followed as it is published, and stays its owner’s/)
@@ -777,10 +793,9 @@ describe('RulesetsTab', () => {
     ]);
   });
 
-  test('a law of another organisation is followed as it is by default', () => {
+  test('a law of another organisation is followed as it is by default', async () => {
     renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'BWB_ISDE' } });
-    fireEvent.click(screen.getByRole('button', { name: /Regeling investeringssubsidie/ }));
+    await lookUp('BWB_ISDE_PLACEHOLDER_2026-01-01_1');
     expect(screen.getByLabelText('Attach as a local variant')).not.toBeChecked();
     expect(
       screen.getByText(/A ruleset at the natural echelon, such as a law, is usually followed/)
@@ -810,10 +825,9 @@ describe('RulesetsTab', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
-  test('contract management can produce or follow; a new process starts at follows', () => {
+  test('contract management can produce or follow; a new process starts at follows', async () => {
     renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
+    await lookUp('CVDR750157_1');
     fireEvent.click(screen.getByLabelText('Contract management'));
     fireEvent.click(screen.getByLabelText(/follows it/));
     fireEvent.click(screen.getByRole('button', { name: /Attach/ }));
@@ -953,10 +967,9 @@ describe('RulesetsTab', () => {
     expect(screen.getByRole('button', { name: /Attach/ })).toBeDisabled();
   });
 
-  test('an output of execution conforms to a ruleset, which execution then follows', () => {
+  test('an output of execution conforms to a ruleset, which execution then follows', async () => {
     renderRulesets(RulesetsTab, (d) => (d.rulesets = []));
-    fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'nadere regels' } });
-    fireEvent.click(screen.getByRole('button', { name: /^Nadere regels.*CVDR750157_1/ }));
+    await lookUp('CVDR750157_1');
     fireEvent.click(screen.getByLabelText(/produces it: an output/));
     expect(screen.getByText(/which execution then follows/)).toHaveTextContent(
       'Conforms to CVDR750157_1, which execution then follows.'
@@ -1034,15 +1047,11 @@ describe('RulesetsTab', () => {
     renderRulesets(RulesetsTab);
     const list = screen.getByRole('list', { name: 'Rulesets to choose from' });
     expect(within(list).getByText('In this package')).toBeInTheDocument();
-    expect(within(list).queryByText('Example fixtures')).not.toBeInTheDocument();
     expect(within(list).getByText('CVDR750157_1')).toBeInTheDocument();
-    // typed, the fixtures that match come after
+    // typed, only what matches in the package or the repository: a ruleset elsewhere is
+    // looked up by its id
     fireEvent.change(screen.getByLabelText('Ruleset'), { target: { value: 'correctie' } });
-    expect(
-      within(screen.getByRole('list', { name: 'Rulesets to choose from' })).getByText(
-        'Example fixtures'
-      )
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Rulesets to choose from' })).not.toBeInTheDocument();
   });
 });
 

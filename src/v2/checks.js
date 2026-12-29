@@ -3,7 +3,7 @@
 //
 // Each finding: { level: 'error' | 'warning' | 'info', tab, message }.
 
-import { methodOf } from './fixtures/registry';
+import { methodOf } from './methods';
 import { attachedRulesetIds, isForeign, organisationOf, resolveRuleset, rulesetsOf } from './model';
 import { webAddress } from './serialize';
 import { LANGUAGES, PROCESSES } from './vocab';
@@ -141,7 +141,7 @@ function coverage(draft) {
   const out = [];
   const attached = new Set(attachedRulesetIds(draft));
   for (const id of attached) {
-    for (const base of resolveRuleset(draft, id).isBasedOn) {
+    for (const base of resolveRuleset(draft, id)?.isBasedOn ?? []) {
       if (!attached.has(base) && !isForeign(draft, resolveRuleset(draft, base)))
         out.push(
           finding('warning', 'rulesets', `${id} is based on ${base}, which is not attached.`)
@@ -180,7 +180,7 @@ export function runChecks(draft) {
 export function unboundConcepts(draft) {
   const byConcept = new Map();
   for (const id of attachedRulesetIds(draft)) {
-    for (const p of resolveRuleset(draft, id).parameters) {
+    for (const p of resolveRuleset(draft, id)?.parameters ?? []) {
       if (!p.concept) continue;
       const names = byConcept.get(p.concept) ?? new Map();
       names.set(p.name, [...(names.get(p.name) ?? []), id]);

@@ -6,6 +6,7 @@ import {
   latestPackage,
   lookUpPinnedRuleset,
   newerPackageRuleset,
+  organisationNames,
   RepositoryError,
   repositoryServices,
   requiredDescription,
@@ -114,6 +115,27 @@ describe('repositoryServices', () => {
     });
     await expect(repositoryServices(fetchImpl)).rejects.toThrow(
       'the CPRMV API could not give the services of the repository (500)'
+    );
+  });
+});
+
+describe('organisationNames', () => {
+  test('names each organisation once, as the register does, and leaves out what it cannot', async () => {
+    const pv24 = 'https://identifier.overheid.nl/tooi/id/provincie/pv24';
+    const gm0363 = 'https://identifier.overheid.nl/tooi/id/gemeente/gm0363';
+    const fetchImpl = vi.fn(async (url) => {
+      if (url.includes(encodeURIComponent(pv24)))
+        return json({ items: [{ id: pv24, name: 'Provincie Flevoland' }] });
+      if (url.includes(encodeURIComponent(gm0363))) return json({ items: [] });
+      if (url.includes('down')) throw new Error('offline');
+      return json({ detail: 'bad' }, 500);
+    });
+    expect(
+      await organisationNames([pv24, pv24, gm0363, null, 'https://down/', 'https://x/'], fetchImpl)
+    ).toEqual({ [pv24]: 'Provincie Flevoland' });
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl.mock.calls[0][0]).toBe(
+      `${apiBase()}/organisations?register=roo-catalogus&id=${encodeURIComponent(pv24)}`
     );
   });
 });

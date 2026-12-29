@@ -1,13 +1,11 @@
-// Fixture data standing in for the CPRMV API (/rules, /methods, the ROO method)
-// in the v2 prototype (PLAN.md, phase 1). Phases 3 and 4 make organisations and rulesets live
-// (organisations.js, cprmv.js); these remain for the example, the tests, and the rulesets the
-// API does not have yet.
+// Fixture data for the tests of the v2 editor, standing in for the CPRMV API (/rules, /methods,
+// the ROO method). The editor itself uses none of it since phase 8, batch 6: it opens empty and
+// starts from the service model repository (PLAN.md, phase 1 to 8).
 //
 // Everything here is FICTIONAL unless a comment says otherwise. The ids of fictional rulesets
 // carry _PLACEHOLDER, as in examples/v2/service-description.ttl; their rule texts, parameters
 // and concepts only illustrate what the Insight tab will show. Do not cite them.
 
-const RULES = 'https://cprmv.open-regels.nl/rules/';
 const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
 const NLD = 'http://publications.europa.eu/resource/authority/country/NLD';
 
@@ -69,86 +67,9 @@ export const fixtureOrganisations = {
   describeOrganisation: async (hit) => structuredClone(organisationByIri(hit.iri)),
 };
 
-/**
- * Instruments (CPRMV methods) the rulesets below are published with. `term` is the method's
- * IRI: bwb, cvdr and dmn13 are in CPRMV 0.4.4; the PRA methods are proposals (PLAN.md, 6.1).
- */
-export const METHODS = {
-  bwb: {
-    label: 'BWB',
-    instrument: 'wetten.overheid.nl',
-    kind: 'Legal source',
-    term: 'cprmvmethods:bwb',
-    methodKinds: ['AnalysisMethod', 'PublicationMethod'],
-    methodIds: [['bwb', 'nl']],
-  },
-  cvdr: {
-    label: 'CVDR',
-    instrument: 'lokaleregelgeving.overheid.nl',
-    kind: 'Legal source',
-    term: 'cprmvmethods:cvdr',
-    methodKinds: ['AnalysisMethod', 'PublicationMethod'],
-    methodIds: [['cvdr', 'nl']],
-  },
-  dmn13: {
-    label: 'DMN 1.3',
-    instrument: 'Operaton',
-    kind: 'Decision model',
-    term: 'cprmvmethods:dmn13',
-    methodKinds: ['FormalisationMethod', 'PublicationMethod'],
-    methodIds: [
-      ['DMN 1.3', 'en'],
-      ['DMN 1.3', 'nl'],
-    ],
-  },
-  praExplanation: {
-    label: 'PRA explanation',
-    term: 'cprmvmethods:pra-explanation',
-    instrument: 'PRA',
-    kind: 'Explanation',
-    methodKinds: ['ExplanationMethod'],
-    methodIds: [
-      ['pra-explanation', 'en'],
-      ['pra-explanation', 'nl'],
-    ],
-  },
-  praQa: {
-    label: 'PRA Q&A model',
-    term: 'cprmvmethods:pra-qa',
-    instrument: 'PRA',
-    kind: 'Q&A model',
-    methodKinds: ['ExplanationMethod'],
-    methodIds: [
-      ['pra-qa', 'en'],
-      ['pra-qa', 'nl'],
-    ],
-  },
-  // A proposal to CPRMV (PLAN.md, phase 8): which data a decision model's inputs are filled
-  // from, in the PRA's DecisionBinding format, until a method of CPRMV's own replaces it.
-  praBinding: {
-    label: 'PRA decision binding',
-    term: 'cprmvmethods:pra-binding',
-    instrument: 'PRA',
-    kind: 'Binding',
-    methodKinds: ['ExecutionMethod'],
-    methodIds: [
-      ['pra-binding', 'en'],
-      ['pra-binding', 'nl'],
-    ],
-  },
-};
-
-/**
- * The methods whose rulesets the service's own package holds: no instrument publishes them, so
- * the editor writes them, each with its file in the PRA's JSON format (authored.js). `prefix`
- * starts their ids; `languages` says whether a ruleset is in one language; `echelon` is where
- * they sit.
- */
-export const PACKAGED = {
-  praExplanation: { prefix: 'EXPL', languages: true, echelon: 'Support' },
-  praQa: { prefix: 'QA', languages: true, echelon: 'Support' },
-  praBinding: { prefix: 'BIND', languages: false, echelon: 'Ontologic' },
-};
+// The methods are real configuration, in methods.js: re-exported for the tests.
+export { methodOf, METHODS, PACKAGED, rulesetIri } from '../methods';
+import { PACKAGED } from '../methods';
 
 const thuisbatterij = `${UPL}provincie/flevoland/thuisbatterij/`;
 
@@ -373,23 +294,31 @@ export const RULESETS = [
   },
 ];
 
-export const rulesetIri = (id) => `${RULES}${id}`;
+// The fixture rulesets name their owner, as the CPRMV API does (cprmv.js, rulesetFromAnswer).
+// Those of a method the package holds (PACKAGED) carry their file, as the editor writes one
+// (authored.js): their rules, as the reasons of a PRA file.
+for (const r of RULESETS) {
+  r.ownerName ??= organisationByIri(r.owner)?.name ?? null;
+  if (PACKAGED[r.method]) {
+    r.source = 'package';
+    r.raw = {
+      extension: 'json',
+      type: 'application/json',
+      content: JSON.stringify({ reasons: r.rules.map(({ id, text }) => ({ id, text })) }, null, 2),
+    };
+  }
+}
 
-/** A ruleset's method: the editor's own entry, or what /methods said of one it does not know. */
-export const methodOf = (r) => METHODS[r.method] ?? r.methodInfo;
-
-/** Who publishes a ruleset: an organisation from ROO, or the fixture's own name for one outside it. */
-export const ownerName = (r) => organisationByIri(r.owner)?.name ?? r.ownerName;
 export const rulesetById = (id) => RULESETS.find((r) => r.id === id);
 
 /**
- * cprmv.js on these fixtures, for the tests: the rulesets that are real (`source: 'cprmv'`), by
- * id, or by lineage for the version that is in effect today (the latest here).
+ * cprmv.js on these fixtures, for the tests: the API knows every fixture ruleset, by id, or by
+ * lineage for the version that is in effect today (the latest here).
  */
 export const fixtureCprmv = {
   lookUpRuleset: async (text) => {
     const what = text.trim();
-    const real = RULESETS.filter((r) => r.source === 'cprmv');
+    const real = RULESETS;
     const found =
       real.find((r) => r.id === what) ??
       real
@@ -403,46 +332,3 @@ export const fixtureCprmv = {
     return current.id !== r.id && current.validFrom > r.validFrom ? current : null;
   },
 };
-
-export const searchRulesets = (query) => {
-  const q = query.trim().toLowerCase();
-  if (!q) return RULESETS;
-  return RULESETS.filter(
-    (r) => r.id.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)
-  );
-};
-
-/** Concepts with SKOS labels, as the semantic rulesets would publish them. */
-export const CONCEPTS = {
-  thuisbatterij: 'Thuisbatterij: opslag van elektriciteit in of bij de woning',
-  zonnepaneel: 'Zonnepaneel: opwekking van elektriciteit op of bij de woning',
-  aanschafprijs: 'Aanschafprijs: de prijs inclusief btw en installatie',
-  subsidiebedrag: 'Subsidiebedrag: het toegekende bedrag',
-};
-
-/**
- * The organisation's current catalog version, as the register would give it (phase 7 reads
- * it there): the services it lists, which a publish keeps unchanged but for this one. It
- * already lists the example's service, since a change is the usual case. The second service
- * is a placeholder.
- */
-export const CURRENT_CATALOG = {
-  'https://identifier.overheid.nl/tooi/id/provincie/pv24': {
-    id: 'SC_pv24_2026-01-15_1',
-    validFrom: '2026-01-15',
-    services: [
-      {
-        iri: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/',
-        title: 'Subsidie thuisbatterij',
-      },
-      {
-        iri: 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/zonnepanelen-bedrijfsdaken_PLACEHOLDER/',
-        title: 'Subsidie zonnepanelen op bedrijfsdaken (placeholder)',
-      },
-    ],
-  },
-};
-
-/** The services of the organisation's current catalog version, or none. */
-export const currentServices = (organisationIri) =>
-  CURRENT_CATALOG[organisationIri]?.services ?? [];
