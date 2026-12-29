@@ -9,7 +9,6 @@
 
 import { dmnParameters } from './dmn13';
 import { METHODS } from './fixtures/registry';
-import { parseTurtle } from './rdf';
 
 export const CPRMV_API = 'https://acc.cprmv.open-regels.nl';
 /** The dev server's proxy to CPRMV_API (vite.config.mjs), for as long as the API has no CORS. */
@@ -18,9 +17,7 @@ export const DEV_PROXY = '/cprmv-api';
 /** Where the editor asks: the proxy on the dev server, the API itself anywhere else. */
 export const apiBase = () => (import.meta.env.DEV ? DEV_PROXY : CPRMV_API);
 
-const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
 const RULES = 'https://cprmv.open-regels.nl/rules/';
-const CPRMV = 'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#';
 
 /** The echelons in order, as CPRMV names them (cprmv:NaturalEchelon, …). */
 const ECHELON_ORDER = ['Natural', 'Semantic', 'Ontologic', 'Logic', 'Operable', 'Support'];
@@ -115,15 +112,19 @@ function ruleText(rule) {
     .join(' ');
 }
 
-/** The owner as the API names it: "Provincie: Flevoland" becomes "Provincie Flevoland". */
-function ownerLabel(answer) {
-  const authority = entry(entry(entry(answer, 'isOutputOf'), 'providedBy'), 'authority');
-  if (typeof authority === 'string') return authority;
-  if (authority && typeof authority === 'object')
-    return Object.entries(authority)
-      .map(([k, v]) => `${localName(k)} ${v}`)
-      .join(', ');
-  return null;
+/** A nested node's IRI: "@id" in the API's JSON (open-regels/cprmv#117), or the node itself. */
+const iriOf = (node) => (typeof node === 'string' ? node : (node?.['@id'] ?? null));
+
+/**
+ * The competent authorities of the service a ruleset is the output of, as { iri, name }
+ * (cv:hasCompetentAuthority, open-regels/cprmv#119): a TOOI IRI with the name the
+ * organisation register gives it, or only a name, which the register did not know.
+ */
+function authoritiesOf(answer) {
+  return [entry(entry(answer, 'isOutputOf'), 'hasCompetentAuthority') ?? []].flat().map((a) => ({
+    iri: iriOf(a),
+    name: [entry(a, 'prefLabel') ?? []].flat()[0] ?? null,
+  }));
 }
 
 // ------------------------------------------------------------------ methods
@@ -231,18 +232,29 @@ export function publicationMethods(graph) {
 
 /**
  * A ruleset as the editor holds it (fixtures/registry.js, RULESETS), from the API's answer and
- * the method's description. The owner is a name: the API gives no TOOI IRI for it, so `owner` is
- * the organisation's IRI only when that name is the chosen organisation's. A legal source's
- * isOutputOf is the publication itself (…/upl/{method}/…), not a service, and is left out.
+ * the method's description. The owner is the competent authority its publication names, by its
+ * TOOI IRI; one the organisation register does not know is a name, which is the chosen
+ * organisation's when it reads the same. A ruleset fetched outside a service model context is the
+ * output of an unknown service, a blank node, and `outputOf` is then null; a decision model whose
+ * deployment names its service is the output of that one.
  */
 export function rulesetFromAnswer(answer, method, organisation = null) {
   const id = entry(answer, 'id');
   const name = localName(entry(answer, 'hasMethod') ?? '');
   const known = METHODS[name];
-  const ownerName = ownerLabel(answer);
-  const sameOrganisation =
-    organisation && ownerName && ownerName.toLowerCase() === organisation.name.toLowerCase();
-  const service = entry(entry(answer, 'isOutputOf'), 'id');
+  const authorities = authoritiesOf(answer);
+  const named = authorities.find((a) => a.iri)?.iri ?? null;
+  const byName = authorities.some(
+    (a) => organisation && a.name?.toLowerCase() === organisation.name.toLowerCase()
+  );
+  const owner = named ?? (byName ? organisation.iri : null);
+  const ownerName =
+    organisation && owner === organisation.iri
+      ? organisation.name
+      : authorities
+          .map((a) => a.name)
+          .filter(Boolean)
+          .join(' and ') || null;
   const rules = readRules(entry(answer, 'hasPart'));
   const r = {
     id,
@@ -253,9 +265,9 @@ export function rulesetFromAnswer(answer, method, organisation = null) {
     language: METHOD_LANGUAGE[name] ?? null,
     validFrom: entry(answer, 'validFrom') ?? null,
     status: 'published',
-    owner: sameOrganisation ? organisation.iri : null,
-    ownerName: sameOrganisation ? organisation.name : ownerName,
-    outputOf: service && !service.startsWith(`${UPL}${name}/`) ? service : null,
+    owner,
+    ownerName,
+    outputOf: iriOf(entry(answer, 'isOutputOf')),
     isBasedOn: [entry(answer, 'isBasedOn') ?? []].flat().map((v) => String(v).replace(RULES, '')),
     rules,
     // A decision model's inputs, outputs and fixed values, as far as its rule tree tells them.
@@ -331,23 +343,12 @@ export async function lookUpRuleset(text, { organisation = null, fetchImpl = fet
   return rulesetFromAnswer(answer, methods && describeMethod(methods, name), organisation);
 }
 
-/** The IRI of a package ruleset's method, from the Turtle answer for its rule path. */
-async function packageMethod(url, id, fetchImpl) {
-  const response = await fetchImpl(`${url}?format=turtle`);
-  const quads = response.ok ? parseTurtle(await response.text()) : [];
-  const method = quads.find(
-    (q) => q.predicate.value === `${CPRMV}hasMethod` && q.subject.value === `${RULES}${id}`
-  );
-  if (!method) throw new Error(`the CPRMV API names no method of ${id}`);
-  return method.object.value;
-}
-
 /**
  * A ruleset in a package of the service model repository (PLAN.md, 6.4, workflow B), through
  * the rule path {description version},{ruleset id} of CPRMV's git-service-repository method:
  * a package ruleset has no answer by its id alone. `service` is the IRI of the service whose
- * package it is, which the answer does not name; the ruleset keeps the description version it
- * came from as `fromPackage`.
+ * package it is, which decides `outputOf`; the ruleset keeps the description version it came
+ * from as `fromPackage`.
  */
 export async function lookUpPackageRuleset(
   description,
@@ -359,12 +360,12 @@ export async function lookUpPackageRuleset(
     rulesetAnswer(url, `${id} in ${description}`, fetchImpl),
     loadMethods(fetchImpl).catch(() => null),
   ]);
-  // The JSON view gives a package ruleset's method as a node without its IRI; Turtle names it.
-  const method = entry(answer, 'hasMethod');
-  const iri = typeof method === 'string' ? method : await packageMethod(url, id, fetchImpl);
-  const key = Object.keys(answer).find((k) => localName(k) === 'hasMethod') ?? `${CPRMV}hasMethod`;
+  // The method by its IRI (open-regels/cprmv#117); before, the JSON view nested the package
+  // file's description of it, without the IRI.
+  const iri = entry(answer, 'hasMethod');
+  if (typeof iri !== 'string') throw new Error(`the CPRMV API names no method of ${id}`);
   const r = rulesetFromAnswer(
-    { ...answer, [key]: iri },
+    answer,
     methods && describeMethod(methods, localName(iri)),
     organisation
   );

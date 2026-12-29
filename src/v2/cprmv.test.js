@@ -146,22 +146,50 @@ describe('a ruleset from the API', () => {
     expect(article10.parts[0]).not.toHaveProperty('text');
   });
 
-  test('of another organisation, or without one chosen, the owner is only a name', () => {
+  test('of another organisation, or without one chosen, the owner is its competent authority', () => {
     const other = { ...flevoland, iri: 'x', name: 'Gemeente Lelystad' };
-    expect(rulesetFromAnswer(answers.cvdr, cvdr, other)).toMatchObject({
-      owner: null,
-      ownerName: 'Provincie Flevoland',
-    });
-    expect(rulesetFromAnswer(answers.cvdr, cvdr)).toMatchObject({ owner: null });
+    const owned = { owner: flevoland.iri, ownerName: 'provincie Flevoland' };
+    expect(rulesetFromAnswer(answers.cvdr, cvdr, other)).toMatchObject(owned);
+    expect(rulesetFromAnswer(answers.cvdr, cvdr)).toMatchObject(owned);
   });
 
-  test('a law: no title in the answer, an owner named as a string', () => {
+  /** The CVDR answer, its competent authority as the organisation register leaves it. */
+  const authority = (a) => ({
+    ...answers.cvdr,
+    'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf': {
+      'http://data.europa.eu/m8g/hasCompetentAuthority': a,
+    },
+  });
+  const named = (name) => ({ 'http://www.w3.org/2004/02/skos/core#prefLabel': name });
+
+  test('an authority the register does not know is a name: the chosen organisation when it reads the same', () => {
+    expect(
+      rulesetFromAnswer(authority(named('PROVINCIE FLEVOLAND')), cvdr, flevoland)
+    ).toMatchObject({ owner: flevoland.iri, ownerName: 'Provincie Flevoland' });
+    expect(
+      rulesetFromAnswer(authority(named('Waterschap Zuiderzeeland')), cvdr, flevoland)
+    ).toMatchObject({ owner: null, ownerName: 'Waterschap Zuiderzeeland' });
+  });
+
+  test('several authorities are named together; the first with an IRI owns it', () => {
+    const eu = 'http://publications.europa.eu/resource/authority/corporate-body/';
+    const r = rulesetFromAnswer(
+      authority([named('Raad'), { '@id': `${eu}EP` }, `${eu}CONSIL`]),
+      cvdr
+    );
+    expect(r).toMatchObject({ owner: `${eu}EP`, ownerName: 'Raad' });
+    expect(rulesetFromAnswer(authority([]), cvdr)).toMatchObject({ owner: null, ownerName: null });
+  });
+
+  test('a law: no title in the answer, its ministry as the owner', () => {
     const r = rulesetFromAnswer(answers.bwb, describeMethod(answers.methods, 'bwb'));
     expect(r).toMatchObject({
       id: 'BWBR0015703_2026-07-01_0',
       lineage: 'BWBR0015703',
       title: 'BWB BWBR0015703',
-      ownerName: 'Sociale Zaken en Werkgelegenheid',
+      owner: 'https://identifier.overheid.nl/tooi/id/ministerie/mnre1073',
+      ownerName: 'ministerie van Sociale Zaken en Werkgelegenheid',
+      outputOf: null,
       legalResource: 'https://wetten.overheid.nl/BWBR0015703/2026-07-01',
     });
     expect(r.rules.map((rule) => rule.id)).toEqual(['Hoofdstuk 1']);
@@ -174,8 +202,7 @@ describe('a ruleset from the API', () => {
       'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod':
         'https://cprmv.open-regels.nl/0.4.4/methods/new-method',
       'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf': {
-        'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id':
-          'https://example.org/service/',
+        '@id': 'https://example.org/service/',
       },
       'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isBasedOn': [
         'https://cprmv.open-regels.nl/rules/CVDR750157_1',
@@ -468,19 +495,7 @@ describe('a ruleset in a package of the service model repository', () => {
   const THUISBATTERIJ =
     'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/';
 
-  /** The Turtle answer, as far as the editor reads it: the ruleset's method. */
-  const turtle = (method = 'dmn13') => ({
-    ok: true,
-    status: 200,
-    text: async () =>
-      method
-        ? `<https://cprmv.open-regels.nl/rules/${DMN}> <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod> <https://cprmv.open-regels.nl/0.4.4/methods/${method}> .`
-        : '',
-  });
-  const packageApi = (method) =>
-    api(async (url) =>
-      url.endsWith('?format=turtle') ? turtle(method) : json(answers.packageRuleset)
-    );
+  const packageApi = (answer = answers.packageRuleset) => api(async () => json(answer));
 
   test('is asked through the rule path of its description version, and keeps both', async () => {
     const fetchImpl = packageApi();
@@ -493,7 +508,6 @@ describe('a ruleset in a package of the service model repository', () => {
     expect(r).toMatchObject({
       id: DMN,
       method: 'dmn13',
-      // the answer names no service: the package's is used
       outputOf: THUISBATTERIJ,
       fromPackage: PS,
       owner: null,
@@ -501,27 +515,13 @@ describe('a ruleset in a package of the service model repository', () => {
     expect(r.rules).toHaveLength(2);
   });
 
-  test('takes its method from the Turtle answer: the JSON view gives no IRI for it', async () => {
-    const fetchImpl = packageApi();
-    await lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl });
-    expect(fetchImpl).toHaveBeenCalledWith(`${apiBase()}/rules/${PS},${DMN}?format=turtle`);
-  });
-
-  test('asks no Turtle where the JSON view names the method', async () => {
+  test('says when no method is named by its IRI, as the JSON view gave it before cprmv#117', async () => {
     const answer = {
       ...answers.packageRuleset,
-      'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod':
-        'https://cprmv.open-regels.nl/0.4.4/methods/dmn13',
+      'https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod': { id: 'DMN 1.3' },
     };
-    const fetchImpl = api(async () => json(answer));
-    const r = await lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl });
-    expect(r.method).toBe('dmn13');
-    expect(fetchImpl.mock.calls.some(([url]) => url.endsWith('?format=turtle'))).toBe(false);
-  });
-
-  test('says when no method is named', async () => {
     await expect(
-      lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl: packageApi(null) })
+      lookUpPackageRuleset(PS, DMN, { service: THUISBATTERIJ, fetchImpl: packageApi(answer) })
     ).rejects.toThrow(`the CPRMV API names no method of ${DMN}`);
   });
 

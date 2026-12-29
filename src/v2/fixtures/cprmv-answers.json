@@ -1,5 +1,5 @@
 {
-  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, the /methods nodes the tests need, and (publicationMethods) the method instances of five publication methods with every node their types reach. dmn and dmnLiteral (phase 5) are two decision models in Operaton as the API gives them on 21 December 2026, trimmed: the home battery subsidy (decision tables) and a tax prognosis (literal expressions). packageRuleset (phase 7, workflow B) is a ruleset in a package of the service model repository, through the rule path PS_pv24_thuisbatterij_2026-03-01_5,DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27, recorded on 28 December 2026 and trimmed to two rules: its isOutputOf names no service.",
+  "_comment": "Answers of the CPRMV acceptance API (acc.cprmv.open-regels.nl), recorded on 21 December 2026 and trimmed: two articles of CVDR750157_1, one part of BWBR0015703, the /methods nodes the tests need, and (publicationMethods) the method instances of five publication methods with every node their types reach. dmn and dmnLiteral (phase 5) are two decision models in Operaton as the API gives them on 21 December 2026, trimmed: the home battery subsidy (decision tables) and a tax prognosis (literal expressions). packageRuleset (phase 7, workflow B) is a ruleset in a package of the service model repository, through the rule path PS_pv24_thuisbatterij_2026-03-01_5,DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27, recorded on 28 December 2026 and trimmed to two rules: its isOutputOf names no service. Since open-regels/cprmv#120 (#119, #117) a ruleset fetched outside a service model context is the output of an unknown service (a blank node) with the competent authority its publication names (cv:hasCompetentAuthority: \"@id\" the TOOI IRI, skos:prefLabel the name in ROO), a DMN in Operaton whose deployment names no service has no authority, a nested named node keeps its \"@id\" and cprmv:hasMethod is the method IRI: isOutputOf of every answer and hasMethod of packageRuleset are edited to what the API gives after that change, checked against it on 29 December 2026.",
   "cvdr": {
     "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "CVDR750157_1",
@@ -7,13 +7,11 @@
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/cvdr",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
       "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "https://identifier.overheid.nl/tooi/id/upl/cvdr/CVDR750157_1",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#providedBy": {
-        "http://standaarden.overheid.nl/owms/terms/authority": {
-          "http://standaarden.overheid.nl/owms/terms/Provincie": "Flevoland"
-        }
-      },
-      "http://purl.org/vocab/cpsv#produces": "http://opencatalogi.open-regels.nl/CVDR750157_1"
+      "http://data.europa.eu/m8g/hasCompetentAuthority": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://data.europa.eu/m8g/PublicOrganisation",
+        "http://www.w3.org/2004/02/skos/core#prefLabel": "provincie Flevoland",
+        "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv24"
+      }
     },
     "https://identifier.overheid.nl/tooi/thes/cvdrid": "CVDR750157_1",
     "https://identifier.overheid.nl/tooi/thes/cvdrtitle": "Nadere regels Subsidie Thuisbatterij Provincie Flevoland",
@@ -51,11 +49,11 @@
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/bwb",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
       "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "https://identifier.overheid.nl/tooi/id/upl/bwb/BWBR0015703",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#providedBy": {
-        "http://standaarden.overheid.nl/owms/terms/authority": "Sociale Zaken en Werkgelegenheid"
-      },
-      "http://purl.org/vocab/cpsv#produces": "http://opencatalogi.open-regels.nl/BWBR0015703-2026-07-01"
+      "http://data.europa.eu/m8g/hasCompetentAuthority": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://data.europa.eu/m8g/PublicOrganisation",
+        "http://www.w3.org/2004/02/skos/core#prefLabel": "ministerie van Sociale Zaken en Werkgelegenheid",
+        "@id": "https://identifier.overheid.nl/tooi/id/ministerie/mnre1073"
+      }
     },
     "https://identifier.overheid.nl/tooi/thes/bwbid": "BWBR0015703",
     "https://identifier.overheid.nl/tooi/thes/bwbinwerkingtreding": "2026-07-01",
@@ -759,11 +757,7 @@
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#validFrom": "2026-01-01",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/dmn13",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
-      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#providedBy": {
-        "http://standaarden.overheid.nl/owms/terms/authority": "Provincie Flevoland (oid)"
-      }
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService"
     },
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
       "SubsidieConstantenThuisbatterij": {
@@ -1012,11 +1006,7 @@
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#validFrom": "2026-01-01",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/dmn13",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
-      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#providedBy": {
-        "http://standaarden.overheid.nl/owms/terms/authority": "Provincie Flevoland (oid)"
-      }
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService"
     },
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
       "": {
@@ -1101,15 +1091,12 @@
   },
   "packageRuleset": {
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#isOutputOf": {
-      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService"
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "http://purl.org/vocab/cpsv#PublicService",
+      "@id": "https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/"
     },
     "http://purl.org/dc/terms/title": "DMN 1.3 DMN1.3_SubsidieConstantenThuisbatterij",
     "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleSet",
-    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": {
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#methodKind": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#FormalisationMethod",
-      "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "DMN 1.3",
-      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#RuleMethod"
-    },
+    "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasMethod": "https://cprmv.open-regels.nl/0.4.4/methods/dmn13",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#validFrom": "2026-01-01",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#id": "DMN1.3_SubsidieConstantenThuisbatterij_2026-12-16_27",
     "https://standaarden.open-regels.nl/standards/cprmv/0.4.4#hasPart": {
