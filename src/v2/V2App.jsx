@@ -1,4 +1,4 @@
-// The v2 CPSV editor prototype (PLAN.md, phases 1 to 7): four tabs, Check and Publish, with an
+// The v2 CPSV editor prototype (PLAN.md, phases 1 to 8): four tabs, Check and Publish, with an
 // RDF core: the package is written as RDF, read back by Open, and validated with SHACL under
 // Check. The Service tab is live (organisations and the TOP list), and so are the rulesets the
 // CPRMV API has; the rest is fixture data.
@@ -16,6 +16,7 @@ import {
   Info,
   RotateCcw,
   Send,
+  Upload,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -38,14 +39,15 @@ import { lookUpPinnedRuleset } from './repository';
 import ShaclResults from './ShaclResults';
 import ChannelsTab from './tabs/ChannelsTab';
 import InsightTab from './tabs/InsightTab';
+import PublishRuleset from './tabs/PublishRuleset';
 import RulesetsTab from './tabs/RulesetsTab';
 import ServiceTab from './tabs/ServiceTab';
-import { asSentence, Badge, primaryButton, secondaryButton } from './ui';
+import { asSentence, Badge, primaryButton, secondaryButton, toolButton } from './ui';
 
 const TABS = [
   { key: 'service', label: 'Service', Component: ServiceTab },
-  { key: 'rulesets', label: 'Rulesets', Component: RulesetsTab },
   { key: 'channels', label: 'Channels', Component: ChannelsTab },
+  { key: 'rulesets', label: 'Rulesets', Component: RulesetsTab },
   { key: 'insight', label: 'Insight', Component: InsightTab },
 ];
 
@@ -141,6 +143,14 @@ function InvalidateDialog(props) {
   );
 }
 
+function PublishRulesetDialog({ onClose, ...props }) {
+  return (
+    <Dialog title="Publish a new ruleset" onClose={onClose}>
+      <PublishRuleset {...props} />
+    </Dialog>
+  );
+}
+
 function OpenRepositoryDialog(props) {
   return (
     <Dialog title="Open from the repository" onClose={props.onClose}>
@@ -149,7 +159,7 @@ function OpenRepositoryDialog(props) {
   );
 }
 
-function PackagePanel({ draft, include, setInclude }) {
+function PackagePanel({ draft, include, setInclude, onPublish, onInvalidate }) {
   const [selected, setSelected] = useState('service-description.ttl');
   const org = organisationOf(draft);
   const { raw } = useRawFiles(draft);
@@ -173,9 +183,31 @@ function PackagePanel({ draft, include, setInclude }) {
     <aside className="xl:col-span-2 bg-white rounded-lg shadow-lg p-4 flex flex-col min-h-[400px]">
       <div className="flex items-center justify-between mb-1 gap-2">
         <h2 className="font-semibold">Service model package</h2>
-        <button type="button" className={secondaryButton} onClick={download} disabled={!org}>
-          <Download size={16} /> Download {PACKAGE_FOLDER}.zip
-        </button>
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={!org}
+              title={org ? undefined : 'Choose an organisation first'}
+              onClick={onPublish}
+            >
+              <Send size={16} /> Publish…
+            </button>
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={!org}
+              title={org ? undefined : 'Choose an organisation first'}
+              onClick={onInvalidate}
+            >
+              <Ban size={16} /> Invalidate…
+            </button>
+          </div>
+          <button type="button" className={secondaryButton} onClick={download} disabled={!org}>
+            <Download size={16} /> Download {PACKAGE_FOLDER}.zip
+          </button>
+        </div>
       </div>
       <p className="text-xs text-gray-500 mb-3">
         What the editor builds and publishes, not only the service description (PLAN.md, 6.3).
@@ -244,7 +276,7 @@ function AboutDialog({ onClose }) {
       <div className="text-sm text-gray-700 space-y-3">
         <p>
           This is the prototype of the plan to turn the TTL editor into a CPSV editor that follows
-          CPRMV 0.4.4 (PLAN.md in the repository), at phase 7. It shows how the new editor would
+          CPRMV 0.4.4 (PLAN.md in the repository), at phase 8. It shows how the new editor would
           look and work, and the service model package it would write.
         </p>
         <p>
@@ -293,6 +325,12 @@ function AboutDialog({ onClose }) {
           invalidates a published version of the description, by a pull request.
         </p>
         <p>
+          Phase 8 makes the Rulesets tab calmer. The tabs run Service, Channels, Rulesets.
+          Publishing a new ruleset is a tool next to the editor, opened from the header or from a
+          ruleset the service produces, with its method chosen; the package is published from its
+          panel.
+        </p>
+        <p>
           <strong>The rest comes from fixtures:</strong> the rulesets the CPRMV API does not have
           yet (the decision model and the PRA&apos;s explanations), and their rules, parameters and
           concepts. Their ids carry _PLACEHOLDER. Nothing is saved in the browser. The Europass
@@ -317,6 +355,12 @@ export default function V2App() {
   const [tab, setTab] = useState('service');
   const [showCheck, setShowCheck] = useState(false);
   const [dialog, setDialog] = useState(null);
+  // The method the Publish a new ruleset dialog opens with: a ruleset's, or none.
+  const [rulesetMethod, setRulesetMethod] = useState(null);
+  const openPublishRuleset = (method) => {
+    setRulesetMethod(method);
+    setDialog('ruleset');
+  };
   const [openError, setOpenError] = useState(null);
   const [include, setInclude] = useState('none');
   // The GitHub token Publish uses: kept while the page is open, never stored (PLAN.md, phase 7).
@@ -381,7 +425,7 @@ export default function V2App() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-6 px-4">
       <div className="max-w-[1600px] mx-auto">
         <div className="mb-4 px-4 py-2 rounded-lg bg-amber-100 text-amber-900 text-sm">
-          Prototype (PLAN.md, phases 1 to 7). Organisations and themes are live, from TOOI and ROO,
+          Prototype (PLAN.md, phases 1 to 8). Organisations and themes are live, from TOOI and ROO,
           and rulesets from the CPRMV API where it has them; the rest is fixture data. Publish opens
           a pull request on a service model repository, and a DMN can be published.
         </div>
@@ -485,21 +529,11 @@ export default function V2App() {
                 </button>
                 <button
                   type="button"
-                  className={primaryButton}
-                  disabled={!org}
-                  title={org ? undefined : 'Choose an organisation first'}
-                  onClick={() => setDialog('publish')}
+                  className={toolButton}
+                  title="A tool next to the editor: publish a ruleset the description can then refer to"
+                  onClick={() => openPublishRuleset(null)}
                 >
-                  <Send size={16} /> Publish…
-                </button>
-                <button
-                  type="button"
-                  className={secondaryButton}
-                  disabled={!org}
-                  title={org ? undefined : 'Choose an organisation first'}
-                  onClick={() => setDialog('invalidate')}
-                >
-                  <Ban size={16} /> Invalidate…
+                  <Upload size={16} /> Publish a new ruleset…
                 </button>
               </div>
             </div>
@@ -512,11 +546,17 @@ export default function V2App() {
                   onClose={() => setShowCheck(false)}
                 />
               )}
-              <Component draft={draft} update={update} />
+              <Component draft={draft} update={update} onPublishRuleset={openPublishRuleset} />
             </div>
           </main>
 
-          <PackagePanel draft={draft} include={include} setInclude={setInclude} />
+          <PackagePanel
+            draft={draft}
+            include={include}
+            setInclude={setInclude}
+            onPublish={() => setDialog('publish')}
+            onInvalidate={() => setDialog('invalidate')}
+          />
         </div>
       </div>
 
@@ -542,6 +582,14 @@ export default function V2App() {
           draft={draft}
           token={token}
           setToken={setToken}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'ruleset' && (
+        <PublishRulesetDialog
+          draft={draft}
+          update={update}
+          method={rulesetMethod}
           onClose={() => setDialog(null)}
         />
       )}

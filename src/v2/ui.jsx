@@ -81,6 +81,8 @@ export const buttonClass =
   'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 export const primaryButton = `${buttonClass} bg-indigo-600 text-white hover:bg-indigo-700`;
 export const secondaryButton = `${buttonClass} bg-white text-gray-800 border border-gray-300 hover:bg-gray-50`;
+/** A tool next to the editor, set apart from the editor's own actions by its colour. */
+export const toolButton = `${buttonClass} bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100`;
 export const dangerLink = 'text-sm text-red-600 hover:text-red-800 hover:underline';
 
 /** A message as a sentence: with a full stop, unless it already ends a sentence. */

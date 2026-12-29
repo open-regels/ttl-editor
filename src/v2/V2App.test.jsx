@@ -178,6 +178,42 @@ describe('V2App', () => {
     expect(screen.getByText('published: PS_pv24_thuisbatterij_2027-01-01_1')).toBeInTheDocument();
   });
 
+  test('the tabs run Service, Channels, Rulesets', () => {
+    render(<V2App />);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Service',
+      'Channels',
+      'Rulesets',
+      'Insight',
+    ]);
+  });
+
+  test('Publish a new ruleset is a tool in the header; the package is published from its panel', async () => {
+    render(<V2App />);
+    const panel = screen.getByRole('complementary');
+    expect(within(panel).getByRole('button', { name: /Publish…/ })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: /Invalidate…/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: /Publish a new ruleset…/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Publish a new ruleset' });
+    expect(await within(dialog).findByText('Choose a publication method.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Close/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('a ruleset the service produces offers to publish a new one with its method', async () => {
+    render(<V2App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Rulesets' }));
+    // the decision model it produces; the regulation it follows, and the explanations, whose
+    // method no module serves, offer nothing
+    const links = await screen.findAllByRole('button', { name: /^Publish a new .* ruleset$/ });
+    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual([
+      'Publish a new DMN 1.3 ruleset',
+    ]);
+    fireEvent.click(links[0]);
+    const dialog = screen.getByRole('dialog', { name: 'Publish a new ruleset' });
+    expect(await within(dialog).findByRole('radio', { name: /Operaton in the IOU/ })).toBeChecked();
+  });
+
   test('Invalidate reads the service’s versions, then opens a pull request', async () => {
     const draft = exampleDraft();
     const own = 'https://identifier.overheid.nl/tooi/id/upl/provincie/flevoland/thuisbatterij/';

@@ -347,9 +347,23 @@ describe('publishing a new ruleset', () => {
     await choose('Operaton in the IOU');
     await waitFor(() => expect(readiness).toHaveBeenCalledTimes(2));
   });
+
+  test('a ruleset’s method chooses the publication method it opens with', async () => {
+    render(<PublishRuleset draft={exampleDraft()} update={() => {}} method="cvdr" />);
+    expect(await screen.findByRole('radio', { name: /Local regulation/ })).toBeChecked();
+    expect(screen.getByRole('link', { name: /Open lokaleregelgeving/ })).toBeInTheDocument();
+    // another choice still wins
+    await choose('National legislation');
+    expect(screen.getByRole('radio', { name: /Local regulation/ })).not.toBeChecked();
+  });
+
+  test('a method no module serves opens with nothing chosen', async () => {
+    render(<PublishRuleset draft={exampleDraft()} update={() => {}} method="praQa" />);
+    expect(await screen.findByText('Choose a publication method.')).toBeInTheDocument();
+  });
 });
 
-/** The whole Rulesets tab, for the badge a test deploy gets in its rows. */
+/** The tool next to the whole Rulesets tab, for the badge a test deploy gets in its rows. */
 function RulesetsTabHarness({ initial }) {
   const [draft, setDraft] = useState(initial);
   const update = (mutate) =>
@@ -358,5 +372,10 @@ function RulesetsTabHarness({ initial }) {
       mutate(next);
       return next;
     });
-  return <RulesetsTab draft={draft} update={update} />;
+  return (
+    <>
+      <PublishRuleset draft={draft} update={update} />
+      <RulesetsTab draft={draft} update={update} />
+    </>
+  );
 }

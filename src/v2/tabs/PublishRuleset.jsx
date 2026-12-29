@@ -17,7 +17,7 @@ import {
   readiness,
   resourceOf,
 } from '../publishers/iouOperaton';
-import { Badge, primaryButton, secondaryButton, Section } from '../ui';
+import { Badge, primaryButton, secondaryButton } from '../ui';
 
 const SIGN_IN_ROUTES = [
   { route: 'flevoland', label: 'Flevoland-account' },
@@ -36,7 +36,7 @@ function LinkPanel({ module }) {
         </a>
       </p>
       <p className="text-xs text-gray-500">
-        Once it is published, look it up above by its id or a link to it, and attach it.
+        Once it is published, add it on the Rulesets tab by its id or a link to it.
       </p>
     </div>
   );
@@ -294,13 +294,9 @@ function OperatonPanel({ instance, draft, update }) {
   );
 }
 
-/**
- * A ruleset that does not exist yet, published with the module for its method (PLAN.md, 4.7):
- * the publication methods are the CPRMV API's (/methods), each with the modules that serve it.
- */
-export default function PublishRuleset({ draft, update }) {
+/** The publication methods some module of the editor serves, from the CPRMV API's /methods. */
+export function usePublicationMethods() {
   const [methods, setMethods] = useState({ status: 'loading' });
-  const [chosen, setChosen] = useState(null);
   useEffect(() => {
     let live = true;
     loadMethods().then(
@@ -312,12 +308,35 @@ export default function PublishRuleset({ draft, update }) {
       live = false;
     };
   }, []);
-  const selected = methods.list?.find((p) => p.instance.id === chosen);
+  return methods;
+}
+
+/**
+ * The publication method for a ruleset's method (a key of METHODS, such as dmn13 or cvdr): the
+ * first one whose chain includes it, or undefined where the editor has no module for it.
+ */
+export const publicationMethodFor = (list, method) =>
+  list?.find((p) => method && p.instance.chain.includes(method));
+
+/**
+ * A ruleset that does not exist yet, published with the module for its method (PLAN.md, 4.7):
+ * the publication methods are the CPRMV API's (/methods), each with the modules that serve it.
+ * It is a tool next to the editor, opened as a dialog: what it publishes, the description then
+ * refers to by its id. `method`, a ruleset's method, chooses its publication method up front.
+ */
+export default function PublishRuleset({ draft, update, method }) {
+  const methods = usePublicationMethods();
+  const [chosen, setChosen] = useState(null);
+  const selected =
+    methods.list?.find((p) => p.instance.id === chosen) ??
+    (chosen === null ? publicationMethodFor(methods.list, method) : undefined);
   return (
-    <Section
-      title="Publish a new ruleset"
-      hint="For a ruleset that does not exist yet: choose how it is published. The methods are the CPRMV API's; what is published is attached by its id."
-    >
+    <div>
+      <p className="text-sm text-gray-600 mb-4">
+        A tool next to the editor, for a ruleset that does not exist yet: choose how it is
+        published. The methods are the CPRMV API&apos;s; what is published, the description refers
+        to by its id.
+      </p>
       {methods.status === 'loading' && (
         <p className="text-sm text-gray-500">Asking the CPRMV API for its publication methods…</p>
       )}
@@ -338,7 +357,7 @@ export default function PublishRuleset({ draft, update }) {
                   type="radio"
                   name="v2-publication-method"
                   className="mt-1"
-                  checked={chosen === instance.id}
+                  checked={selected?.instance.id === instance.id}
                   onChange={() => setChosen(instance.id)}
                 />
                 <span>
@@ -358,6 +377,6 @@ export default function PublishRuleset({ draft, update }) {
           </div>
         </div>
       )}
-    </Section>
+    </div>
   );
 }

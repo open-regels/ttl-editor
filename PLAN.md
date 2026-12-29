@@ -149,7 +149,7 @@ The generated docs at `iou-architectuur.open-regels.nl/cpsv-editor/`:
 - disagree between their two architecture pages;
 - list a `cv:hasOutput` that CPSV-AP does not have.
 
-They are rewritten as part of phase 8, not patched before then.
+They are rewritten as part of phase 9, not patched before then.
 
 ---
 
@@ -1005,7 +1005,7 @@ Its DMN discovery reads what v1 writes: `cprmv:DecisionModel`, the DMN variables
 `cprmv:deploymentId`, `deployedAt`, `testStatus`, `lastTested` and `implementedBy`, and
 `ronl:implements` and `ronl:VendorService`. Most of these are what v2 no longer puts in a
 service description, because they belong to the ruleset or its tool. So the LDE needs,
-before v1 is retired (phase 8):
+before v1 is retired (phase 9):
 
 1. **Discovery from the rulesets**: inputs, outputs and concepts from the DMN rulesets'
    own CPRMV RDF (the API's `dmn13` conversion), and the service context from the service
@@ -1040,7 +1040,7 @@ CPRMV API (item 7) instead of from v1's `dcat:hasVersion` list. Until it does, v
 writing that list. A generic PA, generated from a service description, would be a
 channel publisher module (4.7).
 
-**Docs:** rewrite the `cpsv-editor` section of `iou-architectuur` (phase 8).
+**Docs:** rewrite the `cpsv-editor` section of `iou-architectuur` (phase 9).
 
 ---
 
@@ -1248,7 +1248,7 @@ Phases 0 to 6 are done, and the first batch of phase 7.
 - Link-out modules for BWB, CVDR and STTR.
 - The Operaton module: reachable instances only; upload, check and publish through the
   LDE backend; the minted id attached as the new ruleset.
-- It ports the publishing half of today's DMN tab, which phase 8 removes.
+- It ports the publishing half of today's DMN tab, which phase 9 removes.
 - **Done.** The Rulesets tab has "Publish a new ruleset", with the modules in
   `src/v2/publishers/`:
   - The publication methods are the CPRMV API's: `/methods` is read, each instance's types
@@ -1355,7 +1355,7 @@ Phases 0 to 6 are done, and the first batch of phase 7.
   - The example's phone channel has the province's number, 0320-265265, as the PRA's
     content has it.
 
-**Phase 7: Publish**
+**Phase 7: Publish (done)**
 
 To the service model repository (6.4), tested on `open-regels/service-repository` and CPRMV
 acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In batches:
@@ -1468,7 +1468,47 @@ acc. The editor's acc, the LDE and TriplyDB, and Operaton are not touched. In ba
     effect is the CPRMV API's to say once #118 is built in the git method; until then it
     resolves from the latest catalog version, which no longer names the invalidated one.
 
-**Phase 8: retire v1 and migrate**
+**Phase 8: a calmer Rulesets tab**
+
+The Rulesets tab shows everything at once. This phase makes Coverage the way in and folds the
+Insight tab into it, so the editor does not overwhelm while the model still holds as much. What
+an author can do stays as it is, unless a batch says otherwise. Decided with the user on
+29 December 2026. In batches:
+
+- **Batch 1, tab order and publishing:**
+  - the tabs run Service, Channels, Rulesets;
+  - "Publish a new ruleset…" in the header opens the tool to publish a ruleset as a dialog,
+    coloured apart from the editor's own actions: it prepares a ruleset the description then
+    refers to, and is not part of the description itself;
+  - a ruleset the service produces, whose method a publisher module serves, offers "Publish…",
+    which opens the tool with that method chosen; one it only follows is another
+    organisation's to publish;
+  - "Publish…" and "Invalidate…" for the package move to the package panel, above "Download
+    service-model.zip", with Publish the most prominent button.
+- **Batch 2, adding a ruleset:**
+  - "Add a ruleset" at the top of the tab, with "follows it / produces it" for every process;
+  - on execution and support, "produces it" adds an output of the process: a ruleset of its
+    own, given by an identifier, a short description and the ruleset it conforms to, which
+    another service could follow. It can also be added without a ruleset to conform to. The
+    "Outputs of execution" section goes;
+  - the fixed example rulesets under the id field go: it lists the package's rulesets and what
+    they are based on;
+  - a type-ahead on part of an id, over what the editor can list (the package, the repository
+    services' rulesets, Operaton's decision keys); a `q` on the CPRMV API's rulesets is asked
+    of CPRMV (section 7).
+- **Batch 3, Coverage as the way in:**
+  - badges show their kind and CPRMV id, a deployment-based id shortened in the middle;
+  - an icon per USM process, and on a narrow screen only the selected process in full;
+  - echelons, processes, cells and badges select what is shown beneath; nothing by default,
+    or all with "Show overview of all rulesets"; a marker where a warning applies;
+  - one collapsible block per ruleset with what the tab and the Insight tab show today (rules,
+    conflicts, parameters, concepts, bindings), once, grouped by ruleset or by one of those;
+  - the Insight tab goes.
+- **Batch 4, the example from the service repository:** the example and the fixture rulesets
+  are published as example packages in the test repository; the editor opens empty, and "Load
+  the example" opens it from the repository.
+
+**Phase 9: retire v1 and migrate**
 
 Only once v2 and the LDE changes of section 7 are operational, tested and accepted: until
 then v1 and the LDE keep working as they are.

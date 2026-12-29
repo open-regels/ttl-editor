@@ -21,7 +21,7 @@ import {
 import { cachedRepositoryServices, latestDescriptionId, newerPackageRuleset } from '../repository';
 import { Badge, dangerLink, primaryButton, secondaryButton, Section } from '../ui';
 import { ECHELONS, LANGUAGES, processByKey, PROCESSES } from '../vocab';
-import PublishRuleset from './PublishRuleset';
+import { publicationMethodFor, usePublicationMethods } from './PublishRuleset';
 
 const kindOf = (r) => methodOf(r).kind;
 const shortLabel = (r) => (r.language ? `${kindOf(r)} (${r.language})` : kindOf(r));
@@ -244,7 +244,7 @@ function DependencyTree({ draft, ids, attached, seen = new Set(), depth = 0 }) {
   );
 }
 
-function RulesetRow({ attachment, draft, update, onRemove }) {
+function RulesetRow({ attachment, draft, update, onRemove, onPublish }) {
   const r = resolveRuleset(draft, attachment.id);
   const method = methodOf(r);
   const original = r.variant ? registryRuleset(draft, r.implicitFrom) : null;
@@ -315,15 +315,28 @@ function RulesetRow({ attachment, draft, update, onRemove }) {
           )}
           <DependencyTree draft={draft} ids={r.isBasedOn} attached={attached} />
         </div>
-        <button
-          type="button"
-          className={dangerLink}
-          onClick={onRemove}
-          title={removesVariant ? 'Removes the local variant from every process' : undefined}
-          aria-label={`Remove ${r.id} from ${processByKey(attachment.process).label}`}
-        >
-          Remove
-        </button>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          {onPublish && (
+            <button
+              type="button"
+              className="text-sm text-indigo-700 hover:underline"
+              onClick={() => onPublish(r.method)}
+              title="Opens the tool to publish a new ruleset, with this ruleset's method chosen"
+              aria-label={`Publish a new ${method.label} ruleset`}
+            >
+              Publish…
+            </button>
+          )}
+          <button
+            type="button"
+            className={dangerLink}
+            onClick={onRemove}
+            title={removesVariant ? 'Removes the local variant from every process' : undefined}
+            aria-label={`Remove ${r.id} from ${processByKey(attachment.process).label}`}
+          >
+            Remove
+          </button>
+        </div>
       </div>
     </li>
   );
@@ -692,7 +705,19 @@ function Outputs({ draft, update }) {
   );
 }
 
-export default function RulesetsTab({ draft, update }) {
+/**
+ * `onPublishRuleset(method)` opens the tool to publish a new ruleset. A ruleset the service
+ * produces offers it where the editor has a module for its method; one it only follows is
+ * another organisation's to publish.
+ */
+export default function RulesetsTab({ draft, update, onPublishRuleset }) {
+  const methods = usePublicationMethods();
+  const publishFor = (a) =>
+    onPublishRuleset &&
+    a.role === 'produces' &&
+    publicationMethodFor(methods.list, resolveRuleset(draft, a.id).method)
+      ? onPublishRuleset
+      : undefined;
   return (
     <div>
       <Matrix draft={draft} />
@@ -711,6 +736,7 @@ export default function RulesetsTab({ draft, update }) {
                     draft={draft}
                     update={update}
                     onRemove={() => update((d) => detachRuleset(d, a))}
+                    onPublish={publishFor(a)}
                   />
                 ))}
               </ul>
@@ -720,7 +746,6 @@ export default function RulesetsTab({ draft, update }) {
       })}
       <AddRuleset draft={draft} update={update} />
       <Outputs draft={draft} update={update} />
-      <PublishRuleset draft={draft} update={update} />
     </div>
   );
 }
