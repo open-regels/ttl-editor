@@ -147,7 +147,7 @@ export const METHODS = {
 export const PACKAGED = {
   praExplanation: { prefix: 'EXPL', languages: true, echelon: 'Support' },
   praQa: { prefix: 'QA', languages: true, echelon: 'Support' },
-  praBinding: { prefix: 'BIND', languages: false, echelon: 'Operable' },
+  praBinding: { prefix: 'BIND', languages: false, echelon: 'Ontologic' },
 };
 
 const thuisbatterij = `${UPL}provincie/flevoland/thuisbatterij/`;
