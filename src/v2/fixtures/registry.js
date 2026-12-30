@@ -1,0 +1,334 @@
+// Fixture data for the tests of the v2 editor, standing in for the CPRMV API (/rules, /methods,
+// the ROO method). The editor itself uses none of it since phase 8, batch 6: it opens empty and
+// starts from the service model repository (PLAN.md, phase 1 to 8).
+//
+// Everything here is FICTIONAL unless a comment says otherwise. The ids of fictional rulesets
+// carry _PLACEHOLDER, as in examples/v2/service-description.ttl; their rule texts, parameters
+// and concepts only illustrate what the Insight tab will show. Do not cite them.
+
+const UPL = 'https://identifier.overheid.nl/tooi/id/upl/';
+const NLD = 'http://publications.europa.eu/resource/authority/country/NLD';
+
+/**
+ * Organisations as organisations.js describes them from TOOI and ROO (checked against both on
+ * 21 December 2026). The editor searches the live register; these serve the example, the
+ * owners of the fixture rulesets, and the tests. `spatial` is the jurisdiction (dct:spatial):
+ * ROO gives the country; an organisation's own territory joins once the register provides it
+ * (PLAN.md, 4.1).
+ */
+export const ORGANISATIONS = [
+  {
+    iri: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    code: 'pv24',
+    name: 'Provincie Flevoland',
+    type: 'provincie',
+    slug: 'flevoland',
+    homepage: 'https://www.flevoland.nl',
+    spatial: [NLD],
+  },
+  {
+    iri: 'https://identifier.overheid.nl/tooi/id/provincie/pv26',
+    code: 'pv26',
+    name: 'Provincie Utrecht',
+    type: 'provincie',
+    slug: 'utrecht',
+    homepage: 'https://www.provincie-utrecht.nl',
+    spatial: [NLD],
+  },
+  {
+    iri: 'https://identifier.overheid.nl/tooi/id/gemeente/gm0344',
+    code: 'gm0344',
+    name: 'Gemeente Utrecht',
+    type: 'gemeente',
+    slug: 'utrecht',
+    homepage: 'https://www.utrecht.nl',
+    spatial: [NLD],
+  },
+  {
+    iri: 'https://identifier.overheid.nl/tooi/id/gemeente/gm0995',
+    code: 'gm0995',
+    name: 'Gemeente Lelystad',
+    type: 'gemeente',
+    slug: 'lelystad',
+    homepage: 'https://www.lelystad.nl',
+    spatial: [NLD],
+  },
+];
+
+export const organisationByIri = (iri) => ORGANISATIONS.find((o) => o.iri === iri);
+
+/** organisations.js on these fixtures, for the tests: the same answers, without the network. */
+export const fixtureOrganisations = {
+  searchOrganisations: async (text) => {
+    const q = text.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return ORGANISATIONS.filter((o) => o.name.toLowerCase().includes(q) || o.code === q);
+  },
+  describeOrganisation: async (hit) => structuredClone(organisationByIri(hit.iri)),
+};
+
+// The methods are real configuration, in methods.js: re-exported for the tests.
+export { methodOf, METHODS, PACKAGED, rulesetIri } from '../methods';
+import { PACKAGED } from '../methods';
+
+const thuisbatterij = `${UPL}provincie/flevoland/thuisbatterij/`;
+
+/**
+ * Rulesets as /rules/{id} and /methods would describe them. A rule's `basedOn` is
+ * cprmv:isBasedOn between rules: the rule in another ruleset it derives from. Many published
+ * rulesets do not state it; the ISDE model below is such a case.
+ * `outputOf` is the service whose contract management produced the ruleset: a ruleset
+ * produced by another service makes this service require that one (principle 5).
+ */
+export const RULESETS = [
+  // REAL: the regulation as the CPRMV API gives it (cprmv.js, checked on 21 December 2026), with
+  // two of its 17 articles, those the decision model is based on. Version 1 is the one in effect
+  // on the example's reference date; version 2 takes effect on 1 October 2026.
+  {
+    id: 'CVDR750157_1',
+    lineage: 'CVDR750157',
+    title: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
+    method: 'cvdr',
+    echelon: 'Natural',
+    language: 'nl',
+    validFrom: '2026-01-12',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: null,
+    legalResource: 'https://lokaleregelgeving.overheid.nl/CVDR750157/1',
+    isBasedOn: [],
+    rules: [
+      {
+        id: 'Artikel 5.',
+        text: 'De hoogte van de subsidie voor een thuisbatterij bedraagt 25% van de subsidiabele kosten, met een minimumbedrag van € 750 en een maximumbedrag van € 1.250.',
+      },
+      {
+        id: 'Artikel 10.',
+        text: 'Om voor een subsidie in aanmerking te kunnen komen, moeten de activiteiten waarvoor subsidie wordt aangevraagd voldoen aan de volgende subsidiecriteria: Opslagcapaciteit: De aanvrager beschikt over een zonnepaneleninstallatie of over bewijs van aanbetaling niet ouder dan 3 maanden waaruit blijkt dat de zonnepaneleninstallatie recent is aangeschaft; De aanvrager is de woningeigenaar of heeft toestemming van de woningeigenaar; Als de aanvrager huurder is, heeft de aanvrager een lopend energiecontract voor het betreffende adres; Bij de aanvraag dient een bewijs van (aan)betaling maximaal 3 maanden oud te zijn, gerekend vanaf de datum van indiening van de aanvraag, en mag niet zijn gedateerd vóór 1 januari 2026; De aanvrager levert stroom terug of er wordt verwacht dat de aanvrager stroom gaat terugleveren.',
+      },
+    ],
+    parameters: [],
+    // the API gives no concepts for a regulation (PLAN.md, 4.4)
+    concepts: [],
+    source: 'cprmv',
+  },
+  {
+    id: 'CVDR750157_2',
+    lineage: 'CVDR750157',
+    title: 'Nadere regels Subsidie Thuisbatterij Provincie Flevoland',
+    method: 'cvdr',
+    echelon: 'Natural',
+    language: 'nl',
+    validFrom: '2026-10-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: null,
+    legalResource: 'https://lokaleregelgeving.overheid.nl/CVDR750157/2',
+    isBasedOn: [],
+    rules: [
+      {
+        id: 'Artikel 5.',
+        text: 'De subsidie voor een thuisbatterij bedraagt maximaal 25% van de subsidiabele kosten. De subsidie wordt uitsluitend verstrekt indien de subsidiabele kosten ten minste € 3.000 exclusief btw bedragen. De subsidie bedraagt maximaal € 1.250.',
+      },
+    ],
+    parameters: [],
+    concepts: [],
+    source: 'cprmv',
+  },
+  {
+    id: 'DMN1.3_PLACEHOLDER_2026-03-01_1',
+    lineage: 'DMN1.3_PLACEHOLDER',
+    title: 'Beslismodel subsidie thuisbatterij',
+    method: 'dmn13',
+    echelon: 'Logic',
+    language: 'nl',
+    validFrom: '2026-03-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: thuisbatterij,
+    isBasedOn: ['CVDR750157_1'],
+    rules: [
+      {
+        id: 'recht-op-subsidie',
+        text: 'heeftZonnepanelen = true and opslagcapaciteit > 0',
+        basedOn: [{ ruleset: 'CVDR750157_1', rule: 'Artikel 10.' }],
+      },
+      {
+        id: 'subsidiebedrag',
+        text: 'min(aanschafprijs * percentage, maximumbedrag)',
+        basedOn: [{ ruleset: 'CVDR750157_1', rule: 'Artikel 5.' }],
+      },
+    ],
+    parameters: [
+      { name: 'heeftZonnepanelen', role: 'input', type: 'boolean', concept: 'zonnepaneel' },
+      { name: 'opslagcapaciteit', role: 'input', type: 'number (kWh)', concept: 'thuisbatterij' },
+      { name: 'aanschafprijs', role: 'input', type: 'amount', concept: 'aanschafprijs' },
+      { name: 'percentage', role: 'constant', type: 'number', concept: null },
+      { name: 'maximumbedrag', role: 'constant', type: 'amount', concept: null },
+      { name: 'subsidiebedrag', role: 'output', type: 'amount', concept: 'subsidiebedrag' },
+    ],
+    concepts: ['zonnepaneel', 'thuisbatterij', 'aanschafprijs', 'subsidiebedrag'],
+  },
+  {
+    id: 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1',
+    lineage: 'EXPL_thuisbatterij-nl_PLACEHOLDER',
+    title: 'Uitleg subsidie thuisbatterij',
+    method: 'praExplanation',
+    echelon: 'Support',
+    language: 'nl',
+    validFrom: '2026-03-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: thuisbatterij,
+    isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
+    rules: [
+      {
+        id: 'uitleg-recht-op-subsidie',
+        text: 'U krijgt subsidie als u zonnepanelen heeft en een thuisbatterij aanschaft.',
+        basedOn: [{ ruleset: 'DMN1.3_PLACEHOLDER_2026-03-01_1', rule: 'recht-op-subsidie' }],
+      },
+    ],
+    parameters: [],
+    concepts: [],
+  },
+  {
+    id: 'EXPL_thuisbatterij-en_PLACEHOLDER_2026-03-01_1',
+    lineage: 'EXPL_thuisbatterij-en_PLACEHOLDER',
+    title: 'Explanation home battery subsidy',
+    method: 'praExplanation',
+    echelon: 'Support',
+    language: 'en',
+    validFrom: '2026-03-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: thuisbatterij,
+    isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
+    rules: [
+      {
+        id: 'explanation-right-to-subsidy',
+        text: 'You get the subsidy if you have solar panels and buy a home battery.',
+        basedOn: [{ ruleset: 'DMN1.3_PLACEHOLDER_2026-03-01_1', rule: 'recht-op-subsidie' }],
+      },
+    ],
+    parameters: [],
+    concepts: [],
+  },
+  // --- Not in the example: here to try out the Rulesets tab and the checks.
+  {
+    id: 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_2',
+    lineage: 'EXPL_thuisbatterij-nl_PLACEHOLDER',
+    title: 'Uitleg subsidie thuisbatterij (correctie)',
+    method: 'praExplanation',
+    echelon: 'Support',
+    language: 'nl',
+    validFrom: '2026-03-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: thuisbatterij,
+    isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
+    rules: [
+      {
+        id: 'uitleg-recht-op-subsidie',
+        text: 'U krijgt subsidie als u zonnepanelen heeft en een thuisbatterij aanschaft.',
+        basedOn: [{ ruleset: 'DMN1.3_PLACEHOLDER_2026-03-01_1', rule: 'recht-op-subsidie' }],
+      },
+    ],
+    parameters: [],
+    concepts: [],
+  },
+  {
+    id: 'QA_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1',
+    lineage: 'QA_thuisbatterij-nl_PLACEHOLDER',
+    title: 'Vragen en antwoorden subsidie thuisbatterij',
+    method: 'praQa',
+    echelon: 'Support',
+    language: 'nl',
+    validFrom: '2026-03-01',
+    status: 'draft',
+    owner: 'https://identifier.overheid.nl/tooi/id/provincie/pv24',
+    outputOf: thuisbatterij,
+    isBasedOn: ['DMN1.3_PLACEHOLDER_2026-03-01_1'],
+    rules: [],
+    parameters: [],
+    concepts: [],
+  },
+  {
+    id: 'DMN1.3_ISDE_PLACEHOLDER_2026-01-01_1',
+    lineage: 'DMN1.3_ISDE_PLACEHOLDER',
+    title: 'Beslismodel investeringssubsidie duurzame energie (andere organisatie)',
+    method: 'dmn13',
+    echelon: 'Logic',
+    language: 'nl',
+    validFrom: '2026-01-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/PLACEHOLDER_rijksorganisatie',
+    ownerName: 'A national organisation (fictional)',
+    outputOf: `${UPL}PLACEHOLDER/isde/`,
+    isBasedOn: ['BWB_ISDE_PLACEHOLDER_2026-01-01_1'],
+    // no rule says what it is based on, as in many published rulesets
+    rules: [{ id: 'basisbedrag', text: 'bedrag per kWh opslagcapaciteit' }],
+    parameters: [
+      { name: 'aanschafkosten', role: 'input', type: 'amount', concept: 'aanschafprijs' },
+      { name: 'capaciteitKwh', role: 'input', type: 'number (kWh)', concept: 'thuisbatterij' },
+      { name: 'isdeBedrag', role: 'output', type: 'amount', concept: null },
+    ],
+    concepts: ['aanschafprijs', 'thuisbatterij'],
+  },
+  {
+    // The ISDE model's legal source: what "all" brings into a package and "direct" does not.
+    id: 'BWB_ISDE_PLACEHOLDER_2026-01-01_1',
+    lineage: 'BWB_ISDE_PLACEHOLDER',
+    title: 'Regeling investeringssubsidie duurzame energie (fictief)',
+    method: 'bwb',
+    echelon: 'Natural',
+    language: 'nl',
+    validFrom: '2026-01-01',
+    status: 'published',
+    owner: 'https://identifier.overheid.nl/tooi/id/PLACEHOLDER_rijksorganisatie',
+    ownerName: 'A national organisation (fictional)',
+    outputOf: null,
+    isBasedOn: [],
+    rules: [{ id: 'artikel-3', text: 'Subsidie per kWh opslagcapaciteit.' }],
+    parameters: [],
+    concepts: [],
+  },
+];
+
+// The fixture rulesets name their owner, as the CPRMV API does (cprmv.js, rulesetFromAnswer).
+// Those of a method the package holds (PACKAGED) carry their file, as the editor writes one
+// (authored.js): their rules, as the reasons of a PRA file.
+for (const r of RULESETS) {
+  r.ownerName ??= organisationByIri(r.owner)?.name ?? null;
+  if (PACKAGED[r.method]) {
+    r.source = 'package';
+    r.raw = {
+      extension: 'json',
+      type: 'application/json',
+      content: JSON.stringify({ reasons: r.rules.map(({ id, text }) => ({ id, text })) }, null, 2),
+    };
+  }
+}
+
+export const rulesetById = (id) => RULESETS.find((r) => r.id === id);
+
+/**
+ * cprmv.js on these fixtures, for the tests: the API knows every fixture ruleset, by id, or by
+ * lineage for the version that is in effect today (the latest here).
+ */
+export const fixtureCprmv = {
+  lookUpRuleset: async (text) => {
+    const what = text.trim();
+    const real = RULESETS;
+    const found =
+      real.find((r) => r.id === what) ??
+      real
+        .filter((r) => r.lineage === what)
+        .sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0];
+    if (!found) throw new Error(`the CPRMV API does not know ${what}`);
+    return structuredClone(found);
+  },
+  newerVersion: async (r) => {
+    const current = await fixtureCprmv.lookUpRuleset(r.lineage);
+    return current.id !== r.id && current.validFrom > r.validFrom ? current : null;
+  },
+};

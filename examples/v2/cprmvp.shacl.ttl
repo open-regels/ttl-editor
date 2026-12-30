@@ -1,0 +1,72 @@
+@prefix cprmvp: <https://standaarden.open-regels.nl/standards/cprmv/proposed#> .
+@prefix cpsv:   <http://purl.org/vocab/cpsv#> .
+@prefix cv:     <http://data.europa.eu/m8g/> .
+@prefix dct:    <http://purl.org/dc/terms/> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+
+# Shapes for the CPSV editor's service descriptions, on top of CPRMV 0.4.4 and CPSV-AP 3.2.0.
+# They check what those two leave open: the proposed cprmvp: terms (PLAN.md, section 6.1)
+# and the editor's own conventions (TOOI organisations, the TOOI TOP list).
+
+# --- A service description: the cpsv:PublicService the editor edits.
+#     Recognised as the one with process parts.
+
+cprmvp:ServiceDescriptionShape
+    a sh:NodeShape ;
+    sh:targetSubjectsOf dct:hasPart ;
+    sh:class cpsv:PublicService ;
+    sh:property [
+        sh:path dct:identifier ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:message "A service description has exactly one dct:identifier."@en ;
+    ] ;
+    sh:property [
+        sh:path cv:hasCompetentAuthority ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^https://identifier\\.overheid\\.nl/tooi/id/" ;
+        sh:message "The competent authority is one TOOI organisation."@en ;
+    ] ;
+    sh:property [
+        sh:path cv:thematicArea ;
+        sh:minCount 1 ;
+        sh:pattern "^https://identifier\\.overheid\\.nl/tooi/def/thes/top/" ;
+        sh:message "Each thematic area is a concept from the TOOI TOP list."@en ;
+    ] ;
+    sh:property [
+        sh:path dct:hasPart ;
+        sh:minCount 1 ;
+        sh:class cpsv:PublicService ;
+        sh:message "Each part of a service description is a process sub-service."@en ;
+    ] .
+
+# --- A process sub-service: one USM process of a service description.
+#     No dct:isPartOf back to the parent: in CPSV-AP 3.2.0 a service is part of a dcat:Dataset.
+
+cprmvp:ProcessShape
+    a sh:NodeShape ;
+    sh:targetObjectsOf dct:hasPart ;
+    sh:class cpsv:PublicService ;
+    sh:property [
+        sh:path dct:type ;
+        sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( cprmvp:ContractManagementProcess cprmvp:ExecutionProcess cprmvp:SupportProcess
+                cprmvp:IncidentManagement cprmvp:ChangeManagement cprmvp:RiskManagement ) ;
+        sh:message "A process sub-service has exactly one USM process as its dct:type."@en ;
+    ] ;
+    sh:property [
+        sh:path cv:hasCompetentAuthority ;
+        sh:minCount 1 ;
+    ] .
+
+# --- cprmvp:follows points at a published CPRMV ruleset. The ruleset itself is not in the
+#     file (its metadata lives in its own publication), so the check is on the IRI.
+
+cprmvp:FollowsShape
+    a sh:NodeShape ;
+    sh:targetSubjectsOf cprmvp:follows ;
+    sh:property [
+        sh:path cprmvp:follows ;
+        sh:nodeKind sh:IRI ;
+        sh:pattern "^https://cprmv\\.open-regels\\.nl/rules/" ;
+        sh:message "cprmvp:follows points at a ruleset served by the CPRMV API."@en ;
+    ] .

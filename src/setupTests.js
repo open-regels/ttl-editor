@@ -98,3 +98,69 @@ vi.mock('./utils/auth', async () => (await import('./testing/authState')).authMo
 afterEach(async () => {
   (await import('./testing/authState')).resetAuthState();
 });
+
+/**
+ * No test reaches TOOI, ROO or the CPRMV API for an organisation (the v2 Service tab, PLAN.md
+ * phase 3).
+ *
+ * The organisation search and description answer from the fixture organisations, and the
+ * TOP list is the editor's own copy, so a test sees the same answers on every machine and
+ * never waits on the network. organisations.test.js and themes.test.js unmock these to test
+ * the real modules, with fetch stubbed.
+ */
+vi.mock('./v2/organisations', async (importOriginal) => {
+  const { fixtureOrganisations } = await import('./v2/fixtures/registry');
+  return {
+    ...(await importOriginal()),
+    searchOrganisations: vi.fn(fixtureOrganisations.searchOrganisations),
+    describeOrganisation: vi.fn(fixtureOrganisations.describeOrganisation),
+  };
+});
+vi.mock('./v2/themes', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    loadTopList: vi.fn().mockResolvedValue({ concepts: actual.BUILT_IN_TOP, source: 'built-in' }),
+  };
+});
+// The CPRMV API (v2/cprmv.js, phase 4) answers from the fixtures' real rulesets, so the tests
+// stay off the network; cprmv.test.js unmocks it and gives it its own fetch.
+// The service model repository (v2/repository.js, phase 7): it holds no services, so the
+// Service tab asks nothing of the network; repository.test.js unmocks it.
+vi.mock('./v2/repository', async (importOriginal) => ({
+  ...(await importOriginal()),
+  cachedRepositoryServices: vi.fn(async () => []),
+  latestDescriptionId: vi.fn(async () => {
+    throw new Error('the tests have no service model repository');
+  }),
+  newerPackageRuleset: vi.fn(async () => null),
+  requiredDescription: vi.fn(async () => null),
+}));
+
+// Operaton (v2/deployments.js, workflow C): the fixtures' DMNs have no deployment there, so the
+// Rulesets tab asks nothing of the network; deployments.test.js unmocks it.
+vi.mock('./v2/deployments', async (importOriginal) => ({
+  ...(await importOriginal()),
+  operatonEngine: vi.fn(async () => 'https://operaton.example/engine-rest'),
+  deploymentOf: vi.fn(async () => null),
+}));
+
+vi.mock('./v2/cprmv', async (importOriginal) => {
+  const actual = await importOriginal();
+  const { fixtureCprmv } = await import('./v2/fixtures/registry');
+  return {
+    ...actual,
+    lookUpRuleset: vi.fn(fixtureCprmv.lookUpRuleset),
+    newerVersion: vi.fn(fixtureCprmv.newerVersion),
+    // a package of the service model repository: the fixtures have none
+    lookUpPackageRuleset: vi.fn(async (description, id) => {
+      throw new Error(`the CPRMV API does not know ${id} in ${description}`);
+    }),
+    // /raw: the fixtures have no originals
+    rawFiles: vi.fn(async () => ({ raw: {}, missing: [], unknown: [] })),
+    // /methods as recorded: the publication methods the Rulesets tab offers (phase 4b)
+    loadMethods: vi.fn(
+      async () => (await import('./v2/fixtures/cprmv-answers.json')).default.publicationMethods
+    ),
+  };
+});

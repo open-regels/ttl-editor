@@ -1,0 +1,7 @@
+# Validation only: types the one thing organisation.generated.ttl points at but does not
+# describe, as its own source would. Kept apart from context.ttl, which also describes the
+# organisation and would hide what the generated file leaves out.
+
+@prefix dct: <http://purl.org/dc/terms/> .
+
+<http://publications.europa.eu/resource/authority/country/NLD> a dct:Location .   # EU country table

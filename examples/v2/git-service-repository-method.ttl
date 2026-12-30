@@ -1,0 +1,17 @@
+@prefix cprmv:        <https://standaarden.open-regels.nl/standards/cprmv/0.4.4#> .
+@prefix cprmvmethods: <https://cprmv.open-regels.nl/0.4.4/methods/> .
+
+# The method a catalog version names (cprmv:hasMethod), as CPRMV 0.4.4 defines it in
+# rdf/0.4.4/methods/git/method.ttl (open-regels/cprmv#113): the service model repository
+# the editor publishes to, read by the CPRMV API. Only what the core shapes ask for is
+# copied: the method, its kinds and its id.
+#
+# A file of its own, so that the CPRMV core shapes can be run on the example with only this
+# method added: cprmvp.ttl's rdfs:range for cprmvp:follows would otherwise type every
+# ruleset the example points at as a cprmv:RuleSet, and the core shapes would then ask for
+# that ruleset's metadata, which lives in its own publication.
+
+cprmvmethods:git-service-repository
+    a cprmv:RuleMethod ;
+    cprmv:methodKind cprmv:ServiceRegister , cprmv:PublicationMethod ;
+    cprmv:id "git-service-repository"@nl .
