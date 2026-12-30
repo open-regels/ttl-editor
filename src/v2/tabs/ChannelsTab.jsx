@@ -5,6 +5,7 @@ import { channelIri } from '../model';
 import { channelModulesFor } from '../publishers/channels';
 import { dangerLink, secondaryButton, Section } from '../ui';
 import { ACCESS_TYPES, CHANNEL_TYPES, channelTypeByKey, PROCESSES } from '../vocab';
+import FieldLabels from './FieldLabels';
 
 const FIELD_LABELS = {
   url: 'URL',
@@ -155,24 +156,27 @@ function Readiness({ draft, assistant }) {
   if (!draft.processes.execution.channels.some((c) => c.type === assistant.type)) return null;
   const findings = runChecks(draft).filter((f) => f.message.startsWith(assistant.prefix));
   const blocking = findings.filter((f) => f.level === 'error');
+  const warned = findings.some((f) => f.level === 'warning');
+  // green only when nothing needs the author: a warning does not block, but is not nothing
   return (
     <div
       role="region"
       aria-label={assistant.title}
       className={`mb-6 p-4 rounded-lg border ${
-        blocking.length ? 'border-amber-300 bg-amber-50' : 'border-green-300 bg-green-50'
+        blocking.length || warned ? 'border-amber-300 bg-amber-50' : 'border-green-300 bg-green-50'
       }`}
     >
       <h3 className="font-medium text-gray-900">{assistant.title}</h3>
       <p className="text-sm text-gray-700">{assistant.needs}</p>
-      {blocking.length === 0 && <p className="text-sm text-green-800 mt-1">Ready.</p>}
+      {blocking.length === 0 && (
+        <p className={`text-sm mt-1 ${warned ? 'text-amber-900' : 'text-green-800'}`}>
+          {warned ? 'Ready, with warnings:' : 'Ready.'}
+        </p>
+      )}
       {findings.length > 0 && (
         <ul className="list-disc ml-5 mt-1 text-sm">
           {findings.map((f) => (
-            <li
-              key={f.message}
-              className={f.level === 'error' ? 'text-amber-900' : 'text-gray-600'}
-            >
+            <li key={f.message} className={f.level === 'info' ? 'text-gray-600' : 'text-amber-900'}>
               {f.message.replace(assistant.prefix, '')}
             </li>
           ))}
@@ -188,6 +192,7 @@ export default function ChannelsTab({ draft, update }) {
       {ASSISTANTS.map((a) => (
         <Readiness key={a.type} draft={draft} assistant={a} />
       ))}
+      <FieldLabels draft={draft} update={update} />
       {PROCESSES.map((p) => (
         <Section
           key={p.key}

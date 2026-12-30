@@ -40,11 +40,14 @@ import { PROCESSES } from './vocab';
  *   (open decision D1), its website, and its jurisdiction (dct:spatial).
  * @typedef {{
  *   organisation: Organisation | null, slug: string, identifier: string,
- *   title: LangText, description: LangText, themes: string[], keywords: Keyword[],
+ *   title: LangText, description: LangText, themes: string[], lifeEvents: string[],
+ *   otherLifeEvents: Record<string, { identifier: string, title: LangText }>, keywords: Keyword[],
  *   rulesets: RulesetRef[], processes: Record<string, Process>, variants: Variant[],
  *   registry: Record<string, object>, logo: Logo | null, requires: string[],
  *   requiresDescriptions: Record<string, string>, catalog: CatalogVersion,
  * }} ServiceDescription
+ *   `lifeEvents` are the IRIs of the life events the service is grouped by (lifeEvents.js);
+ *   `otherLifeEvents` describes those a package names that the editor's list does not hold.
  *   `registry` holds the rulesets fetched from the CPRMV API that the draft refers to, by id
  *   (cprmv.js): what the API said of them, so the editor need not ask again. It is not part of
  *   the package; Open asks the API again for what it refers to. `requires` holds the services
@@ -143,6 +146,8 @@ export function serviceDescription(value) {
     title: langText(value.title),
     description: langText(value.description),
     themes: [...(value.themes ?? [])],
+    lifeEvents: [...new Set(value.lifeEvents ?? [])],
+    otherLifeEvents: structuredClone(value.otherLifeEvents ?? {}),
     keywords: (value.keywords ?? []).map((k) => optional({ value: text(k.value), lang: k.lang })),
     rulesets: canonicalRulesets(value.rulesets ?? []),
     processes: Object.fromEntries(

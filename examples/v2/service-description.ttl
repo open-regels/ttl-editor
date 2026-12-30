@@ -10,6 +10,7 @@
 @prefix cv:           <http://data.europa.eu/m8g/> .
 @prefix dct:          <http://purl.org/dc/terms/> .
 @prefix dcat:         <http://www.w3.org/ns/dcat#> .
+@prefix skos:         <http://www.w3.org/2004/02/skos/core#> .
 @prefix time:         <http://www.w3.org/2006/time#> .
 @prefix xsd:          <http://www.w3.org/2001/XMLSchema#> .
 @prefix top:          <https://identifier.overheid.nl/tooi/def/thes/top/> .
@@ -59,6 +60,9 @@
     cv:hasCompetentAuthority <https://identifier.overheid.nl/tooi/id/provincie/pv24> ;  # TOOI, picked via ROO
     cv:thematicArea top:c_124eaf3a ,               # wonen    (TOOI TOP list, as the PRA uses)
                     top:c_d363776f ;               # economie
+    # the life events it is grouped by (CPSV-AP 3.2.0), from the editor's list (lifeEvents.js)
+    cv:isGroupedBy <http://data.europa.eu/ox8/life-event/MOV> ,                        # EU: moving
+                   <https://open-regels.github.io/pra/content/life-events/woning-kopen> ;  # Dutch, under it
     dcat:keyword "thuisbatterij"@nl , "zonnepanelen"@nl , "energieopslag"@nl ,
                  "home battery"@en ;
     # the USM processes, as sub-services (D2). No dct:isPartOf back: in CPSV-AP 3.2.0 a
@@ -72,6 +76,23 @@
     # no dct:requires here: no attached ruleset is the output of another service.
     # (AOW example: attaching the SVB's AOW-age model would add
     #  dct:requires <…SVB AOW service…> automatically.)
+
+# --- The life events, as CPSV-AP describes an Event: an identifier and its titles. The EU
+# ones are the EU's (ox8); the Dutch ones, from rijksoverheid.nl's overview, keep the IRIs the
+# PRA gave them, as TOOI defines no life events.
+
+<http://data.europa.eu/ox8/life-event/MOV>
+    a cv:LifeEvent ;
+    dct:identifier "mov" ;
+    dct:title "Verhuizen"@nl , "Moving"@en , "Déménager"@fr , "Μετακόμιση"@el ,
+              "Mudarse"@es , "Umziehen"@de .
+
+<https://open-regels.github.io/pra/content/life-events/woning-kopen>
+    a cv:LifeEvent ;
+    dct:identifier "woning-kopen" ;
+    dct:title "Woning kopen"@nl , "Buying a home"@en , "Acheter un logement"@fr ,
+              "Αγορά κατοικίας"@el , "Comprar una vivienda"@es , "Eine Wohnung kaufen"@de ;
+    skos:broader <http://data.europa.eu/ox8/life-event/MOV> .
 
 # --- USM process 1: contract management. Produces the rulesets this service owns.
 

@@ -1,6 +1,7 @@
 import { Download, Loader2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { lifeEventGroups, lifeEventTitle } from '../lifeEvents';
 import {
   addedRequires,
   derivedLanguages,
@@ -395,6 +396,101 @@ function Themes({ draft, update }) {
   );
 }
 
+/**
+ * The life events the service is grouped by (cv:isGroupedBy), from the editor's list
+ * (lifeEvents.js): the EU life events, each opening to the Dutch ones under it when chosen,
+ * as the themes do. Closing one removes the Dutch ones under it. Optional in CPSV-AP; the PRA
+ * shows a service under its life events.
+ */
+function LifeEvents({ draft, update }) {
+  const groups = lifeEventGroups();
+  const known = new Set(groups.flatMap((g) => [g.id, ...g.narrower.map((e) => e.id)]));
+  const chosen = draft.lifeEvents ?? [];
+  const other = chosen.filter((iri) => !known.has(iri));
+  const on = (iri) => chosen.includes(iri);
+  const toggle = (iri) =>
+    update((d) => {
+      d.lifeEvents = on(iri) ? d.lifeEvents.filter((x) => x !== iri) : [...d.lifeEvents, iri];
+    });
+  const toggleGroup = (group) =>
+    update((d) => {
+      const members = [group.id, ...group.narrower.map((e) => e.id)];
+      d.lifeEvents = on(group.id)
+        ? d.lifeEvents.filter((x) => !members.includes(x))
+        : [...d.lifeEvents, group.id];
+    });
+  const chip = (selected) =>
+    `px-3 py-1 rounded-full text-sm border ${
+      selected
+        ? 'bg-indigo-600 text-white border-indigo-600'
+        : 'bg-white text-gray-700 border-gray-300 hover:border-indigo-400'
+    }`;
+  return (
+    <Section
+      title="Life events"
+      hint="The EU life events, with the Dutch ones of rijksoverheid.nl under them: the list the PRA shows services by. Choose one to see the life events under it. Optional."
+    >
+      <div className="flex flex-wrap gap-2">
+        {groups.map((group) => {
+          const open = on(group.id) || group.narrower.some((e) => on(e.id));
+          const top = (
+            <button
+              type="button"
+              aria-pressed={on(group.id)}
+              aria-expanded={group.narrower.length ? open : undefined}
+              title={group.id}
+              onClick={() => toggleGroup(group)}
+              className={chip(on(group.id))}
+            >
+              {group.title.nl}
+            </button>
+          );
+          if (!open || !group.narrower.length) return <span key={group.id}>{top}</span>;
+          return (
+            <div
+              key={group.id}
+              role="group"
+              aria-label={`Life events under ${group.title.nl}`}
+              className="basis-full pl-3 border-l-2 border-indigo-200"
+            >
+              {top}
+              <div className="flex flex-wrap gap-2 mt-2">
+                {group.narrower.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-pressed={on(e.id)}
+                    title={e.id}
+                    onClick={() => toggle(e.id)}
+                    className={`${chip(on(e.id))} text-xs`}
+                  >
+                    {e.title.nl}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {other.length > 0 && (
+        <p className="text-sm text-amber-800 mt-3">
+          Not in the editor&rsquo;s list:{' '}
+          {other.map((iri) => (
+            <button
+              key={iri}
+              type="button"
+              className={`${dangerLink} mr-2`}
+              onClick={() => update((d) => (d.lifeEvents = d.lifeEvents.filter((x) => x !== iri)))}
+            >
+              remove {draft.otherLifeEvents?.[iri]?.title?.nl ?? lifeEventTitle(iri)}
+            </button>
+          ))}
+        </p>
+      )}
+    </Section>
+  );
+}
+
 function Keywords({ draft, update }) {
   const [value, setValue] = useState('');
   const [lang, setLang] = useState('nl');
@@ -744,6 +840,7 @@ export default function ServiceTab({ draft, update }) {
       </Section>
 
       <Themes draft={draft} update={update} />
+      <LifeEvents draft={draft} update={update} />
       <Keywords draft={draft} update={update} />
 
       <Section

@@ -52,7 +52,7 @@ function load() {
 
 /**
  * What the service description points at but does not describe, typed as its sources type
- * it: the TOOI TOP list, the EU language and country tables, the Europass channel table,
+ * it: the TOOI TOP list, the life events (as Events), the EU language and country tables, the Europass channel table,
  * the legal sources, the services it requires and the attached rulesets. CPSV-AP checks the class of every value it
  * references (sh:class); examples/v2/context.ttl does the same for the hand-written example.
  * Validation only: never part of a published file.
@@ -61,6 +61,8 @@ export function contextQuads(draft, countries = []) {
   const t = new Triples();
   const concept = n('skos:Concept');
   for (const code of draft.themes) t.add(n(`top:${code}`), rdf.type, concept);
+  // a cv:LifeEvent is a cv:Event, which is the class cv:isGroupedBy asks for (no inference here)
+  for (const iri of draft.lifeEvents ?? []) t.add(n(iri), rdf.type, n('cv:Event'));
   for (const l of derivedLanguages(draft))
     t.add(n(`lang:${LANGUAGES[l].code}`), rdf.type, [n('dct:LinguisticSystem'), concept]);
   for (const country of countries) t.add(n(country), rdf.type, n('dct:Location'));

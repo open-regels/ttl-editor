@@ -21,6 +21,8 @@ export function emptyDraft() {
     title: { nl: '', en: '' },
     description: { nl: '', en: '' },
     themes: [],
+    lifeEvents: [],
+    otherLifeEvents: {},
     keywords: [],
     // Each attached ruleset: the process it belongs to, and whether that process
     // produces it (owns it) or follows it.

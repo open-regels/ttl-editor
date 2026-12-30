@@ -1,0 +1,892 @@
+{
+  "source": [
+    "http://data.europa.eu/ox8/life-event/LE",
+    "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen"
+  ],
+  "reviewStatus": {
+    "nl": "draft",
+    "en": "machine-translated",
+    "fr": "machine-translated",
+    "el": "machine-translated",
+    "es": "machine-translated",
+    "de": "machine-translated"
+  },
+  "title": {
+    "nl": "Levensgebeurtenissen",
+    "en": "Life events",
+    "fr": "Événements de vie",
+    "el": "Γεγονότα ζωής",
+    "es": "Hechos vitales",
+    "de": "Lebensereignisse"
+  },
+  "concepts": [
+    {
+      "id": "http://data.europa.eu/ox8/life-event/BIR",
+      "identifier": "bir",
+      "title": {
+        "nl": "Geboorte",
+        "en": "Birth",
+        "fr": "Naissance",
+        "el": "Γέννηση",
+        "es": "Nacimiento",
+        "de": "Geburt"
+      },
+      "description": {
+        "nl": "Een kind krijgen, erkennen of opvoeden: wat er bij de geboorte en daarna te regelen is.",
+        "en": "Having, recognising or raising a child: what to arrange at birth and afterwards.",
+        "fr": "Avoir, reconnaître ou élever un enfant : ce qu'il faut régler à la naissance et ensuite.",
+        "el": "Απόκτηση, αναγνώριση ή ανατροφή παιδιού: τι πρέπει να τακτοποιήσετε στη γέννηση και μετά.",
+        "es": "Tener, reconocer o criar un hijo: lo que hay que gestionar al nacer y después.",
+        "de": "Ein Kind bekommen, anerkennen oder großziehen: was bei der Geburt und danach zu regeln ist."
+      },
+      "icon": "baby-carriage"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/BSC",
+      "identifier": "bsc",
+      "title": {
+        "nl": "Zorgen voor een ander",
+        "en": "Becoming a (social) caretaker",
+        "fr": "Devenir aidant ou tuteur",
+        "el": "Ανάληψη φροντίδας άλλου προσώπου",
+        "es": "Convertirse en cuidador o tutor",
+        "de": "Pflege oder Vormundschaft übernehmen"
+      },
+      "description": {
+        "nl": "Zorgen voor een ouder, partner of het kind van een ander: voogdij, pleegzorg en mantelzorg.",
+        "en": "Caring for a parent, a partner or someone else's child: guardianship, foster care and informal care.",
+        "fr": "S'occuper d'un parent, d'un partenaire ou de l'enfant d'un autre : tutelle, accueil familial et aide aux proches.",
+        "el": "Φροντίδα γονέα, συντρόφου ή παιδιού άλλου: επιτροπεία, αναδοχή και άτυπη φροντίδα.",
+        "es": "Cuidar de un progenitor, de la pareja o del hijo de otra persona: tutela, acogimiento y cuidados informales.",
+        "de": "Für einen Elternteil, den Partner oder das Kind eines anderen sorgen: Vormundschaft, Pflegefamilie und Angehörigenpflege."
+      },
+      "icon": "heart-handshake"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/CRS",
+      "identifier": "crs",
+      "title": {
+        "nl": "Relatie verandert",
+        "en": "Changing relationship status",
+        "fr": "Changement de situation familiale",
+        "el": "Αλλαγή οικογενειακής κατάστασης",
+        "es": "Cambio de situación sentimental",
+        "de": "Änderung des Familienstands"
+      },
+      "description": {
+        "nl": "Samenwonen, trouwen, een partnerschap aangaan of uit elkaar gaan.",
+        "en": "Living together, getting married, entering a partnership or separating.",
+        "fr": "Vivre ensemble, se marier, conclure un partenariat ou se séparer.",
+        "el": "Συμβίωση, γάμος, σύμφωνο συμβίωσης ή χωρισμός.",
+        "es": "Convivir, casarse, formalizar una pareja de hecho o separarse.",
+        "de": "Zusammenziehen, heiraten, eine Partnerschaft eingehen oder sich trennen."
+      },
+      "icon": "users"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/DRE",
+      "identifier": "dre",
+      "title": {
+        "nl": "Overlijden van een naaste",
+        "en": "Death of a relative",
+        "fr": "Décès d'un proche",
+        "el": "Θάνατος συγγενή",
+        "es": "Fallecimiento de un familiar",
+        "de": "Tod eines Angehörigen"
+      },
+      "description": {
+        "nl": "Wat er te regelen is na een overlijden, en bij een erfenis.",
+        "en": "What to arrange after a death, and when you inherit.",
+        "fr": "Ce qu'il faut régler après un décès, et en cas d'héritage.",
+        "el": "Τι πρέπει να τακτοποιήσετε μετά από έναν θάνατο και σε περίπτωση κληρονομιάς.",
+        "es": "Lo que hay que gestionar tras un fallecimiento y al recibir una herencia.",
+        "de": "Was nach einem Todesfall und bei einem Erbe zu regeln ist."
+      },
+      "icon": "heart"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/DRV",
+      "identifier": "drv",
+      "title": {
+        "nl": "Een voertuig besturen",
+        "en": "Driving a vehicle",
+        "fr": "Conduire un véhicule",
+        "el": "Οδήγηση οχήματος",
+        "es": "Conducir un vehículo",
+        "de": "Ein Fahrzeug fahren"
+      },
+      "description": {
+        "nl": "Rijbewijs, kenteken en verzekering van een voertuig.",
+        "en": "Driving licence, registration and insurance of a vehicle.",
+        "fr": "Permis de conduire, immatriculation et assurance d'un véhicule.",
+        "el": "Άδεια οδήγησης, ταξινόμηση και ασφάλιση οχήματος.",
+        "es": "Permiso de conducir, matriculación y seguro de un vehículo.",
+        "de": "Führerschein, Zulassung und Versicherung eines Fahrzeugs."
+      },
+      "icon": "car"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/FCR",
+      "identifier": "fcr",
+      "title": {
+        "nl": "Slachtoffer van een misdrijf",
+        "en": "Facing a crime",
+        "fr": "Être victime d'une infraction",
+        "el": "Θύμα εγκλήματος",
+        "es": "Ser víctima de un delito",
+        "de": "Opfer einer Straftat"
+      },
+      "description": {
+        "nl": "Aangifte doen, en hulp en schadevergoeding na een misdrijf.",
+        "en": "Reporting a crime, and help and compensation afterwards.",
+        "fr": "Porter plainte, et obtenir de l'aide et une indemnisation après une infraction.",
+        "el": "Καταγγελία, βοήθεια και αποζημίωση μετά από έγκλημα.",
+        "es": "Denunciar, y recibir ayuda e indemnización tras un delito.",
+        "de": "Anzeige erstatten, Hilfe und Entschädigung nach einer Straftat."
+      },
+      "icon": "shield"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/FEHP",
+      "identifier": "fehp",
+      "title": {
+        "nl": "Ziekte of noodsituatie",
+        "en": "Facing an emergency or health problem",
+        "fr": "Urgence ou problème de santé",
+        "el": "Έκτακτη ανάγκη ή πρόβλημα υγείας",
+        "es": "Emergencia o problema de salud",
+        "de": "Notfall oder Gesundheitsproblem"
+      },
+      "description": {
+        "nl": "Zorg en ondersteuning als uw gezondheid achteruitgaat, of in een noodsituatie.",
+        "en": "Care and support when your health declines, or in an emergency.",
+        "fr": "Soins et soutien quand votre santé se dégrade, ou en cas d'urgence.",
+        "el": "Φροντίδα και υποστήριξη όταν η υγεία σας επιδεινώνεται ή σε έκτακτη ανάγκη.",
+        "es": "Atención y apoyo cuando su salud empeora o en una emergencia.",
+        "de": "Pflege und Unterstützung, wenn Ihre Gesundheit nachlässt, oder in einem Notfall."
+      },
+      "icon": "stethoscope"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/GMS",
+      "identifier": "gms",
+      "title": {
+        "nl": "In militaire dienst gaan",
+        "en": "Going into military service",
+        "fr": "Effectuer son service militaire",
+        "el": "Στρατιωτική θητεία",
+        "es": "Incorporarse al servicio militar",
+        "de": "Wehrdienst leisten"
+      },
+      "description": {
+        "nl": "Dienstplicht, vrijwillige dienst en terugkeer naar burgerwerk.",
+        "en": "Conscription, voluntary service and returning to civilian work.",
+        "fr": "Service obligatoire ou volontaire, et retour à la vie civile.",
+        "el": "Υποχρεωτική ή εθελοντική θητεία και επιστροφή στην πολιτική ζωή.",
+        "es": "Servicio obligatorio o voluntario, y vuelta a la vida civil.",
+        "de": "Wehrpflicht, freiwilliger Dienst und Rückkehr ins zivile Berufsleben."
+      },
+      "icon": "flag"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/MOV",
+      "identifier": "mov",
+      "title": {
+        "nl": "Verhuizen",
+        "en": "Moving",
+        "fr": "Déménager",
+        "el": "Μετακόμιση",
+        "es": "Mudarse",
+        "de": "Umziehen"
+      },
+      "description": {
+        "nl": "Een woning huren of kopen, een hypotheek, en uw verhuizing doorgeven.",
+        "en": "Renting or buying a home, a mortgage, and reporting your move.",
+        "fr": "Louer ou acheter un logement, un prêt immobilier, et déclarer votre déménagement.",
+        "el": "Ενοικίαση ή αγορά κατοικίας, στεγαστικό δάνειο και δήλωση της μετακόμισής σας.",
+        "es": "Alquilar o comprar una vivienda, una hipoteca, y comunicar su mudanza.",
+        "de": "Eine Wohnung mieten oder kaufen, eine Hypothek, und den Umzug melden."
+      },
+      "icon": "home-move"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/RES",
+      "identifier": "res",
+      "title": {
+        "nl": "Verblijf in een ander land",
+        "en": "Residence",
+        "fr": "Séjour dans un autre pays",
+        "el": "Διαμονή σε άλλη χώρα",
+        "es": "Residencia en otro país",
+        "de": "Aufenthalt in einem anderen Land"
+      },
+      "description": {
+        "nl": "Naar Nederland komen voor werk of familie, en uw verblijf regelen.",
+        "en": "Coming to the Netherlands for work or family, and arranging your stay.",
+        "fr": "Venir aux Pays-Bas pour le travail ou la famille, et régler votre séjour.",
+        "el": "Έλευση στις Κάτω Χώρες για εργασία ή οικογένεια και ρύθμιση της διαμονής σας.",
+        "es": "Venir a los Países Bajos por trabajo o familia, y regular su estancia.",
+        "de": "Für Arbeit oder Familie in die Niederlande kommen und den Aufenthalt regeln."
+      },
+      "icon": "world"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/RET",
+      "identifier": "ret",
+      "title": {
+        "nl": "Met pensioen gaan",
+        "en": "Retiring",
+        "fr": "Partir à la retraite",
+        "el": "Συνταξιοδότηση",
+        "es": "Jubilarse",
+        "de": "In Rente gehen"
+      },
+      "description": {
+        "nl": "AOW, pensioen en belasting: wat er verandert als u met pensioen gaat.",
+        "en": "State pension, pension and tax: what changes when you retire.",
+        "fr": "Pension de l’État, retraite complémentaire et impôts : ce qui change à la retraite.",
+        "el": "Κρατική σύνταξη, επαγγελματική σύνταξη και φόροι: τι αλλάζει όταν συνταξιοδοτείστε.",
+        "es": "Pensión estatal, plan de pensiones e impuestos: lo que cambia al jubilarse.",
+        "de": "Staatliche Rente, Betriebsrente und Steuern: was sich beim Renteneintritt ändert."
+      },
+      "icon": "old"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/STU",
+      "identifier": "stu",
+      "title": {
+        "nl": "Studeren",
+        "en": "Studying",
+        "fr": "Faire des études",
+        "el": "Σπουδές",
+        "es": "Estudiar",
+        "de": "Studieren"
+      },
+      "description": {
+        "nl": "Naar school, studeren in Nederland of in het buitenland, en studiefinanciering.",
+        "en": "Going to school, studying in the Netherlands or abroad, and student finance.",
+        "fr": "Aller à l'école, étudier aux Pays-Bas ou à l'étranger, et le financement des études.",
+        "el": "Σχολείο, σπουδές στις Κάτω Χώρες ή στο εξωτερικό και φοιτητική χρηματοδότηση.",
+        "es": "Ir a la escuela, estudiar en los Países Bajos o en el extranjero, y la financiación de los estudios.",
+        "de": "Schule, Studium in den Niederlanden oder im Ausland und Studienfinanzierung."
+      },
+      "icon": "school"
+    },
+    {
+      "id": "http://data.europa.eu/ox8/life-event/WOR",
+      "identifier": "wor",
+      "title": {
+        "nl": "Werken",
+        "en": "Working",
+        "fr": "Travailler",
+        "el": "Εργασία",
+        "es": "Trabajar",
+        "de": "Arbeiten"
+      },
+      "description": {
+        "nl": "Werk vinden of verliezen, ontslag nemen en werken met een beperking.",
+        "en": "Finding or losing work, resigning, and working with a disability.",
+        "fr": "Trouver ou perdre un emploi, démissionner et travailler avec un handicap.",
+        "el": "Εύρεση ή απώλεια εργασίας, παραίτηση και εργασία με αναπηρία.",
+        "es": "Encontrar o perder un empleo, dimitir y trabajar con una discapacidad.",
+        "de": "Arbeit finden oder verlieren, kündigen und mit einer Behinderung arbeiten."
+      },
+      "icon": "briefcase"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/kind-krijgen",
+      "identifier": "kind-krijgen",
+      "title": {
+        "nl": "Kind krijgen",
+        "en": "Having a baby",
+        "fr": "Avoir un enfant",
+        "el": "Απόκτηση παιδιού",
+        "es": "Tener un hijo",
+        "de": "Ein Kind bekommen"
+      },
+      "description": {
+        "nl": "De geboorte aangeven, kinderbijslag aanvragen en verlof regelen: dit komt erbij kijken.",
+        "en": "Registering the birth, applying for child benefit and arranging leave: here is what is involved.",
+        "fr": "Déclarer la naissance, demander les allocations familiales et organiser le congé : voici ce qu'il faut faire.",
+        "el": "Δήλωση γέννησης, αίτηση για επίδομα τέκνων και ρύθμιση άδειας: αυτά χρειάζεται να κάνετε.",
+        "es": "Inscribir el nacimiento, solicitar la prestación por hijo y organizar el permiso: esto es lo que conlleva.",
+        "de": "Die Geburt anmelden, Kindergeld beantragen und die Elternzeit regeln: Das gehört dazu."
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/BIR",
+      "featured": true,
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/zwangerschap-en-geboorte/checklist-kind-krijgen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/kind-erkennen",
+      "identifier": "kind-erkennen",
+      "title": {
+        "nl": "Kind erkennen en ouderlijk gezag",
+        "en": "Recognising a child and parental authority",
+        "fr": "Reconnaître un enfant et autorité parentale",
+        "el": "Αναγνώριση τέκνου και γονική μέριμνα",
+        "es": "Reconocer a un hijo y patria potestad",
+        "de": "Ein Kind anerkennen und elterliche Sorge"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/BIR",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/ouderlijk-gezag/checklist-kind-erkennen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/ouderschapsplan",
+      "identifier": "ouderschapsplan",
+      "title": {
+        "nl": "Ouderschapsplan maken",
+        "en": "Making a parenting plan",
+        "fr": "Établir un plan parental",
+        "el": "Κατάρτιση σχεδίου γονικής μέριμνας",
+        "es": "Elaborar un plan de parentalidad",
+        "de": "Einen Elternplan aufstellen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/CRS",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/scheiden/checklist-ouderschapsplan-maken"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/18-jaar-worden",
+      "identifier": "18-jaar-worden",
+      "title": {
+        "nl": "18 jaar worden",
+        "en": "Turning 18",
+        "fr": "Avoir 18 ans",
+        "el": "Ενηλικίωση στα 18",
+        "es": "Cumplir 18 años",
+        "de": "18 Jahre alt werden"
+      },
+      "description": {
+        "nl": "U bent onlangs 18 jaar geworden. Er zijn een aantal belangrijke zaken die u moet regelen, zoals uw zorgverzekering.",
+        "en": "You have recently turned 18. There are a few important things to arrange, such as your health insurance.",
+        "fr": "Vous venez d'avoir 18 ans. Il y a quelques démarches importantes à faire, comme votre assurance maladie.",
+        "el": "Μόλις κλείσατε τα 18. Υπάρχουν ορισμένα σημαντικά ζητήματα να τακτοποιήσετε, όπως η ασφάλιση υγείας σας.",
+        "es": "Acaba de cumplir 18 años. Hay algunos asuntos importantes que debe gestionar, como su seguro médico.",
+        "de": "Sie sind gerade 18 geworden. Einige wichtige Dinge sind zu regeln, etwa Ihre Krankenversicherung."
+      },
+      "featured": true,
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/achttien-jaar-worden/checklist-bij-18-jaar-worden"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/voogdij",
+      "identifier": "voogdij",
+      "title": {
+        "nl": "Voogdij regelen",
+        "en": "Arranging guardianship",
+        "fr": "Organiser une tutelle",
+        "el": "Ρύθμιση επιτροπείας",
+        "es": "Organizar una tutela",
+        "de": "Vormundschaft regeln"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/BSC",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/ouderlijk-gezag/checklist-voogdij-aanvragen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/pleegouder",
+      "identifier": "pleegouder",
+      "title": {
+        "nl": "Pleegouder worden",
+        "en": "Becoming a foster parent",
+        "fr": "Devenir famille d'accueil",
+        "el": "Ανάδοχος γονέας",
+        "es": "Ser familia de acogida",
+        "de": "Pflegeeltern werden"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/BSC",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/jeugdhulp/checklist-bij-pleegkind-krijgen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/basisschool",
+      "identifier": "basisschool",
+      "title": {
+        "nl": "Kind gaat naar basisschool",
+        "en": "Child starts primary school",
+        "fr": "L'enfant entre à l'école primaire",
+        "el": "Το παιδί πηγαίνει στο δημοτικό",
+        "es": "El niño empieza la escuela primaria",
+        "de": "Das Kind kommt in die Grundschule"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/basisonderwijs/checklist-kind-naar-basisschool"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/samenlevingscontract",
+      "identifier": "samenlevingscontract",
+      "title": {
+        "nl": "Samenlevingscontract afsluiten",
+        "en": "Drawing up a cohabitation agreement",
+        "fr": "Conclure un contrat de cohabitation",
+        "el": "Σύναψη συμφώνου συγκατοίκησης",
+        "es": "Firmar un contrato de convivencia",
+        "de": "Einen Partnerschaftsvertrag abschließen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/CRS",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/trouwen-samenlevingscontract-en-geregistreerd-partnerschap/checklist-samenlevingscontract"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/samenwonen",
+      "identifier": "samenwonen",
+      "title": {
+        "nl": "Samenwonen",
+        "en": "Living together",
+        "fr": "Vivre ensemble",
+        "el": "Συγκατοίκηση",
+        "es": "Vivir juntos",
+        "de": "Zusammenleben"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/CRS",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/trouwen-samenlevingscontract-en-geregistreerd-partnerschap/checklist-samenwonen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/geregistreerd-partnerschap",
+      "identifier": "geregistreerd-partnerschap",
+      "title": {
+        "nl": "Geregistreerd partnerschap",
+        "en": "Registered partnership",
+        "fr": "Partenariat enregistré",
+        "el": "Καταχωρισμένη συμβίωση",
+        "es": "Pareja de hecho registrada",
+        "de": "Eingetragene Partnerschaft"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/CRS",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/trouwen-samenlevingscontract-en-geregistreerd-partnerschap/checklist-geregistreerd-partnerschap"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/trouwen",
+      "identifier": "trouwen",
+      "title": {
+        "nl": "Trouwen",
+        "en": "Getting married",
+        "fr": "Se marier",
+        "el": "Γάμος",
+        "es": "Casarse",
+        "de": "Heiraten"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/CRS",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/trouwen-samenlevingscontract-en-geregistreerd-partnerschap/checklist-trouwen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/scheiden",
+      "identifier": "scheiden",
+      "title": {
+        "nl": "Scheiden of uit elkaar gaan",
+        "en": "Divorce or separation",
+        "fr": "Divorcer ou se séparer",
+        "el": "Διαζύγιο ή χωρισμός",
+        "es": "Divorciarse o separarse",
+        "de": "Scheidung oder Trennung"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/CRS",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/scheiden/checklist-bij-scheiden-of-uit-elkaar-gaan"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/studeren",
+      "identifier": "studeren",
+      "title": {
+        "nl": "Studeren",
+        "en": "Going into higher education",
+        "fr": "Faire des études supérieures",
+        "el": "Ανώτατη εκπαίδευση",
+        "es": "Cursar estudios superiores",
+        "de": "Ein Studium beginnen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/hoger-onderwijs/checklist-studeren"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/stoppen-met-studie",
+      "identifier": "stoppen-met-studie",
+      "title": {
+        "nl": "Stoppen met mijn studie",
+        "en": "Quitting my studies",
+        "fr": "Arrêter mes études",
+        "el": "Διακοπή σπουδών",
+        "es": "Dejar mis estudios",
+        "de": "Mein Studium abbrechen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/middelbaar-beroepsonderwijs/checklist-stoppen-met-mijn-studie"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/studeren-buitenland",
+      "identifier": "studeren-buitenland",
+      "title": {
+        "nl": "Studeren of stage in het buitenland",
+        "en": "Studying or an internship abroad",
+        "fr": "Études ou stage à l'étranger",
+        "el": "Σπουδές ή πρακτική άσκηση στο εξωτερικό",
+        "es": "Estudiar o hacer prácticas en el extranjero",
+        "de": "Studium oder Praktikum im Ausland"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/onderwijs-en-internationalisering/checklist-studeren-in-het-buitenland"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/tussenjaar",
+      "identifier": "tussenjaar",
+      "title": {
+        "nl": "Tussenjaar nemen",
+        "en": "Taking a gap year",
+        "fr": "Prendre une année de césure",
+        "el": "Ένα έτος διαλείμματος",
+        "es": "Tomarse un año sabático",
+        "de": "Ein Zwischenjahr einlegen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/voortgezet-onderwijs/tussenjaar-nemen-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/studeren-vanuit-caribisch-gebied",
+      "identifier": "studeren-vanuit-caribisch-gebied",
+      "title": {
+        "nl": "Vanuit het Caribisch gebied in Nederland studeren",
+        "en": "Studying in the Netherlands as a Caribbean student",
+        "fr": "Venir étudier aux Pays-Bas depuis les Caraïbes",
+        "el": "Σπουδές στις Κάτω Χώρες από την Καραϊβική",
+        "es": "Estudiar en los Países Bajos desde el Caribe",
+        "de": "Aus der Karibik zum Studium in die Niederlande"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/hoger-onderwijs/ik-woon-in-het-caribisch-gebied-en-ik-wil-in-nederland-studeren-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/op-kamers",
+      "identifier": "op-kamers",
+      "title": {
+        "nl": "Op kamers tijdens je studie",
+        "en": "Renting a room while studying",
+        "fr": "Louer une chambre pendant ses études",
+        "el": "Ενοικίαση δωματίου κατά τις σπουδές",
+        "es": "Alquilar una habitación durante los estudios",
+        "de": "Ein Zimmer während des Studiums"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/STU",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/huurwoning-zoeken/op-kamers-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/zorg-nodig",
+      "identifier": "zorg-nodig",
+      "title": {
+        "nl": "Ik heb zorg en ondersteuning nodig",
+        "en": "I need care and support",
+        "fr": "J'ai besoin de soins et de soutien",
+        "el": "Χρειάζομαι φροντίδα και υποστήριξη",
+        "es": "Necesito atención y apoyo",
+        "de": "Ich brauche Pflege und Unterstützung"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/FEHP",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/zorg-en-ondersteuning-thuis/ik-heb-zorg-en-ondersteuning-nodig-wat-moet-ik-weten-en-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/ouder-heeft-zorg-nodig",
+      "identifier": "ouder-heeft-zorg-nodig",
+      "title": {
+        "nl": "Mijn ouder heeft zorg en ondersteuning nodig",
+        "en": "My parent needs care and support",
+        "fr": "Mon parent a besoin de soins et de soutien",
+        "el": "Ο γονέας μου χρειάζεται φροντίδα και υποστήριξη",
+        "es": "Mi padre o mi madre necesita atención y apoyo",
+        "de": "Mein Elternteil braucht Pflege und Unterstützung"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/BSC",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/zorg-en-ondersteuning-thuis/mijn-ouder-heeft-zorg-en-ondersteuning-nodig-wat-moet-ik-regelen-en-weten"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/partner-heeft-zorg-nodig",
+      "identifier": "partner-heeft-zorg-nodig",
+      "title": {
+        "nl": "Mijn partner heeft zorg en ondersteuning nodig",
+        "en": "My partner needs care and support",
+        "fr": "Mon partenaire a besoin de soins et de soutien",
+        "el": "Ο σύντροφός μου χρειάζεται φροντίδα και υποστήριξη",
+        "es": "Mi pareja necesita atención y apoyo",
+        "de": "Mein Partner braucht Pflege und Unterstützung"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/BSC",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/zorg-en-ondersteuning-thuis/mijn-partner-heeft-zorg-en-ondersteuning-nodig-wat-moet-ik-regelen-en-weten"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/dementie",
+      "identifier": "dementie",
+      "title": {
+        "nl": "Dementie",
+        "en": "Dementia",
+        "fr": "Démence",
+        "el": "Άνοια",
+        "es": "Demencia",
+        "de": "Demenz"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/FEHP",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/dementie/checklist-dementie"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/verpleeghuis",
+      "identifier": "verpleeghuis",
+      "title": {
+        "nl": "Naar een verpleeghuis verhuizen",
+        "en": "Moving to a nursing home",
+        "fr": "Emménager en maison de soins",
+        "el": "Μετάβαση σε οίκο φροντίδας",
+        "es": "Mudarse a una residencia",
+        "de": "In ein Pflegeheim ziehen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/FEHP",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/verpleeghuizen-en-zorginstellingen/checklist-verhuizen-naar-verpleeghuis"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/woning-huren",
+      "identifier": "woning-huren",
+      "title": {
+        "nl": "Woning huren",
+        "en": "Renting a home",
+        "fr": "Louer un logement",
+        "el": "Ενοικίαση κατοικίας",
+        "es": "Alquilar una vivienda",
+        "de": "Eine Wohnung mieten"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/MOV",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/huurwoning-zoeken/wat-moet-ik-regelen-als-ik-een-woning-ga-huren"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/woning-kopen",
+      "identifier": "woning-kopen",
+      "title": {
+        "nl": "Woning kopen",
+        "en": "Buying a home",
+        "fr": "Acheter un logement",
+        "el": "Αγορά κατοικίας",
+        "es": "Comprar una vivienda",
+        "de": "Eine Wohnung kaufen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/MOV",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/huis-kopen/checklist-woning-kopen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/hypotheek",
+      "identifier": "hypotheek",
+      "title": {
+        "nl": "Hypotheek aanvragen",
+        "en": "Applying for a mortgage",
+        "fr": "Demander un prêt immobilier",
+        "el": "Αίτηση για στεγαστικό δάνειο",
+        "es": "Solicitar una hipoteca",
+        "de": "Eine Hypothek beantragen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/MOV",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/huis-kopen/hypotheek-aanvragen-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/woning-verhuren",
+      "identifier": "woning-verhuren",
+      "title": {
+        "nl": "Woning verhuren",
+        "en": "Letting a home",
+        "fr": "Mettre un logement en location",
+        "el": "Εκμίσθωση κατοικίας",
+        "es": "Alquilar su vivienda a otros",
+        "de": "Eine Wohnung vermieten"
+      },
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/woning-verhuren/checklist-woning-verhuren"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/kamer-verhuren",
+      "identifier": "kamer-verhuren",
+      "title": {
+        "nl": "Kamer verhuren (hospitaverhuur)",
+        "en": "Letting a room in your home",
+        "fr": "Louer une chambre chez soi",
+        "el": "Εκμίσθωση δωματίου στο σπίτι σας",
+        "es": "Alquilar una habitación de su casa",
+        "de": "Ein Zimmer in der eigenen Wohnung vermieten"
+      },
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/woning-verhuren/checklist-hospitaverhuur"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/rondkomen",
+      "identifier": "rondkomen",
+      "title": {
+        "nl": "Rondkomen met weinig geld",
+        "en": "Making ends meet on a tight budget",
+        "fr": "Joindre les deux bouts avec peu d’argent",
+        "el": "Τα βγάζω πέρα με λίγα χρήματα",
+        "es": "Llegar a fin de mes con poco dinero",
+        "de": "Mit wenig Geld auskommen"
+      },
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/armoedebestrijding/checklist-geldzorgen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/schulden",
+      "identifier": "schulden",
+      "title": {
+        "nl": "Schulden",
+        "en": "Getting out of debt",
+        "fr": "Sortir de l'endettement",
+        "el": "Απαλλαγή από χρέη",
+        "es": "Salir de las deudas",
+        "de": "Aus den Schulden kommen"
+      },
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/schulden/checklist-schulden"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/naar-nederland-voor-werk",
+      "identifier": "naar-nederland-voor-werk",
+      "title": {
+        "nl": "Naar Nederland komen voor werk",
+        "en": "Coming to the Netherlands for work",
+        "fr": "Venir aux Pays-Bas pour travailler",
+        "el": "Έλευση στις Κάτω Χώρες για εργασία",
+        "es": "Venir a los Países Bajos por trabajo",
+        "de": "Zum Arbeiten in die Niederlande kommen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/RES",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/immigratie-naar-nederland/naar-nederland-komen-voor-werk-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/partner-naar-nederland",
+      "identifier": "partner-naar-nederland",
+      "title": {
+        "nl": "Buitenlandse partner naar Nederland halen",
+        "en": "Bringing a foreign partner to the Netherlands",
+        "fr": "Faire venir un partenaire étranger aux Pays-Bas",
+        "el": "Μετάκληση αλλοδαπού συντρόφου στις Κάτω Χώρες",
+        "es": "Traer a una pareja extranjera a los Países Bajos",
+        "de": "Einen ausländischen Partner in die Niederlande holen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/RES",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/immigratie-naar-nederland/partner-naar-nederland-halen-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/kind-naar-nederland",
+      "identifier": "kind-naar-nederland",
+      "title": {
+        "nl": "Kind naar Nederland halen",
+        "en": "Bringing a child under 18 to the Netherlands",
+        "fr": "Faire venir un enfant mineur aux Pays-Bas",
+        "el": "Μετάκληση ανήλικου παιδιού στις Κάτω Χώρες",
+        "es": "Traer a un hijo menor a los Países Bajos",
+        "de": "Ein minderjähriges Kind in die Niederlande holen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/RES",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/immigratie-naar-nederland/minderjarig-kind-naar-nederland-halen-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/overlijden",
+      "identifier": "overlijden",
+      "title": {
+        "nl": "Overlijden",
+        "en": "After a death",
+        "fr": "Après un décès",
+        "el": "Μετά από έναν θάνατο",
+        "es": "Tras un fallecimiento",
+        "de": "Nach einem Todesfall"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/DRE",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/overlijden/checklist-bij-overlijden"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/eigen-overlijden",
+      "identifier": "eigen-overlijden",
+      "title": {
+        "nl": "Voorbereiden op eigen overlijden",
+        "en": "Preparing for your own death",
+        "fr": "Se préparer à son propre décès",
+        "el": "Προετοιμασία για τον δικό σας θάνατο",
+        "es": "Prepararse para el propio fallecimiento",
+        "de": "Sich auf den eigenen Tod vorbereiten"
+      },
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/overlijden/overlijden-hoe-bereid-ik-me-voor-op-mijn-eigen-overlijden"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/erfenis",
+      "identifier": "erfenis",
+      "title": {
+        "nl": "Erfenis krijgen",
+        "en": "Receiving an inheritance",
+        "fr": "Recevoir un héritage",
+        "el": "Λήψη κληρονομιάς",
+        "es": "Recibir una herencia",
+        "de": "Ein Erbe erhalten"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/DRE",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/erven/erven-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/werkloos",
+      "identifier": "werkloos",
+      "title": {
+        "nl": "Werkloos worden",
+        "en": "Becoming unemployed",
+        "fr": "Perdre son emploi",
+        "el": "Ανεργία",
+        "es": "Quedarse sin empleo",
+        "de": "Arbeitslos werden"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/WOR",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/werkloos-worden/checklist-werkloos-worden"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/ontslag-nemen",
+      "identifier": "ontslag-nemen",
+      "title": {
+        "nl": "Zelf ontslag nemen",
+        "en": "Resigning",
+        "fr": "Démissionner",
+        "el": "Παραίτηση",
+        "es": "Dimitir",
+        "de": "Selbst kündigen"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/WOR",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/ontslag/checklist-ontslag-nemen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/met-pensioen",
+      "identifier": "met-pensioen",
+      "title": {
+        "nl": "Met pensioen gaan",
+        "en": "Retiring",
+        "fr": "Partir à la retraite",
+        "el": "Συνταξιοδότηση",
+        "es": "Jubilarse",
+        "de": "In Rente gehen"
+      },
+      "description": {
+        "nl": "U krijgt AOW en pensioen. Kijk of de belasting goed wordt ingehouden, zodat u achteraf niet hoeft bij te betalen.",
+        "en": "You receive a state pension and a pension. Check that the right tax is withheld, so you do not have to pay extra later.",
+        "fr": "Vous percevez la pension de l'État et une retraite complémentaire. Vérifiez que l'impôt retenu est correct, pour ne pas devoir payer un complément plus tard.",
+        "el": "Λαμβάνετε κρατική και επαγγελματική σύνταξη. Ελέγξτε ότι παρακρατείται ο σωστός φόρος, ώστε να μη χρειαστεί να πληρώσετε επιπλέον αργότερα.",
+        "es": "Recibe la pensión estatal y un plan de pensiones. Compruebe que se retiene el impuesto correcto, para no tener que pagar más después.",
+        "de": "Sie erhalten die staatliche Rente und eine Betriebsrente. Prüfen Sie, ob die richtige Steuer einbehalten wird, damit Sie später nichts nachzahlen müssen."
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/RET",
+      "featured": true,
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/algemene-ouderdomswet-aow/checklist-met-pensioen-gaan"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/langdurig-ziek",
+      "identifier": "langdurig-ziek",
+      "title": {
+        "nl": "Werk en langdurige ziekte",
+        "en": "Long-term illness while working",
+        "fr": "Travail et maladie de longue durée",
+        "el": "Εργασία και μακροχρόνια ασθένεια",
+        "es": "Trabajo y enfermedad de larga duración",
+        "de": "Arbeit und Langzeiterkrankung"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/WOR",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/ziekteverzuim-van-het-werk/ik-heb-werk-en-ik-ben-langdurig-ziek-wat-moet-ik-regelen"
+    },
+    {
+      "id": "https://open-regels.github.io/pra/content/life-events/arbeidsbeperking",
+      "identifier": "arbeidsbeperking",
+      "title": {
+        "nl": "Werken met arbeidsbeperking",
+        "en": "Working with a disability",
+        "fr": "Travailler avec un handicap",
+        "el": "Εργασία με αναπηρία",
+        "es": "Trabajar con una discapacidad",
+        "de": "Arbeiten mit Behinderung"
+      },
+      "broader": "http://data.europa.eu/ox8/life-event/WOR",
+      "page": "https://www.rijksoverheid.nl/themas/levensgebeurtenissen/overzicht-levensgebeurtenissen/vraag-en-antwoord/werken-met-arbeidsbeperking/checklist-werken-met-arbeidsbeperking"
+    }
+  ]
+}

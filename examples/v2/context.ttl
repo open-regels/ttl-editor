@@ -23,6 +23,10 @@
 top:c_124eaf3a a skos:Concept .                                 # TOOI TOP list: wonen
 top:c_d363776f a skos:Concept .                                 # TOOI TOP list: economie
 
+# A cv:LifeEvent is a cv:Event, the class cv:isGroupedBy asks for (pyshacl infers no subclasses here).
+<http://data.europa.eu/ox8/life-event/MOV> a cv:Event .
+<https://open-regels.github.io/pra/content/life-events/woning-kopen> a cv:Event .
+
 lang:NLD a dct:LinguisticSystem , skos:Concept .                # EU language table
 lang:ENG a dct:LinguisticSystem , skos:Concept .
 

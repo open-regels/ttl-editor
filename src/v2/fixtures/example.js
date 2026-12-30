@@ -19,6 +19,12 @@ export function exampleDraft() {
       en: 'Subsidy towards a home battery for households with solar panels.',
     },
     themes: ['c_124eaf3a', 'c_d363776f'],
+    // Verhuizen (EU), and under it buying a house
+    lifeEvents: [
+      'http://data.europa.eu/ox8/life-event/MOV',
+      'https://open-regels.github.io/pra/content/life-events/woning-kopen',
+    ],
+    otherLifeEvents: {},
     keywords: [
       { value: 'thuisbatterij', lang: 'nl' },
       { value: 'zonnepanelen', lang: 'nl' },

@@ -9,6 +9,7 @@
 import { unzipSync } from 'fflate';
 
 import { FILE, rulesFromFile } from './authored';
+import { lifeEventByIri } from './lifeEvents';
 import { METHODS, PACKAGED } from './methods';
 import {
   derivedRequires,
@@ -266,6 +267,26 @@ function readPinnedDescriptions(quads, service) {
   return pins;
 }
 
+/**
+ * The life events the service is grouped by (cv:isGroupedBy), and how the package describes
+ * those the editor's list does not hold, so that writing the package again keeps them.
+ */
+function readLifeEvents(quads, service) {
+  const lifeEvents = objects(quads, service, 'cv:isGroupedBy').map((o) => o.value);
+  const otherLifeEvents = {};
+  for (const iri of lifeEvents.filter((iri) => !lifeEventByIri(iri))) {
+    const s = n(iri);
+    const identifier = value(quads, s, 'dct:identifier');
+    if (identifier)
+      otherLifeEvents[iri] = {
+        identifier,
+        title: langText(quads, s, 'dct:title'),
+        broader: value(quads, s, 'skos:broader') ?? null,
+      };
+  }
+  return { lifeEvents, otherLifeEvents };
+}
+
 function readCatalog(files) {
   const { quads } = graph(files, 'catalog.ttl');
   const catalog = quads.find(
@@ -302,6 +323,7 @@ export function readPackage(files) {
     title: langText(quads, service, 'dct:title'),
     description: langText(quads, service, 'dct:description'),
     themes: objects(quads, service, 'cv:thematicArea').map((o) => local(o.value, NS.top)),
+    ...readLifeEvents(quads, service),
     keywords: objects(quads, service, 'dcat:keyword').map((o) => ({
       value: o.value,
       lang: o.language || undefined,

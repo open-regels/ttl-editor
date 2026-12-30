@@ -289,6 +289,128 @@ describe('ServiceTab, the description version a required service is pinned to', 
   });
 });
 
+describe('ServiceTab, life events', () => {
+  const EU = 'http://data.europa.eu/ox8/life-event/';
+  const PRA = 'https://open-regels.github.io/pra/content/life-events/';
+
+  test('an EU life event opens to the Dutch ones under it; closing it drops them', () => {
+    renderTab(ServiceTab, (d) => (d.lifeEvents = []));
+    // the EU one, and the Dutch one under it of the same name (as the PRA has them)
+    const retiring = () => screen.getAllByRole('button', { name: 'Met pensioen gaan' })[0];
+    expect(retiring()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(retiring());
+    expect(draftNow().lifeEvents).toEqual([`${EU}RET`]);
+    const group = screen.getByRole('group', { name: 'Life events under Met pensioen gaan' });
+    const dutch = within(group).getAllByRole('button', { name: 'Met pensioen gaan' })[1];
+    expect(dutch).toHaveAttribute('title', `${PRA}met-pensioen`);
+    fireEvent.click(dutch);
+    expect(draftNow().lifeEvents).toEqual([`${EU}RET`, `${PRA}met-pensioen`]);
+    fireEvent.click(dutch);
+    expect(draftNow().lifeEvents).toEqual([`${EU}RET`]);
+    fireEvent.click(dutch);
+    fireEvent.click(retiring());
+    expect(draftNow().lifeEvents).toEqual([]);
+  });
+
+  test('a life event with none under it is a plain choice', () => {
+    renderTab(ServiceTab, (d) => (d.lifeEvents = []));
+    const adult = screen.getByRole('button', { name: '18 jaar worden' });
+    expect(adult).not.toHaveAttribute('aria-expanded');
+    fireEvent.click(adult);
+    expect(draftNow().lifeEvents).toEqual([`${PRA}18-jaar-worden`]);
+  });
+
+  test('one the list does not hold is offered for removal, by its title where the package gave one', () => {
+    renderTab(ServiceTab, (d) => {
+      d.lifeEvents = ['https://example.org/a', 'https://example.org/b'];
+      d.otherLifeEvents = { 'https://example.org/a': { identifier: 'a', title: { nl: 'Iets' } } };
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'remove Iets' }));
+    expect(draftNow().lifeEvents).toEqual(['https://example.org/b']);
+    expect(
+      screen.getByRole('button', { name: 'remove https://example.org/b' })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('ChannelsTab, field labels', () => {
+  const withBinding = (d) =>
+    authorRuleset(d, {
+      method: 'praBinding',
+      content: JSON.stringify({
+        fields: [
+          { id: 'woning.relatie', type: 'code', options: ['EIGENAAR', 'HUURDER'] },
+          { id: 'woning.gebouwdVoor2019', type: 'boolean' },
+        ],
+      }),
+    });
+  const EXPL_NL = 'EXPL_thuisbatterij-nl_PLACEHOLDER_2026-03-01_1';
+
+  test('labels each declared field per explanation, into its file', () => {
+    renderTab(ChannelsTab, withBinding);
+    const region = screen.getByRole('region', { name: 'PRA readiness' });
+    expect(within(region).getAllByText(/lacks its label/)).toHaveLength(4);
+    fireEvent.change(screen.getByLabelText('Label of woning.relatie in Dutch'), {
+      target: { value: 'Uw relatie tot de woning' },
+    });
+    fireEvent.change(screen.getByLabelText('Hint for woning.relatie in Dutch'), {
+      target: { value: 'Eigenaar of huurder' },
+    });
+    fireEvent.change(screen.getByLabelText('Label of woning.relatie EIGENAAR in Dutch'), {
+      target: { value: 'Eigenaar' },
+    });
+    const file = JSON.parse(draftNow().registry[EXPL_NL].raw.content);
+    expect(file.fields['woning.relatie']).toEqual({
+      label: 'Uw relatie tot de woning',
+      hint: 'Eigenaar of huurder',
+      options: { EIGENAAR: 'Eigenaar' },
+    });
+    expect(screen.getAllByText('Lacks labels for HUURDER.')).toHaveLength(1);
+    expect(screen.getByLabelText('Label of woning.relatie in Dutch')).toHaveValue(
+      'Uw relatie tot de woning'
+    );
+  });
+
+  test('a missing label is a warning: the readiness box is amber, and ready', () => {
+    renderTab(ChannelsTab, withBinding);
+    const region = screen.getByRole('region', { name: 'PRA readiness' });
+    expect(within(region).getByText('Ready, with warnings:')).toBeInTheDocument();
+    expect(region).toHaveClass('bg-amber-50');
+  });
+
+  test('Coverage marks an explanation that lacks labels', () => {
+    renderTab(RulesetsTab, withBinding);
+    expect(
+      screen.getAllByRole('button', { name: new RegExp(`^${EXPL_NL}.*field labels missing`) })
+    ).not.toHaveLength(0);
+  });
+
+  test('says when no explanation of its own can take them', () => {
+    renderTab(ChannelsTab, (d) => {
+      withBinding(d);
+      d.rulesets = d.rulesets.filter(
+        (a) => !(a.id.startsWith('EXPL_') && a.process === 'contractManagement')
+      );
+    });
+    expect(screen.getByText(/its labels have nowhere to go/)).toBeInTheDocument();
+  });
+
+  test('is not shown without a declared field', () => {
+    renderTab(ChannelsTab);
+    expect(screen.queryByText('Field labels')).not.toBeInTheDocument();
+  });
+
+  test('is not shown without a PRA channel', () => {
+    renderTab(ChannelsTab, (d) => {
+      withBinding(d);
+      d.processes.execution.channels = d.processes.execution.channels.filter(
+        (c) => c.type !== 'pra'
+      );
+    });
+    expect(screen.queryByText('Field labels')).not.toBeInTheDocument();
+  });
+});
+
 describe('ServiceTab', () => {
   test('a chosen theme is switched off again', () => {
     renderTab(ServiceTab);
@@ -1143,13 +1265,50 @@ describe('RulesetsTab: what the Insight tab showed', () => {
     fireEvent.change(screen.getByLabelText('Group by'), { target: { value } });
   const block = (title) => screen.getByRole('group', { name: new RegExp(`^${title} \\(`) });
 
-  test('the example’s only conflict: two fixed values with no concept to say what they mean', () => {
+  test('the example’s only conflict: two fixed values with no source', () => {
     renderTab(RulesetsTab);
     showAll();
     groupBy('conflicts');
     expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
-      /^2 parameters of Beslismodel subsidie thuisbatterij have no source: no concept says what they mean\.$/
+      /^2 fixed values of Beslismodel subsidie thuisbatterij have no source: no concept or legal source gives them\.$/
     );
+  });
+
+  test('a binding gives inputs their source, and its fixed numbers count as fixed values', () => {
+    const DMN = 'DMN1.3_PLACEHOLDER_2026-03-01_1';
+    renderTab(RulesetsTab, (d) => {
+      // the example's inputs, as if the API gave them no concept
+      d.registry[DMN] = {
+        ...d.registry[DMN],
+        parameters: d.registry[DMN].parameters.map((p) =>
+          p.role === 'input' ? { ...p, concept: null } : p
+        ),
+      };
+      authorRuleset(d, {
+        method: 'praBinding',
+        basedOn: DMN,
+        content: JSON.stringify({
+          inputs: {
+            heeftZonnepanelen: { field: 'woning.zonnepanelen' },
+            aanschafprijs: { constant: 1 },
+          },
+        }),
+      });
+    });
+    showAll();
+    groupBy('conflicts');
+    expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
+      /^1 input of Beslismodel subsidie thuisbatterij has no source: no concept or binding says what it means; 3 fixed values have no source: no concept or legal source gives them\.$/
+    );
+    groupBy('parameters');
+    const table = screen.getByRole('table', {
+      name: 'Parameters of Beslismodel subsidie thuisbatterij',
+    });
+    expect(within(table).getByText('woning.zonnepanelen')).toBeInTheDocument();
+    expect(within(table).getByText(/^\(via BIND_/)).toBeInTheDocument();
+    expect(within(table).getByText('fixed: 1')).toBeInTheDocument();
+    // only the input nothing fills is marked; the output needs no source
+    expect(within(table).getAllByText('no source')).toHaveLength(3);
   });
 
   test('without parameters there are no conflicts', () => {
@@ -1221,7 +1380,7 @@ describe('RulesetsTab: what the Insight tab showed', () => {
       expect(row('Output_Constanten_SubsidieMinimum')).toHaveTextContent('fixed value');
       groupBy('conflicts');
       expect(screen.getByRole('list', { name: 'Conflicts' })).toHaveTextContent(
-        `11 parameters of ${live.title} have no source`
+        `5 inputs of ${live.title} have no source: no concept or binding says what they mean; 4 fixed values have no source`
       );
     });
 

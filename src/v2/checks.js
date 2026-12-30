@@ -3,6 +3,7 @@
 //
 // Each finding: { level: 'error' | 'warning' | 'info', tab, message }.
 
+import { declaredFields, missingLabels, ownExplanations } from './authored';
 import { methodOf } from './methods';
 import { attachedRulesetIds, isForeign, organisationOf, resolveRuleset, rulesetsOf } from './model';
 import { webAddress } from './serialize';
@@ -104,6 +105,16 @@ function assistantReadiness(draft, type) {
       add('info', 'a Q&A model is optional, and not attached.');
     if (!followed.some((r) => r.echelon === 'Ontologic'))
       add('info', 'a binding (ontologic echelon) is optional, and not attached.');
+    // the fields a binding declares are asked of the citizen in the explanation's words
+    for (const { ruleset, labels } of ownExplanations(draft))
+      for (const field of declaredFields(draft)) {
+        const missing = missingLabels(field, labels[field.id]);
+        if (missing.length)
+          add(
+            'warning',
+            `field ${field.id} lacks ${missing.join(' and ')} in ${LANGUAGES[ruleset.language]?.label ?? ruleset.language}: the PRA shows the code instead.`
+          );
+      }
     return out;
   }
   for (const c of channels.filter((c) => !c.url?.trim()))

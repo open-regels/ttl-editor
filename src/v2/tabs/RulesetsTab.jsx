@@ -1,6 +1,7 @@
 import { Cog, LifeBuoy, Plus, ScrollText, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { lacksFieldLabels } from '../authored';
 import { lookUpPackageRuleset, lookUpRuleset, newerVersion } from '../cprmv';
 import { deploymentOf, deploymentRef, operatonEngine, referenceOf } from '../deployments';
 import { methodOf } from '../methods';
@@ -211,6 +212,7 @@ function warningsOf(draft, id, status, conflicts) {
       'its deployment does not refer to this service',
     r.testDeploy && 'a test deploy',
     conflicts.some((c) => c.ids.includes(id)) && 'a conflict',
+    lacksFieldLabels(draft, id) && 'field labels missing for the PRA',
   ].filter(Boolean);
 }
 
@@ -564,7 +566,7 @@ function RulesetBlock({ draft, update, id, status, conflicts, warnings, engine, 
         <details>
           <summary className="cursor-pointer text-sm font-medium text-gray-700">Parameters</summary>
           <div className="mt-1">
-            <ParameterTable ruleset={r} />
+            <ParameterTable draft={draft} ruleset={r} />
           </div>
         </details>
         {r.concepts.length > 0 && (
@@ -1289,7 +1291,7 @@ export default function RulesetsTab({ draft, update, onPublishRuleset }) {
                         {processesOf(draft, r.id).join(', ')}
                       </span>
                     </h4>
-                    <ParameterTable ruleset={r} />
+                    <ParameterTable draft={draft} ruleset={r} />
                   </div>
                 ))
             ) : (

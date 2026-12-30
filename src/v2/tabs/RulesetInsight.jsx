@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { boundParameters } from '../authored';
 import { runChecks, unboundConcepts } from '../checks';
 import { loadMethods, publicationMethods } from '../cprmv';
 import { decisionsOf } from '../dmn13';
@@ -179,7 +180,24 @@ function ParameterRow({ row }) {
           </span>
         )}
       </td>
-      <td className="px-3 py-1.5">{row.concept ?? <Badge color="amber">no source</Badge>}</td>
+      <td className="px-3 py-1.5">
+        {row.concept ? (
+          <>
+            {row.concept}
+            {row.via && <span className="text-xs text-gray-500"> (via {row.via})</span>}
+          </>
+        ) : 'fixed' in row ? (
+          <Badge color="amber" title={`Set by ${row.via}: a fixed value, with no legal source`}>
+            fixed: {String(row.fixed)}
+          </Badge>
+        ) : row.filled ? (
+          <span className="text-xs text-gray-500">filled by {row.via}</span>
+        ) : row.role !== 'output' ? (
+          <Badge color="amber">no source</Badge>
+        ) : (
+          <span className="text-gray-400">—</span>
+        )}
+      </td>
       <td className="px-3 py-1.5 font-mono text-xs">{(row.decisions ?? []).join(', ')}</td>
     </tr>
   );
@@ -190,7 +208,8 @@ export const processesOf = (draft, id) =>
   PROCESSES.filter((p) => rulesetsOf(draft, p.key).some((a) => a.id === id)).map((p) => p.label);
 
 /** A ruleset's inputs, outputs and fixed values. */
-export function ParameterTable({ ruleset }) {
+export function ParameterTable({ draft, ruleset }) {
+  const rows = draft ? boundParameters(draft, ruleset) : ruleset.parameters;
   if (!ruleset.parameters.length)
     return <p className="text-sm text-gray-500">It names no parameters.</p>;
   return (
@@ -208,7 +227,7 @@ export function ParameterTable({ ruleset }) {
         </tr>
       </thead>
       <tbody>
-        {ruleset.parameters.map((row) => (
+        {rows.map((row) => (
           <ParameterRow key={`${row.role}-${row.name}`} row={row} />
         ))}
       </tbody>
@@ -239,10 +258,21 @@ export function conflictsOf(draft, ids) {
       (resolveRuleset(draft, id)?.parameters ?? []).some((p) => p.concept === u.concept)
     ),
   }));
+  // Not the outputs: an output means what the model makes of it. A binding gives an input the
+  // My Data field it is filled from. A fixed value, a constant of the model or a number its
+  // binding fills in, is named apart: it should have a legal source, not a concept alone.
   const unsourced = ids
     .map((id) => resolveRuleset(draft, id))
-    .map((r) => ({ r, count: r.parameters.filter((p) => !p.concept).length }))
-    .filter((u) => u.count)
+    .map((r) => {
+      const open = boundParameters(draft, r).filter((p) => !p.concept && p.role !== 'output');
+      const fixed = (p) => p.role === 'constant' || 'fixed' in p;
+      return {
+        r,
+        count: open.filter((p) => !fixed(p) && !p.filled).length,
+        fixed: open.filter(fixed).length,
+      };
+    })
+    .filter((u) => u.count || u.fixed)
     .map((u) => ({ key: `unsourced ${u.r.id}`, kind: 'unsourced', ...u, ids: [u.r.id] }));
   return [...versions, ...unbound, ...unsourced].filter((c) => c.ids.some((id) => shown.has(id)));
 }
@@ -263,9 +293,18 @@ export function Conflict({ conflict: c }) {
         , with no binding ruleset (ontologic echelon) to say they mean the same.
       </>
     );
-  return c.count === 1
-    ? `1 parameter of ${c.r.title} has no source: no concept says what it means.`
-    : `${c.count} parameters of ${c.r.title} have no source: no concept says what they mean.`;
+  const parts = [];
+  if (c.count)
+    parts.push(
+      c.count === 1
+        ? `1 input of ${c.r.title} has no source: no concept or binding says what it means`
+        : `${c.count} inputs of ${c.r.title} have no source: no concept or binding says what they mean`
+    );
+  if (c.fixed)
+    parts.push(
+      `${c.fixed === 1 ? '1 fixed value' : `${c.fixed} fixed values`}${parts.length ? '' : ` of ${c.r.title}`} ${c.fixed === 1 ? 'has' : 'have'} no source: no concept or legal source gives ${c.fixed === 1 ? 'it' : 'them'}`
+    );
+  return `${parts.join('; ')}.`;
 }
 
 /** The concepts these rulesets' parameters use, by their identifiers. */

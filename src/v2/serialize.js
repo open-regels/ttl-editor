@@ -7,6 +7,7 @@
 // examples/v2/service-description.generated.ttl,
 // and examples/v2/validate.sh checks it is the same graph as the hand-written example.
 
+import { lifeEventByIri } from './lifeEvents';
 import { methodOf, rulesetIri } from './methods';
 import {
   allRequires,
@@ -38,6 +39,7 @@ const SERVICE_PREFIXES = [
   'cv',
   'dct',
   'dcat',
+  'skos',
   'time',
   'xsd',
   'top',
@@ -156,6 +158,11 @@ export function serviceQuads(draft) {
     )
     .add(
       s,
+      n('cv:isGroupedBy'),
+      draft.lifeEvents.map((iri) => n(iri))
+    )
+    .add(
+      s,
       n('dcat:keyword'),
       draft.keywords.map((k) => lit(k.value, k.lang))
     )
@@ -178,6 +185,25 @@ export function serviceQuads(draft) {
       n('dct:language'),
       derivedLanguages(draft).map((l) => n(`lang:${LANGUAGES[l].code}`))
     );
+  return t.quads;
+}
+
+/**
+ * The life events the service is grouped by, as CPSV-AP describes an Event: its identifier
+ * and its titles, from the editor's list (lifeEvents.js), or as the package described one the
+ * list does not hold. A Dutch one names the EU life event it falls under (skos:broader).
+ */
+export function lifeEventQuads(draft) {
+  const t = new Triples();
+  for (const iri of draft.lifeEvents) {
+    const e = lifeEventByIri(iri) ?? draft.otherLifeEvents?.[iri];
+    if (!e) continue;
+    const s = n(iri);
+    t.add(s, rdf.type, n('cv:LifeEvent'))
+      .add(s, n('dct:identifier'), lit(e.identifier))
+      .add(s, n('dct:title'), langStrings(e.title))
+      .add(s, n('skos:broader'), e.broader ? n(e.broader) : null);
+  }
   return t.quads;
 }
 
@@ -306,6 +332,9 @@ function serviceSections(draft) {
       comment: '--- The versions of the required services this description is pinned to.',
       quads: pinned,
     });
+  const events = lifeEventQuads(draft);
+  if (events.length)
+    sections.push({ comment: '--- The life events the service is grouped by.', quads: events });
   for (const process of PROCESSES) {
     sections.push({ quads: processQuads(draft, process) });
     for (const channel of draft.processes[process.key].channels)

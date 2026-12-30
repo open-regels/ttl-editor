@@ -167,6 +167,23 @@ describe('readPackage', () => {
     expect(described(opened(packageFiles(exampleDraft())))).toEqual(described(exampleDraft()));
   });
 
+  test('keeps the life events, and how the package describes one the list does not hold', () => {
+    const draft = exampleDraft();
+    const other = 'https://example.org/life-events/emigreren';
+    draft.lifeEvents.push(other, 'https://example.org/life-events/undescribed');
+    draft.otherLifeEvents = {
+      [other]: {
+        identifier: 'emigreren',
+        title: { nl: 'Emigreren', en: 'Emigrating' },
+        broader: 'http://data.europa.eu/ox8/life-event/RES',
+      },
+    };
+    const read = opened(packageFiles(draft));
+    expect(read.lifeEvents).toEqual(draft.lifeEvents);
+    // one the package does not describe is kept by its IRI only
+    expect(read.otherLifeEvents).toEqual(draft.otherLifeEvents);
+  });
+
   test('loses nothing of a fuller draft', () => {
     const draft = fullDraft();
     expect(described(opened(packageFiles(draft)))).toEqual(described(draft));
